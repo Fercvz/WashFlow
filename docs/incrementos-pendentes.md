@@ -16,7 +16,7 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 | 3 · Agendamento | Pedido com aceite, avisos, lembretes | **Código pronto** (falta uso real) |
 | 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | **Código pronto** (falta uso real) |
 | 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | **Código pronto** (falta uso real) |
-| 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | Pendente |
+| 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | **Código pronto**; falta revisão externa e advogado |
 
 ## Como cada história é entregue
 
@@ -249,6 +249,28 @@ Os números de um mês batem com uma conferência manual, e o dono usa as Açõe
 ## Incremento 6 — Pronto para vender
 
 **Objetivo:** deixar o sistema seguro e simples de oferecer a um segundo lava-rápido.
+
+**Situação:** código pronto e testado (`tests/test_privacy_admin.py` e regras em `tests/test_rules.py`).
+O que foi entregue e o que ainda depende de gente:
+- 6.1 Revisão **interna** feita, com roteiro para a externa: [revisao-de-seguranca.md](revisao-de-seguranca.md).
+  Corrigido nela: limite de senhas erradas no login. *Falta:* contratar a revisão externa.
+- 6.2 LGPD: **Baixar dados** e **Apagar dados** na ficha do cliente (só o dono). Apagar tira
+  nome, WhatsApp, e-mail, CPF, aniversário e placa (também das OS e agendamentos antigos),
+  cancela o link e o código de indicação; os valores ficam, anônimos. Bloqueia com carro no
+  pátio, valor a receber ou assinatura ativa. Rascunhos de [termos de uso](legal/termos-de-uso.md)
+  e [contrato de tratamento de dados](legal/contrato-tratamento-de-dados.md). *Falta:* revisão
+  de um advogado.
+- 6.3 Área do administrador em `/admin`: senha (12+) e código do aplicativo autenticador (TOTP,
+  segredo cifrado, código de uso único, limite por IP). Cria o lava-rápido com dono (senha
+  inicial gerada e mostrada uma vez), WhatsApp, endereço, serviços e preços comuns e horário
+  padrão. Administrador criado pelo comando `create-admin` no servidor. O dono troca a senha
+  em Ajustes › Logins.
+- 6.4 [Teste de carga leve](../backend/scripts/carga.py) (resultado na revisão de segurança),
+  manuais [sistema fora do ar](runbooks/sistema-fora-do-ar.md),
+  [novo lava-rápido](runbooks/novo-lava-rapido.md), [pedido LGPD](runbooks/pedido-lgpd.md) e
+  [guia rápido da equipe](guia-rapido-equipe.md). Checklist de publicação:
+  [checklist-de-implantacao.md](checklist-de-implantacao.md).
+- *Ainda não existe:* exclusão automática de fotos antigas da inspeção.
 
 ### Histórias
 

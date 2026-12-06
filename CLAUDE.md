@@ -38,7 +38,9 @@ Nada entra no `main` sem todos esses comandos passando.
   Única exceção: a página pública do cliente (`/api/public/...`) usa `Depends(portal)`, que resolve
   o link pessoal, grava o lava-rápido na transação e limita acessos por IP. A página pública do
   lava-rápido (agendamento, `/api/public/{slug}` e abaixo) usa `Depends(public_shop)`, com o mesmo
-  limite por IP.
+  limite por IP. A área do administrador do WashFlow (`/api/admin/...`) usa
+  `Depends(require_admin)`: login próprio com código do autenticador e nenhum lava-rápido na
+  transação (só mexe em `tenants` e `users`, fora do RLS, e grava o lava-rápido ao criá-lo).
 - Links que vão para o cliente usam `ctx.base_url` (configuração `WASHFLOW_PUBLIC_URL` ou o
   cabeçalho `X-App-Origin` que o app envia). Nunca monte endereço à mão.
 - Trabalho depois da resposta (push, e-mail) vai para a fila: `notifications.service.notify(...)`
@@ -46,7 +48,9 @@ Nada entra no `main` sem todos esses comandos passando.
 - Dinheiro em **centavos (int)**. Datas em UTC; exibição no fuso do lava-rápido.
 - Ações que criam/mudam dinheiro usam **chave de idempotência**; mudanças em OS checam `version`.
 - Nada é apagado de verdade em OS, pagamentos, mídias e serviços extras: anula-se com autor e hora
-  + `core.audit.record`.
+  + `core.audit.record`. Pedido LGPD de apagar (`privacy`) tira os dados pessoais e mantém o
+  histórico de valores anônimo; tabela nova com dado pessoal ⇒ incluir em `privacy` (exportar e
+  apagar).
 - Erros para o usuário: `DomainError("codigo", "Mensagem curta em português.")`.
 - Migrações: `uv run alembic revision --autogenerate -m "..."`; nunca editar migração já aplicada
   em produção (nem reformatar). Confira a ordem do que foi gerado: restrição única usada por chave

@@ -71,7 +71,7 @@ export function TodayPage() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <section>
+        <section className="min-w-0">
           <SectionTitle>Ações do dia {actionsCount > 0 && <span className="ml-1 text-brand-600">({actionsCount})</span>}</SectionTitle>
           <div className="flex flex-col gap-3">
             {actionsCount === 0 && (
@@ -141,7 +141,7 @@ export function TodayPage() {
           </div>
         </section>
 
-        <section className="flex flex-col gap-6">
+        <section className="flex min-w-0 flex-col gap-6">
           <div>
             <SectionTitle>Últimos 7 dias</SectionTitle>
             <Card className="p-5">

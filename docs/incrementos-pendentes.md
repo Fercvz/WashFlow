@@ -12,7 +12,7 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 | --- | --- | --- |
 | 0 · Fundação | Banco, login, separação por lava-rápido, CI | Concluído |
 | 1 · Operação do dia a dia | Entrada, inspeção, pronto, pago, a receber, painel | Concluído |
-| 2 · No lava-rápido | Servidores, link do cliente, serviço extra, uso real | **Próximo** |
+| 2 · No lava-rápido | Servidores, link do cliente, serviço extra, uso real | **Código pronto; falta pôr no ar** |
 | 3 · Agendamento | Pedido com aceite, avisos, lembretes | Pendente |
 | 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | Pendente |
 | 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | Pendente |
@@ -22,7 +22,8 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 
 1. Vira uma issue no GitHub com os critérios de aceite deste documento.
 2. É implementada num branch próprio, com testes, e entra por pull request com o CI verde.
-3. Vai para a homologação e é validada no tablet ou no celular com um roteiro de teste.
+3. É validada no tablet ou no celular com um roteiro de teste (túnel de teste ou servidor),
+   e vai para produção depois da aprovação manual no GitHub.
 4. Toda tabela operacional nova tem `tenant_id`, RLS na migração e teste de isolamento.
 5. Todo endpoint novo tem teste de fluxo, de permissão por perfil e de isolamento.
 
@@ -32,57 +33,54 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 
 **Objetivo:** colocar o sistema em uso real e incluir o que depende do link pessoal do cliente.
 
-### Histórias
+**Situação:** todo o código está pronto e testado (backend com 66 testes; fluxo completo
+conferido no navegador). Falta só criar as contas e pôr o servidor no ar, seguindo
+[docs/runbooks/servidor-oracle.md](runbooks/servidor-oracle.md). Hospedagem decidida no
+[ADR 0006](adr/0006-hospedagem-oracle-gratis.md): servidor grátis da Oracle em vez de dois
+servidores pagos.
 
-**2.1 Servidores de homologação e produção**
-- Servidor de produção (Vultr São Paulo, 2 vCPU/4 GB) e de homologação (1 vCPU/2 GB) com Docker
-  Compose, Caddy e HTTPS automático; domínio na Cloudflare.
-- Publicação pelo GitHub Actions: merge no `main` publica em homologação; produção só com aprovação
-  manual (GitHub Environments). Migrações rodam na publicação.
-- Segredos só nos GitHub Secrets e num `.env` protegido no servidor.
-- *Aceite:* um merge aparece em homologação sozinho; produção só muda depois do botão de aprovação.
+| História | Situação |
+| --- | --- |
+| 2.1 Servidor e publicação | Pronto: `infra/prod/` (Compose, HTTPS automático, `setup-server.sh`), Action **Publicar** com aprovação manual. Falta: criar o servidor. |
+| 2.2 Fotos no R2 | **Adiado** (ADR 0006): fotos no disco do servidor (200 GB grátis). Volta quando o disco ou a venda pedirem. |
+| 2.3 Backup e monitoramento | Pronto: backup diário criptografado (servidor + R2), testado com restauração real; Sentry; `/api/health` com alerta de disco; manual de restauração. Falta: contas R2, healthchecks.io, UptimeRobot. |
+| 2.4 Link pessoal do cliente | **Pronto** |
+| 2.5 Serviço extra aprovado pelo cliente | **Pronto** |
+| 2.6 Agradecimento com avaliação | **Pronto** |
+| 2.7 Notificações push | **Pronto** (chaves geradas pelo `setup-server.sh`) |
+| 2.8 E-mail transacional | **Pronto**: fila + worker + Mailpit local; boas-vindas com o link. Falta: conta Resend e domínio próprio. |
 
-**2.2 Armazenamento no Cloudflare R2**
-- Implementação `R2Storage` da interface `Storage` (já existe a `LocalStorage`).
-- Envio direto do tablet para o R2 com URL assinada; a API confirma o envio e calcula o SHA-256.
-- Regra de ciclo de vida do R2 apaga arquivos após 60 dias; OS com `retain_media` ficam fora.
-- *Aceite:* foto enviada aparece na OS; arquivo de OS marcada para guardar não é apagado.
-
-**2.3 Backup, monitoramento e alertas**
-- WAL-G com cópia contínua para um bucket R2 separado, criptografado, retenção de 30 dias.
-- Sentry no backend e no frontend; verificação de disponibilidade a cada minuto; alerta de disco.
-- Runbook de restauração em `docs/runbooks/`.
-- *Aceite:* restauração completa testada em homologação; erro forçado chega no Sentry.
+### O que foi construído
 
 **2.4 Link pessoal do cliente**
-- Tabela `customer_links` (token aleatório longo, só o hash no banco, revogável, sem senha).
-- Página pública `/c/{slug}/m/{token}`: histórico de lavagens, fotos e danos da inspeção, dados
-  cadastrais para atualizar. Limite de tentativas por IP.
-- A mensagem de carro pronto passa a preencher `{link}`.
-- *Aceite:* o link abre sem login, mostra só os dados daquele cliente e para de funcionar se revogado.
+- Tabela `customer_links`: o banco guarda só o hash; o código do link é recalculado pelo
+  servidor (HMAC com `WASHFLOW_SECRET_KEY`), então o mesmo cliente recebe sempre o mesmo link.
+- Página pública `/c/{slug}/m/{token}`: histórico, fotos e danos da inspeção, serviços extras
+  para aprovar, dados para atualizar (o CPF aparece mascarado e não muda pelo link).
+  Limite de acessos por IP; 10 links errados em 10 minutos bloqueiam o IP.
+- `{link}` preenchido nas mensagens; no painel, a ficha do cliente tem o link para copiar,
+  enviar no WhatsApp ou trocar por um novo (o anterior para na hora).
 
-**2.5 Serviço extra aprovado pelo cliente**
-- Na OS em andamento, o lavador propõe um serviço com foto e observação (`order_extras`).
-- O WhatsApp abre com a mensagem de serviço extra e o link; o cliente toca em **Aprovar** ou
-  **Recusar** na página do link.
-- Aprovado: o serviço entra na OS e no total; o tablet recebe aviso.
-- *Aceite:* aprovar pelo link atualiza o total da OS sem ninguém mexer no tablet.
+**2.5 Serviço extra**
+- Tabela `order_extras`. No tablet: **Sugerir serviço** → escolhe o serviço (preço do tipo do
+  veículo), foto opcional e recado → o WhatsApp abre com o pedido e o link.
+- O cliente aprova ou recusa na página do link; aprovado, o serviço entra na OS e no total.
+  O tablet também registra a resposta dada pessoalmente ou por telefone.
+- O cartão do pátio mostra "aguardando o cliente" e "cliente aprovou"; o tablet recebe aviso.
 
-**2.6 Agradecimento com avaliação**
-- Ao marcar pago, o tablet oferece enviar agradecimento com o link de avaliação do Google
-  (`google_review_url` do estabelecimento, já existe no cadastro).
+**2.6 Agradecimento** — depois de **Pago**, o aviso traz o botão **Agradecer**, que abre o
+WhatsApp com o agradecimento, o link de avaliação do Google e o link pessoal. Também na OS.
 
-**2.7 Notificações push**
-- Web Push (VAPID) para o tablet e o celular do dono: pedido de cancelamento, serviço extra aprovado.
-- Tabela `push_subscriptions` por login.
+**2.7 Notificações** — sininho na barra do tablet e do painel. Avisos: pedido de cancelamento
+(dono e atendente) e resposta do cliente ao serviço extra (todos).
 
-**2.8 E-mail transacional**
-- Serviço `Mailer` com Resend em produção e Mailpit no ambiente local; fila no PostgreSQL processada
-  por um worker (container próprio no Compose).
+**2.8 E-mail** — fila `jobs` (com RLS) processada pelo container `worker`, com novas
+tentativas e sem gravar e-mail em registro de erro. Primeiro uso: boas-vindas ao cliente novo
+com o link pessoal (pode ser desligado em Ajustes).
 
 ### Critério de saída
 Duas semanas de uso real em paralelo com o controle atual do lava-rápido, com o faturamento do sistema
-igual ao do controle; restauração de backup testada; ajustes pedidos pela equipe aplicados.
+igual ao do controle; restauração de backup testada no servidor; ajustes pedidos pela equipe aplicados.
 
 ---
 

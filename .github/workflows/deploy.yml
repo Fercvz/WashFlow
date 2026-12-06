@@ -1,0 +1,55 @@
+name: Publicar
+
+# Depois que o CI passa no main, a publicação espera a aprovação de quem estiver cadastrado
+# no ambiente "producao" (Settings → Environments). Também dá para publicar à mão.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  producao:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
+      - name: Servidor configurado?
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$HOST" ]; then
+            echo "::notice::O servidor ainda não foi cadastrado (segredo DEPLOY_HOST). Nada a publicar."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publicar no servidor
+        if: env.SKIP != '1'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=yes "$USER@$HOST" \
+            "sudo /opt/washflow/infra/prod/deploy.sh $SHA"
+
+      - name: Conferir no ar
+        if: env.SKIP != '1'
+        env:
+          URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          [ -z "$URL" ] && exit 0
+          curl -fsS --retry 5 --retry-delay 5 "$URL/api/health"

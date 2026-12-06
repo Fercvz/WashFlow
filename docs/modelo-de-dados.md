@@ -26,6 +26,11 @@ erDiagram
     tenants ||--o{ message_templates : "textos padrão"
     tenants ||--|| order_counters : "numeração das OS"
     tenants ||--o{ audit_logs : "quem fez o quê"
+    customers ||--o{ customer_links : "link pessoal (só o hash)"
+    service_orders ||--o{ order_extras : "serviço extra sugerido"
+    inspection_media |o--o{ order_extras : "foto do motivo"
+    users ||--o{ push_subscriptions : "aparelhos com avisos"
+    tenants ||--o{ jobs : "fila de avisos e e-mails"
 
     vehicles {
         string plate_key "forma Mercosul, única por lava-rápido"
@@ -39,6 +44,20 @@ erDiagram
         string payment_status "pending, paid, receivable"
         int total_cents "subtotal - desconto"
         int version "concorrência entre aparelhos"
+    }
+    customer_links {
+        string token_hash "o código é recalculado por HMAC; o banco não o guarda"
+        datetime revoked_at "link trocado: o anterior para na hora"
+    }
+    order_extras {
+        string status "pending, approved, declined, withdrawn"
+        int price_cents "preço do tipo do veículo no momento da sugestão"
+        string decided_by "Cliente (link pessoal) ou quem registrou no tablet"
+    }
+    jobs {
+        string kind "push, email"
+        string status "pending, done, skipped, failed"
+        string last_error "só o tipo do erro (sem dados pessoais)"
     }
     payments {
         string method "pix, debit, credit, cash (+ zero: assinatura, fidelidade, pacote)"

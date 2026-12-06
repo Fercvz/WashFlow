@@ -1,6 +1,13 @@
 # Sistema completo no seu computador:  docker compose -f infra/docker-compose.yml up --build
 # Depois:  docker compose -f infra/docker-compose.yml exec api python -m app.cli seed-demo
-# Abra http://localhost:8080
+# Abra http://localhost:8080  ·  e-mails enviados pelo sistema: http://localhost:8025
+x-api-env: &api-env
+  WASHFLOW_DATABASE_URL: postgresql+psycopg://washflow_app:app_dev@db:5432/washflow
+  WASHFLOW_DATABASE_OWNER_URL: postgresql+psycopg://washflow_owner:owner_dev@db:5432/washflow
+  WASHFLOW_SMTP_HOST: mailpit
+  WASHFLOW_SMTP_PORT: "1025"
+  WASHFLOW_SMTP_TLS: "false"
+
 services:
   db:
     image: postgres:16-alpine
@@ -16,14 +23,26 @@ services:
 
   api:
     build: ../backend
-    environment:
-      WASHFLOW_DATABASE_URL: postgresql+psycopg://washflow_app:app_dev@db:5432/washflow
-      WASHFLOW_DATABASE_OWNER_URL: postgresql+psycopg://washflow_owner:owner_dev@db:5432/washflow
+    environment: *api-env
     volumes:
       - storage:/data/storage
     depends_on:
       db:
         condition: service_healthy
+
+  # Envia avisos e e-mails da fila.
+  worker:
+    build: ../backend
+    command: ["python", "-m", "app.worker"]
+    environment: *api-env
+    depends_on:
+      - api
+
+  # Caixa de e-mail de teste: nada sai para a internet.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
 
   web:
     build: ../frontend

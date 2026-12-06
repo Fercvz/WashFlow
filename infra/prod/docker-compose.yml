@@ -1,0 +1,104 @@
+# Produção num servidor só (Oracle Cloud, grátis). Usado pelo setup-server.sh e pela publicação.
+#   docker compose -f infra/prod/docker-compose.yml --env-file infra/prod/.env up -d --build
+# Nada aqui tem senha: tudo vem do infra/prod/.env (que nunca vai para o GitHub).
+name: washflow
+
+x-api-env: &api-env
+  WASHFLOW_ENV: production
+  WASHFLOW_DATABASE_URL: postgresql+psycopg://washflow_app:${APP_DB_PASSWORD}@db:5432/washflow
+  WASHFLOW_DATABASE_OWNER_URL: postgresql+psycopg://washflow_owner:${OWNER_DB_PASSWORD}@db:5432/washflow
+  WASHFLOW_SECRET_KEY: ${SECRET_KEY}
+  WASHFLOW_PUBLIC_URL: https://${DOMAIN}
+  WASHFLOW_COOKIE_SECURE: "true"
+  WASHFLOW_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  WASHFLOW_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  WASHFLOW_VAPID_SUBJECT: mailto:${ADMIN_EMAIL}
+  WASHFLOW_SMTP_HOST: ${SMTP_HOST:-}
+  WASHFLOW_SMTP_PORT: ${SMTP_PORT:-587}
+  WASHFLOW_SMTP_USER: ${SMTP_USER:-}
+  WASHFLOW_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  WASHFLOW_MAIL_FROM: ${MAIL_FROM:-}
+  WASHFLOW_SENTRY_DSN: ${SENTRY_DSN:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-washflow.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 30
+    # Sem porta aberta para fora: só os outros containers falam com o banco.
+
+  api:
+    build: ../../backend
+    restart: unless-stopped
+    environment: *api-env
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: ../../backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment: *api-env
+    depends_on:
+      - api
+
+  web:
+    build:
+      context: ../../frontend
+      args:
+        VITE_SENTRY_DSN: ${SENTRY_DSN_FRONTEND:-}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${DOMAIN}  # com um domínio, o Caddy busca o certificado HTTPS sozinho
+      API_UPSTREAM: api:8000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+    depends_on:
+      - api
+
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: postgres  # o RLS esconderia os dados de qualquer outro usuário
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: washflow
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_R2_ENDPOINT: ${R2_ENDPOINT:-}
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      TZ: America/Sao_Paulo
+    volumes:
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db:
+  storage:
+  caddy:
+  backups:

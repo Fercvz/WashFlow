@@ -3,13 +3,19 @@
 Gestão simples para lava-rápidos: entrada do carro com fotos, aviso de "carro pronto" no WhatsApp,
 registro do pagamento e o faturamento do dia na palma da mão.
 
-Este repositório contém os **incrementos 0 e 1** do [plano de implementação](https://claude.ai/artifact/R86ahF18RdoXS4UrBcr1BV):
-fundação do sistema e operação do dia a dia. O que falta está em [docs/incrementos-pendentes.md](docs/incrementos-pendentes.md).
+Este repositório contém os **incrementos 0, 1 e 2** do [plano de implementação](https://claude.ai/artifact/R86ahF18RdoXS4UrBcr1BV):
+fundação, operação do dia a dia, link pessoal do cliente, serviço extra aprovado pelo cliente,
+agradecimento com avaliação, avisos no aparelho e e-mail. O que falta está em
+[docs/incrementos-pendentes.md](docs/incrementos-pendentes.md).
 
 | Área | Quem usa | Endereço |
 | --- | --- | --- |
 | Modo pátio | Tablet do lava-rápido | `/patio` |
 | Painel | Dono e atendente (celular ou computador) | `/painel` |
+| Página do cliente | Cliente, pelo link do WhatsApp (sem senha) | `/c/{lava-rápido}/m/{código}` |
+
+**Colocar no ar (custo zero):** [docs/runbooks/servidor-oracle.md](docs/runbooks/servidor-oracle.md) ·
+**Restaurar backup:** [docs/runbooks/restaurar-backup.md](docs/runbooks/restaurar-backup.md)
 
 ## Rodar no seu computador
 
@@ -63,6 +69,7 @@ uv sync
 uv run alembic upgrade head
 uv run python -m app.cli seed-demo
 uv run uvicorn app.main:app --reload            # http://localhost:8000/api/docs
+uv run python -m app.worker                      # outro terminal: envia avisos e e-mails
 
 # App (outro terminal)
 cd frontend
@@ -85,8 +92,8 @@ com a separação entre lava-rápidos (RLS) ligada.
 ```text
 backend/    API Python + FastAPI (monólito modular, um módulo por área do negócio)
 frontend/   App web React + TypeScript + Vite (PWA)
-infra/      Docker Compose e configuração do banco
-docs/       Decisões técnicas (ADR), modelo de dados, roteiro de teste e incrementos pendentes
+infra/      Docker Compose local (infra/) e de produção (infra/prod/), backup e scripts do servidor
+docs/       Decisões técnicas (ADR), modelo de dados, manuais (runbooks), roteiros de teste e incrementos
 ```
 
 Regras do projeto para quem programa (pessoa ou Claude Code): [CLAUDE.md](CLAUDE.md).

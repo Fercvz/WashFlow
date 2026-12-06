@@ -35,12 +35,21 @@ Nada entra no `main` sem todos esses comandos passando.
   `tenant_fk(...)` (chave composta) para impossibilitar apontar para outro lava-rápido.
 - A API conecta como `washflow_app` (sem BYPASSRLS). Nunca use o usuário dono na API.
 - Rotas sempre com `Depends(require(...))`: ele resolve o login e grava o lava-rápido na transação.
+  Única exceção: a página pública do cliente (`/api/public/...`) usa `Depends(portal)`, que resolve
+  o link pessoal, grava o lava-rápido na transação e limita acessos por IP.
+- Links que vão para o cliente usam `ctx.base_url` (configuração `WASHFLOW_PUBLIC_URL` ou o
+  cabeçalho `X-App-Origin` que o app envia). Nunca monte endereço à mão.
+- Trabalho depois da resposta (push, e-mail) vai para a fila: `notifications.service.notify(...)`
+  ou `.email(...)`. O `worker` envia. Erro de envio grava só o tipo do erro, nunca a mensagem.
 - Dinheiro em **centavos (int)**. Datas em UTC; exibição no fuso do lava-rápido.
 - Ações que criam/mudam dinheiro usam **chave de idempotência**; mudanças em OS checam `version`.
-- Nada é apagado de verdade em OS, pagamentos e mídias: anula-se com autor e hora + `core.audit.record`.
+- Nada é apagado de verdade em OS, pagamentos, mídias e serviços extras: anula-se com autor e hora
+  + `core.audit.record`.
 - Erros para o usuário: `DomainError("codigo", "Mensagem curta em português.")`.
 - Migrações: `uv run alembic revision --autogenerate -m "..."`; nunca editar migração já aplicada
-  em produção.
+  em produção (nem reformatar). Confira a ordem do que foi gerado: restrição única usada por chave
+  composta precisa vir antes da tabela que aponta para ela.
+- `tests/test_isolation.py` falha se alguma tabela fora de `NON_TENANT_TABLES` estiver sem RLS.
 
 ## Frontend (src/)
 
@@ -50,6 +59,7 @@ Nada entra no `main` sem todos esses comandos passando.
   menus. Pronto/pago **sem "Tem certeza?"**: ação imediata + "Desfazer" no aviso.
 - Cores com significado fixo: azul = em andamento, verde = pronto, laranja = a receber.
 - Textos em português do Brasil, curtos, sem jargão técnico.
+- A página do cliente (`features/portal/`) é pensada para celular e não exige login.
 
 ## Testes obrigatórios por mudança
 
@@ -60,5 +70,6 @@ por perfil e de isolamento entre lava-rápidos.
 
 - Commitar `.env`, senhas ou chaves.
 - Consultar dados sem o contexto do lava-rápido.
-- Colocar CPF, telefone ou e-mail em logs.
+- Colocar CPF, telefone ou e-mail em logs (nem no Sentry, nem em erro de tarefa da fila).
+- Mostrar o CPF inteiro na página pública do cliente.
 - Quebrar o fluxo entrada → pronto → pago para adicionar uma funcionalidade nova.

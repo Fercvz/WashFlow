@@ -117,6 +117,7 @@ export function TabletHome() {
         total={quick.paying?.total_cents ?? 0}
         plate={quick.paying?.plate ?? null}
         busy={quick.payBusy}
+        orderId={quick.paying?.id}
       />
     </div>
   )

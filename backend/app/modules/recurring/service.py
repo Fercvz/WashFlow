@@ -35,6 +35,7 @@ from app.modules.recurring.rules import SubscriptionState, SubscriptionStatus
 from app.modules.recurring.schemas import (
     BenefitsOut,
     ChargeOut,
+    ClubSubscriptionIn,
     CustomerPackageOut,
     LoyaltyCard,
     LoyaltySettingsIO,
@@ -45,7 +46,6 @@ from app.modules.recurring.schemas import (
     PromotionIn,
     PromotionOut,
     ReferralRewardOut,
-    SubscriptionIn,
     SubscriptionOut,
     SubscriptionPlanIn,
     SubscriptionPlanOut,
@@ -179,7 +179,7 @@ def subscription_out(db: Session, sub: Subscription) -> SubscriptionOut:
 
 
 def create_subscription(
-    db: Session, data: SubscriptionIn, actor: str, user_id: uuid.UUID
+    db: Session, data: ClubSubscriptionIn, actor: str, user_id: uuid.UUID
 ) -> Subscription:
     plan = db.get(SubscriptionPlan, data.plan_id)
     if plan is None or not plan.active:

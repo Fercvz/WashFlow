@@ -202,6 +202,14 @@ export function StepPlate({
                 />
                 <span className="font-medium">Cliente aceita receber promoções pelo WhatsApp</span>
               </label>
+              <Field
+                label="Código de indicação (se alguém indicou)"
+                className="mt-4"
+                placeholder="Ex.: ANA7K2"
+                autoCapitalize="characters"
+                value={draft.referral}
+                onChange={(e) => set((d) => ({ ...d, referral: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))}
+              />
               <p className="mt-3 text-sm text-muted">Se o CPF já estiver cadastrado, o carro entra no cadastro desse cliente.</p>
             </div>
           </div>

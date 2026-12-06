@@ -83,6 +83,7 @@ export function EntryWizard() {
       belongings: draft.belongings || null,
       key_tag: draft.key_tag || null,
       appointment_id: appointment.data?.id ?? null,
+      referral_code: draft.card ? null : draft.referral || null,
     }
     const body = draft.card
       ? { ...base, vehicle_id: draft.card.vehicle.id }

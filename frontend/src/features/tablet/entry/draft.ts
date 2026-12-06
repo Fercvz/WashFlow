@@ -24,6 +24,7 @@ export type Draft = {
   belongings: string
   key_tag: string
   notes: string
+  referral: string
 }
 
 export const emptyDraft = (): Draft => ({
@@ -39,6 +40,7 @@ export const emptyDraft = (): Draft => ({
   belongings: '',
   key_tag: '',
   notes: '',
+  referral: '',
 })
 
 const digits = (s: string) => s.replace(/\D/g, '')

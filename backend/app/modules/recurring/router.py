@@ -16,6 +16,7 @@ from app.modules.recurring.schemas import (
     BenefitsOut,
     ChargeOut,
     ChargePayIn,
+    ClubSubscriptionIn,
     CustomerPackageOut,
     LoyaltySettingsIO,
     OverdueOut,
@@ -24,7 +25,6 @@ from app.modules.recurring.schemas import (
     PackageSaleIn,
     PromotionIn,
     PromotionOut,
-    SubscriptionIn,
     SubscriptionOut,
     SubscriptionPlanIn,
     SubscriptionPlanOut,
@@ -70,7 +70,7 @@ def list_subscriptions(ctx: Ctx = Depends(staff)) -> list[SubscriptionOut]:
 
 
 @router.post("/subscriptions", response_model=SubscriptionOut, status_code=201)
-def create_subscription(body: SubscriptionIn, ctx: Ctx = Depends(staff)) -> SubscriptionOut:
+def create_subscription(body: ClubSubscriptionIn, ctx: Ctx = Depends(staff)) -> SubscriptionOut:
     sub = service.create_subscription(ctx.db, body, ctx.me.name, ctx.me.user_id)
     return service.subscription_out(ctx.db, sub)
 

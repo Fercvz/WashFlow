@@ -1392,6 +1392,323 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/subscription-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Plans */
+        get: operations["list_plans_api_subscription_plans_get"];
+        put?: never;
+        /** Create Plan */
+        post: operations["create_plan_api_subscription_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscription-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Plan */
+        put: operations["update_plan_api_subscription_plans__plan_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Subscriptions */
+        get: operations["list_subscriptions_api_subscriptions_get"];
+        put?: never;
+        /** Create Subscription */
+        post: operations["create_subscription_api_subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Subscription */
+        get: operations["get_subscription_api_subscriptions__subscription_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscriptions/{subscription_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Subscription */
+        post: operations["cancel_subscription_api_subscriptions__subscription_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscription-charges/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overdue
+         * @description Mensalidades vencidas, com a mensagem de cobrança pronta.
+         */
+        get: operations["overdue_api_subscription_charges_overdue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscription-charges/{charge_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay Charge */
+        post: operations["pay_charge_api_subscription_charges__charge_id__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscription-charges/{charge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Charge */
+        post: operations["undo_charge_api_subscription_charges__charge_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subscription-charges/{charge_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Charge Message */
+        get: operations["charge_message_api_subscription_charges__charge_id__message_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/package-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Package Plans */
+        get: operations["list_package_plans_api_package_plans_get"];
+        put?: never;
+        /** Create Package Plan */
+        post: operations["create_package_plan_api_package_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/package-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Package Plan */
+        put: operations["update_package_plan_api_package_plans__plan_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customer-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sell Package */
+        post: operations["sell_package_api_customer_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loyalty/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Loyalty */
+        get: operations["get_loyalty_api_loyalty_settings_get"];
+        /** Put Loyalty */
+        put: operations["put_loyalty_api_loyalty_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{customer_id}/benefits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Benefits
+         * @description Assinatura do carro, pacotes, cartela de fidelidade e descontos de indicação.
+         */
+        get: operations["customer_benefits_api_customers__customer_id__benefits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/benefits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Order Benefits */
+        get: operations["order_benefits_api_orders__order_id__benefits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/referral-reward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use Reward */
+        post: operations["use_reward_api_orders__order_id__referral_reward_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Promotions */
+        get: operations["list_promotions_api_promotions_get"];
+        put?: never;
+        /** Create Promotion */
+        post: operations["create_promotion_api_promotions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/promotions/{promo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Promotion */
+        put: operations["update_promotion_api_promotions__promo_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1497,6 +1814,10 @@ export interface components {
             notes: string | null;
             /** Total Cents */
             total_cents: number;
+            /** Discount Cents */
+            discount_cents: number;
+            /** Discount Label */
+            discount_label: string | null;
             /** Items */
             items: components["schemas"]["AppointmentItemOut"][];
             /**
@@ -1520,6 +1841,20 @@ export interface components {
          * @enum {string}
          */
         AppointmentStatus: "requested" | "confirmed" | "rejected" | "expired" | "cancelled" | "arrived" | "no_show";
+        /**
+         * BenefitsOut
+         * @description O que o cliente tem para usar: aparece na entrada e no pagamento.
+         */
+        BenefitsOut: {
+            subscription: components["schemas"]["SubscriptionOut"] | null;
+            /** Packages */
+            packages: components["schemas"]["CustomerPackageOut"][];
+            loyalty: components["schemas"]["LoyaltyCard"];
+            /** Referral Code */
+            referral_code: string | null;
+            /** Referral Rewards */
+            referral_rewards: components["schemas"]["ReferralRewardOut"][];
+        };
         /** BoardOut */
         BoardOut: {
             /** In Progress */
@@ -1602,6 +1937,38 @@ export interface components {
             /** Products */
             products: components["schemas"]["ProductOut"][];
         };
+        /** ChargeOut */
+        ChargeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subscription Id
+             * Format: uuid
+             */
+            subscription_id: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Paid At */
+            paid_at: string | null;
+            method: components["schemas"]["PaymentMethod"] | null;
+            /** Recorded By */
+            recorded_by: string | null;
+        };
+        /** ChargePayIn */
+        ChargePayIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Method */
+            method: string;
+        };
         /** ClosedDayIn */
         ClosedDayIn: {
             /**
@@ -1626,6 +1993,26 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** ClubSubscriptionIn */
+        ClubSubscriptionIn: {
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
+            /**
+             * Started On
+             * Format: date
+             */
+            started_on: string;
+            /** Due Day */
+            due_day: number;
         };
         /** CustomerDetail */
         CustomerDetail: {
@@ -1710,6 +2097,46 @@ export interface components {
             birth_date: string;
             /** Accepts Marketing */
             accepts_marketing: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CustomerPackageOut */
+        CustomerPackageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Used */
+            used: number;
+            /** Balance */
+            balance: number;
+            /** Price Cents */
+            price_cents: number;
+            /** Expires On */
+            expires_on: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2046,6 +2473,43 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** LoyaltyCard */
+        LoyaltyCard: {
+            /** Enabled */
+            enabled: boolean;
+            /** Stamps */
+            stamps: number;
+            /** Required */
+            required: number;
+            /** Reward Name */
+            reward_name: string | null;
+            /** Rewards Available */
+            rewards_available: number;
+        };
+        /** LoyaltySettingsIO */
+        LoyaltySettingsIO: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Washes Required
+             * @default 10
+             */
+            washes_required: number;
+            /** Reward Service Id */
+            reward_service_id?: string | null;
+            /** Valid Days */
+            valid_days?: number | null;
+            /**
+             * Referral Discount Cents
+             * @default 0
+             */
+            referral_discount_cents: number;
+            /** Counted Service Ids */
+            counted_service_ids?: string[];
+        };
         /** MeOut */
         MeOut: {
             /**
@@ -2183,6 +2647,8 @@ export interface components {
             key_tag?: string | null;
             /** Appointment Id */
             appointment_id?: string | null;
+            /** Referral Code */
+            referral_code?: string | null;
         };
         /** OrderOut */
         OrderOut: {
@@ -2300,6 +2766,99 @@ export interface components {
             /** Payment Status */
             payment_status: string;
         };
+        /** OverdueOut */
+        OverdueOut: {
+            charge: components["schemas"]["ChargeOut"];
+            /**
+             * Subscription Id
+             * Format: uuid
+             */
+            subscription_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Whatsapp */
+            whatsapp: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Plate */
+            plate: string | null;
+            /** Days Late */
+            days_late: number;
+        };
+        /** PackagePlanIn */
+        PackagePlanIn: {
+            /** Name */
+            name: string;
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Price Cents */
+            price_cents: number;
+            /** Valid Days */
+            valid_days?: number | null;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+        };
+        /** PackagePlanOut */
+        PackagePlanOut: {
+            /** Name */
+            name: string;
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Price Cents */
+            price_cents: number;
+            /** Valid Days */
+            valid_days?: number | null;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** PackageSaleIn */
+        PackageSaleIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Package Plan Id
+             * Format: uuid
+             */
+            package_plan_id: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Method */
+            method: string;
+        };
         /** PasswordIn */
         PasswordIn: {
             /** Password */
@@ -2315,6 +2874,8 @@ export interface components {
             idempotency_key: string;
             /** Method */
             method: components["schemas"]["PaymentMethod"] | "later";
+            /** Benefit Id */
+            benefit_id?: string | null;
         };
         /**
          * PaymentMethod
@@ -2355,6 +2916,16 @@ export interface components {
             today: components["schemas"]["AppointmentOut"][];
             /** Pending */
             pending: components["schemas"]["AppointmentOut"][];
+        };
+        /** PlanPriceIO */
+        PlanPriceIO: {
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Price Cents */
+            price_cents: number;
         };
         /** PortalExtra */
         PortalExtra: {
@@ -2441,6 +3012,11 @@ export interface components {
             washes: number;
             /** Spent Cents */
             spent_cents: number;
+            loyalty: components["schemas"]["LoyaltyCard"] | null;
+            /** Referral Code */
+            referral_code: string | null;
+            /** Referral Discount Cents */
+            referral_discount_cents: number;
         };
         /** PortalProfile */
         PortalProfile: {
@@ -2538,6 +3114,59 @@ export interface components {
              */
             id: string;
         };
+        /** PromotionIn */
+        PromotionIn: {
+            /** Name */
+            name: string;
+            /** Weekdays */
+            weekdays: number[];
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /** Percent */
+            percent: number;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+        };
+        /** PromotionOut */
+        PromotionOut: {
+            /** Name */
+            name: string;
+            /** Weekdays */
+            weekdays: number[];
+            /**
+             * Starts
+             * Format: time
+             */
+            starts: string;
+            /**
+             * Ends
+             * Format: time
+             */
+            ends: string;
+            /** Percent */
+            percent: number;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /**
          * PublicAppointmentIn
          * @description Pedido feito pelo cliente na página do lava-rápido.
@@ -2594,6 +3223,10 @@ export interface components {
             services: components["schemas"]["AppointmentItemOut"][];
             /** Total Cents */
             total_cents: number;
+            /** Discount Cents */
+            discount_cents: number;
+            /** Discount Label */
+            discount_label: string | null;
             /** Reject Reason */
             reject_reason: string | null;
             /** Suggestion */
@@ -2677,6 +3310,21 @@ export interface components {
             whatsapp_url: string;
             /** Message */
             message: string;
+        };
+        /** ReferralRewardOut */
+        ReferralRewardOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** RejectIn */
         RejectIn: {
@@ -2816,6 +3464,103 @@ export interface components {
             endpoint: string;
             keys: components["schemas"]["PushKeys"];
         };
+        /** SubscriptionOut */
+        SubscriptionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Plan Name */
+            plan_name: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
+            /** Plate */
+            plate: string | null;
+            /** Vehicle Model */
+            vehicle_model: string;
+            /** Price Cents */
+            price_cents: number;
+            /**
+             * Started On
+             * Format: date
+             */
+            started_on: string;
+            /** Due Day */
+            due_day: number;
+            state: components["schemas"]["SubscriptionState"];
+            /** Washes Per Cycle */
+            washes_per_cycle: number | null;
+            /** Used In Cycle */
+            used_in_cycle: number;
+            /**
+             * Cycle Start
+             * Format: date
+             */
+            cycle_start: string;
+            /**
+             * Cycle End
+             * Format: date
+             */
+            cycle_end: string;
+            /** Charges */
+            charges: components["schemas"]["ChargeOut"][];
+        };
+        /** SubscriptionPlanIn */
+        SubscriptionPlanIn: {
+            /** Name */
+            name: string;
+            /** Washes Per Cycle */
+            washes_per_cycle?: number | null;
+            /** Service Ids */
+            service_ids: string[];
+            /** Prices */
+            prices: components["schemas"]["PlanPriceIO"][];
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+        };
+        /** SubscriptionPlanOut */
+        SubscriptionPlanOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Washes Per Cycle */
+            washes_per_cycle: number | null;
+            /** Service Ids */
+            service_ids: string[];
+            /** Prices */
+            prices: components["schemas"]["PlanPriceIO"][];
+            /** Active */
+            active: boolean;
+        };
+        /**
+         * SubscriptionState
+         * @description Como aparece para a equipe.
+         * @enum {string}
+         */
+        SubscriptionState: "ok" | "overdue" | "cancelled";
         /** Suggestion */
         Suggestion: {
             /**
@@ -2866,6 +3611,16 @@ export interface components {
         UnsubscribeIn: {
             /** Endpoint */
             endpoint: string;
+        };
+        /** UseRewardIn */
+        UseRewardIn: {
+            /** Version */
+            version: number;
+            /**
+             * Reward Id
+             * Format: uuid
+             */
+            reward_id: string;
         };
         /** UserIn */
         UserIn: {
@@ -5755,6 +6510,687 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicAppointmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans_api_subscription_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPlanOut"][];
+                };
+            };
+        };
+    };
+    create_plan_api_subscription_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_plan_api_subscription_plans__plan_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_subscriptions_api_subscriptions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"][];
+                };
+            };
+        };
+    };
+    create_subscription_api_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClubSubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_subscription_api_subscriptions__subscription_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_subscription_api_subscriptions__subscription_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overdue_api_subscription_charges_overdue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverdueOut"][];
+                };
+            };
+        };
+    };
+    pay_charge_api_subscription_charges__charge_id__pay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargePayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_charge_api_subscription_charges__charge_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    charge_message_api_subscription_charges__charge_id__message_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                charge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_package_plans_api_package_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagePlanOut"][];
+                };
+            };
+        };
+    };
+    create_package_plan_api_package_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagePlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagePlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_package_plan_api_package_plans__plan_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagePlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackagePlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sell_package_api_customer_packages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageSaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPackageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_loyalty_api_loyalty_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltySettingsIO"];
+                };
+            };
+        };
+    };
+    put_loyalty_api_loyalty_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoyaltySettingsIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltySettingsIO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_benefits_api_customers__customer_id__benefits_get: {
+        parameters: {
+            query?: {
+                vehicle_id?: string | null;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenefitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_benefits_api_orders__order_id__benefits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenefitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_reward_api_orders__order_id__referral_reward_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseRewardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_promotions_api_promotions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"][];
+                };
+            };
+        };
+    };
+    create_promotion_api_promotions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_promotion_api_promotions__promo_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
                 };
             };
             /** @description Validation Error */

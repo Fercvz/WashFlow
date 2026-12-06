@@ -32,7 +32,7 @@ class SubscriptionPlanOut(Schema):
     active: bool
 
 
-class SubscriptionIn(Schema):
+class ClubSubscriptionIn(Schema):
     plan_id: uuid.UUID
     vehicle_id: uuid.UUID
     started_on: date

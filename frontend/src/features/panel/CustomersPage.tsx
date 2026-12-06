@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarDays, Mail, Phone, Search, Users } from 'lucide-reac
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail } from '@/api/client'
+import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
 import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR, timeAgo } from '@/lib/format'
@@ -121,7 +122,9 @@ export function CustomerPage() {
             </Card>
           </div>
         </div>
-        <div>
+        <div className="flex flex-col gap-6">
+          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
+          <div>
           <SectionTitle>Histórico</SectionTitle>
           <Card className="divide-y divide-line">
             {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
@@ -136,6 +139,7 @@ export function CustomerPage() {
               </Link>
             ))}
           </Card>
+          </div>
         </div>
       </div>
     </div>

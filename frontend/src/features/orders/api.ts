@@ -79,11 +79,11 @@ export function useOrderActions() {
       unwrap(api.POST('/api/orders/{order_id}/ready/undo', { ...path(id), body: { version } })),
     ),
     pay: useOrderMutation(
-      ({ id, version, method, actor }: { id: string; version: number; method: PaymentMethod | 'later'; actor?: string | null }) =>
+      ({ id, version, method, actor, benefit }: { id: string; version: number; method: PaymentMethod | 'later'; actor?: string | null; benefit?: string | null }) =>
         unwrap(
           api.POST('/api/orders/{order_id}/pay', {
             ...path(id),
-            body: { version, method, idempotency_key: newKey(), acting_employee_id: actor ?? null },
+            body: { version, method, idempotency_key: newKey(), acting_employee_id: actor ?? null, benefit_id: benefit ?? null },
           }),
         ),
     ),
@@ -148,6 +148,9 @@ export function useOrderActions() {
     ),
     withdrawExtra: useOrderMutation(({ extraId, actor }: { id: string; extraId: string; actor?: string | null }) =>
       unwrap(api.POST('/api/extras/{extra_id}/withdraw', { params: { path: { extra_id: extraId } }, body: { acting_employee_id: actor ?? null } })),
+    ),
+    useReward: useOrderMutation(({ id, version, rewardId }: { id: string; version: number; rewardId: string }) =>
+      unwrap(api.POST('/api/orders/{order_id}/referral-reward', { ...path(id), body: { version, reward_id: rewardId } })),
     ),
     deleteMedia: useMutation({
       mutationFn: ({ mediaId }: { mediaId: string; orderId: string }) =>

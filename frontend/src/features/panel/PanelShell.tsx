@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CalendarDays, ClipboardList, Home, LogOut, MonitorSmartphone, Settings, Users } from 'lucide-react'
+import { CalendarDays, ClipboardList, Crown, Home, LogOut, MonitorSmartphone, Settings, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useLogout, useMe } from '@/features/auth/useMe'
 import { Logo } from '@/shared/ui/primitives'
@@ -10,6 +10,7 @@ const NAV = [
   { to: '/painel/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/painel/ordens', label: 'Ordens', icon: ClipboardList },
   { to: '/painel/clientes', label: 'Clientes', icon: Users },
+  { to: '/painel/clube', label: 'Clube', icon: Crown },
   { to: '/painel/ajustes', label: 'Ajustes', icon: Settings },
 ]
 
@@ -74,7 +75,7 @@ export function PanelShell() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}

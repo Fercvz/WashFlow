@@ -103,6 +103,12 @@ export function AppointmentPage() {
               </li>
             ))}
           </ul>
+          {a.discount_cents > 0 && (
+            <p className="flex justify-between font-semibold text-emerald-700">
+              <span>{a.discount_label ?? 'Desconto'}</span>
+              <span className="tabular">− {money(a.discount_cents)}</span>
+            </p>
+          )}
           <p className="flex justify-between text-lg font-extrabold">
             <span>Total</span>
             <span className="tabular">{money(a.total_cents)}</span>

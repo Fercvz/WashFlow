@@ -14,7 +14,7 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 | 1 · Operação do dia a dia | Entrada, inspeção, pronto, pago, a receber, painel | Concluído |
 | 2 · No lava-rápido | Servidores, link do cliente, serviço extra, uso real | **Código pronto; falta pôr no ar** |
 | 3 · Agendamento | Pedido com aceite, avisos, lembretes | **Código pronto** (falta uso real) |
-| 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | Pendente |
+| 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | **Código pronto** (falta uso real) |
 | 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | Pendente |
 | 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | Pendente |
 
@@ -146,6 +146,23 @@ Decisões tomadas na implementação:
 ## Incremento 4 — Receita recorrente
 
 **Objetivo:** fazer o cliente voltar e pagar antes.
+
+**Situação:** código pronto e testado (`tests/test_recurring.py` e regras em `tests/test_rules.py`).
+Roteiro de teste no aparelho: [roteiro-de-teste-incremento-4.md](roteiro-de-teste-incremento-4.md).
+Decisões tomadas na implementação:
+- A primeira mensalidade vence no dia em que a assinatura começa; as seguintes, no dia de vencimento
+  escolhido (1 a 28). As mensalidades são geradas ao abrir a assinatura ou a lista de vencidas.
+- A forma `subscription` só vale quando **todos** os serviços da OS estão no plano e não há produtos;
+  o que não estiver coberto é cobrado numa OS separada. Assinatura atrasada ainda permite a lavagem
+  (o atendente vê o aviso e a mensalidade vencida); cancelada não.
+- O faturamento do período soma pagamentos de OS + mensalidades pagas + vendas de pacote. O ticket
+  médio continua sendo só das OS pagas com dinheiro de verdade.
+- Promoção: vale a de maior desconto (nunca acumula), só sobre serviços. No agendamento vale o
+  horário marcado; na entrada sem agendamento, a hora da entrada.
+- Indicação: o código vale só na primeira visita do cliente novo; os dois descontos ficam
+  disponíveis a partir da próxima lavagem e voltam se a OS em que foram usados for cancelada.
+- Fidelidade: carimbo ao pagar (lavagens de pacote contam; grátis e de assinatura não); desfazer o
+  pagamento anula o carimbo. O prêmio é usado como forma `loyalty` na OS que tem o serviço prêmio.
 
 ### Histórias
 

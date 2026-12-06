@@ -1,0 +1,738 @@
+"""Casos de uso da receita recorrente.
+
+A OS chama este módulo em quatro momentos: na entrada (promoção e indicação), no pagamento
+com forma sem cobrança (assinatura, pacote, fidelidade), depois de pago (carimbo) e ao desfazer."""
+
+import uuid
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.orm import Session
+
+from app.core.audit import record
+from app.core.errors import Conflict, DomainError, NotFound
+from app.modules.catalog import repository as catalog
+from app.modules.customers.models import Customer, Vehicle
+from app.modules.messaging import service as messaging
+from app.modules.messaging.rules import SUBSCRIPTION_DUE, format_brl
+from app.modules.recurring import repository as repo
+from app.modules.recurring import rules
+from app.modules.recurring.models import (
+    CustomerPackage,
+    LoyaltyEntry,
+    LoyaltySettings,
+    PackagePlan,
+    Promotion,
+    ReferralCode,
+    ReferralReward,
+    Subscription,
+    SubscriptionCharge,
+    SubscriptionPlan,
+    SubscriptionPlanPrice,
+    SubscriptionPlanService,
+)
+from app.modules.recurring.rules import SubscriptionState, SubscriptionStatus
+from app.modules.recurring.schemas import (
+    BenefitsOut,
+    ChargeOut,
+    ClubSubscriptionIn,
+    CustomerPackageOut,
+    LoyaltyCard,
+    LoyaltySettingsIO,
+    OverdueOut,
+    PackagePlanIn,
+    PackageSaleIn,
+    PlanPriceIO,
+    PromotionIn,
+    PromotionOut,
+    ReferralRewardOut,
+    SubscriptionOut,
+    SubscriptionPlanIn,
+    SubscriptionPlanOut,
+)
+from app.modules.service_orders import repository as orders_repo
+from app.modules.service_orders.models import ItemKind, PaymentMethod, ServiceOrder
+from app.modules.tenants.models import Tenant
+
+PROMO_PREFIX = "Promoção"
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _tz(db: Session, tenant_id: uuid.UUID) -> ZoneInfo:
+    tenant = db.get(Tenant, tenant_id)
+    assert tenant is not None
+    return ZoneInfo(tenant.timezone)
+
+
+def _local_start(d: date, tz: ZoneInfo) -> datetime:
+    return datetime.combine(d, time.min, tzinfo=tz)
+
+
+# ---- Planos de assinatura --------------------------------------------------------------
+
+
+def plan_out(db: Session, plan: SubscriptionPlan) -> SubscriptionPlanOut:
+    return SubscriptionPlanOut(
+        id=plan.id,
+        name=plan.name,
+        washes_per_cycle=plan.washes_per_cycle,
+        service_ids=repo.plan_services(db, plan.id),
+        prices=[PlanPriceIO.model_validate(p) for p in repo.plan_prices(db, plan.id)],
+        active=plan.active,
+    )
+
+
+def save_plan(
+    db: Session, data: SubscriptionPlanIn, plan_id: uuid.UUID | None = None
+) -> SubscriptionPlan:
+    if plan_id is None:
+        plan = SubscriptionPlan()
+        db.add(plan)
+    else:
+        found = db.get(SubscriptionPlan, plan_id)
+        if found is None:
+            raise NotFound("Plano")
+        plan = found
+    plan.name = data.name.strip()
+    plan.washes_per_cycle = data.washes_per_cycle
+    plan.active = data.active
+    db.flush()
+    for sid in data.service_ids:
+        if catalog.get_service(db, sid) is None:
+            raise DomainError("invalid_service", "Serviço inválido.")
+    for p in data.prices:
+        if catalog.get_vehicle_type(db, p.vehicle_type_id) is None:
+            raise DomainError("invalid_vehicle_type", "Tipo de veículo inválido.")
+    repo.replace_plan_children(db, plan.id)
+    db.flush()
+    for sid in dict.fromkeys(data.service_ids):
+        db.add(SubscriptionPlanService(plan_id=plan.id, service_id=sid))
+    seen: set[uuid.UUID] = set()
+    for p in data.prices:
+        if p.vehicle_type_id not in seen:
+            seen.add(p.vehicle_type_id)
+            db.add(
+                SubscriptionPlanPrice(
+                    plan_id=plan.id, vehicle_type_id=p.vehicle_type_id, price_cents=p.price_cents
+                )
+            )
+    db.flush()
+    return plan
+
+
+# ---- Assinaturas -----------------------------------------------------------------------
+
+
+def ensure_charges(db: Session, sub: Subscription, today: date) -> list[SubscriptionCharge]:
+    """Cria as mensalidades que já venceram ou vencem hoje (uma por ciclo, nunca repetida)."""
+    charges = repo.charges_of(db, sub.id)
+    if sub.status == SubscriptionStatus.ACTIVE:
+        existing = {c.due_date for c in charges}
+        for due in rules.due_dates(sub.started_on, sub.due_day, today):
+            if due not in existing:
+                charge = SubscriptionCharge(
+                    subscription_id=sub.id, due_date=due, amount_cents=sub.price_cents
+                )
+                db.add(charge)
+                charges.append(charge)
+        db.flush()
+    return sorted(charges, key=lambda c: c.due_date)
+
+
+def _state(sub: Subscription, charges: list[SubscriptionCharge], today: date) -> SubscriptionState:
+    unpaid = [c.due_date for c in charges if c.paid_at is None and c.voided_at is None]
+    return rules.subscription_state(sub.status, unpaid, today)
+
+
+def subscription_out(db: Session, sub: Subscription) -> SubscriptionOut:
+    tz = _tz(db, sub.tenant_id)
+    today = datetime.now(tz).date()
+    charges = ensure_charges(db, sub, today)
+    plan = db.get(SubscriptionPlan, sub.plan_id)
+    customer = db.get(Customer, sub.customer_id)
+    vehicle = db.get(Vehicle, sub.vehicle_id)
+    assert plan and customer and vehicle
+    begin, end = rules.cycle_bounds(sub.started_on, sub.due_day, today)
+    used = repo.subscription_uses(db, sub.id, _local_start(begin, tz), _local_start(end, tz))
+    return SubscriptionOut(
+        id=sub.id,
+        plan_id=plan.id,
+        plan_name=plan.name,
+        customer_id=customer.id,
+        customer_name=customer.name,
+        vehicle_id=vehicle.id,
+        plate=vehicle.plate_display or vehicle.provisional_label,
+        vehicle_model=vehicle.model,
+        price_cents=sub.price_cents,
+        started_on=sub.started_on,
+        due_day=sub.due_day,
+        state=_state(sub, charges, today),
+        washes_per_cycle=plan.washes_per_cycle,
+        used_in_cycle=used,
+        cycle_start=begin,
+        cycle_end=end,
+        charges=[ChargeOut.model_validate(c) for c in charges],
+    )
+
+
+def create_subscription(
+    db: Session, data: ClubSubscriptionIn, actor: str, user_id: uuid.UUID
+) -> Subscription:
+    plan = db.get(SubscriptionPlan, data.plan_id)
+    if plan is None or not plan.active:
+        raise DomainError("invalid_plan", "Plano indisponível.")
+    vehicle = db.get(Vehicle, data.vehicle_id)
+    if vehicle is None:
+        raise NotFound("Veículo")
+    if repo.active_subscription_for_vehicle(db, vehicle.id) is not None:
+        raise Conflict("already_subscribed", "Este carro já tem uma assinatura ativa.")
+    price = next(
+        (
+            p.price_cents
+            for p in repo.plan_prices(db, plan.id)
+            if p.vehicle_type_id == vehicle.vehicle_type_id
+        ),
+        None,
+    )
+    if price is None:
+        raise DomainError(
+            "plan_not_offered", "Este plano não é oferecido para este tipo de veículo."
+        )
+    rules.check_due_day(data.due_day)
+    sub = Subscription(
+        plan_id=plan.id,
+        customer_id=vehicle.customer_id,
+        vehicle_id=vehicle.id,
+        price_cents=price,
+        started_on=data.started_on,
+        due_day=data.due_day,
+        status=SubscriptionStatus.ACTIVE,
+        created_by=actor,
+    )
+    db.add(sub)
+    db.flush()
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="subscription.create",
+        entity="subscription",
+        entity_id=sub.id,
+        price_cents=price,
+    )
+    return sub
+
+
+def cancel_subscription(
+    db: Session, subscription_id: uuid.UUID, actor: str, user_id: uuid.UUID
+) -> Subscription:
+    sub = db.get(Subscription, subscription_id)
+    if sub is None:
+        raise NotFound("Assinatura")
+    if sub.status == SubscriptionStatus.CANCELLED:
+        raise Conflict("already_cancelled", "Esta assinatura já foi cancelada.")
+    sub.status = SubscriptionStatus.CANCELLED
+    sub.cancelled_at = _now()
+    sub.cancelled_by = actor
+    # Mensalidades ainda não pagas deixam de ser cobradas (anuladas, não apagadas).
+    for c in repo.charges_of(db, sub.id):
+        if c.paid_at is None and c.voided_at is None:
+            c.voided_at = _now()
+            c.voided_by = actor
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="subscription.cancel",
+        entity="subscription",
+        entity_id=sub.id,
+    )
+    db.flush()
+    return sub
+
+
+def pay_charge(
+    db: Session, charge_id: uuid.UUID, key: str, method: str, actor: str, user_id: uuid.UUID
+) -> SubscriptionCharge:
+    done = repo.charge_by_key(db, key)
+    if done is not None:
+        return done  # mesmo toque reenviado
+    charge = repo.charge_for_update(db, charge_id)
+    if charge is None:
+        raise NotFound("Mensalidade")
+    if charge.voided_at is not None:
+        raise Conflict("charge_voided", "Esta mensalidade foi anulada.")
+    if charge.paid_at is not None:
+        raise Conflict("already_paid", "Esta mensalidade já foi paga.")
+    charge.paid_at = _now()
+    charge.method = PaymentMethod(method)
+    charge.idempotency_key = key
+    charge.recorded_by = actor
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="subscription.charge_paid",
+        entity="subscription_charge",
+        entity_id=charge.id,
+        amount_cents=charge.amount_cents,
+        method=method,
+    )
+    db.flush()
+    return charge
+
+
+def undo_charge(
+    db: Session, charge_id: uuid.UUID, actor: str, user_id: uuid.UUID
+) -> SubscriptionCharge:
+    """Correção: o pagamento da mensalidade é anulado e ela volta a ficar em aberto."""
+    charge = repo.charge_for_update(db, charge_id)
+    if charge is None or charge.paid_at is None:
+        raise NotFound("Pagamento da mensalidade")
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="subscription.charge_undo",
+        entity="subscription_charge",
+        entity_id=charge.id,
+        amount_cents=charge.amount_cents,
+        method=charge.method.value if charge.method else None,
+        paid_at=charge.paid_at.isoformat(),
+    )
+    charge.paid_at = None
+    charge.method = None
+    charge.idempotency_key = None
+    charge.recorded_by = None
+    db.flush()
+    return charge
+
+
+def overdue(db: Session, tenant_id: uuid.UUID) -> list[OverdueOut]:
+    tz = _tz(db, tenant_id)
+    today = datetime.now(tz).date()
+    for sub in repo.subscriptions(db):
+        ensure_charges(db, sub, today)
+    out: list[OverdueOut] = []
+    for c in repo.unpaid_charges(db):
+        if c.due_date >= today:
+            continue
+        owner = db.get(Subscription, c.subscription_id)
+        assert owner is not None
+        customer = db.get(Customer, owner.customer_id)
+        vehicle = db.get(Vehicle, owner.vehicle_id)
+        plan = db.get(SubscriptionPlan, owner.plan_id)
+        assert customer and vehicle and plan
+        out.append(
+            OverdueOut(
+                charge=ChargeOut.model_validate(c),
+                subscription_id=owner.id,
+                customer_name=customer.name,
+                whatsapp=customer.whatsapp,
+                plan_name=plan.name,
+                plate=vehicle.plate_display or vehicle.provisional_label,
+                days_late=(today - c.due_date).days,
+            )
+        )
+    return out
+
+
+def charge_message(db: Session, charge_id: uuid.UUID) -> tuple[str, str]:
+    charge = db.get(SubscriptionCharge, charge_id)
+    if charge is None:
+        raise NotFound("Mensalidade")
+    sub = db.get(Subscription, charge.subscription_id)
+    assert sub is not None
+    customer = db.get(Customer, sub.customer_id)
+    plan = db.get(SubscriptionPlan, sub.plan_id)
+    tenant = db.get(Tenant, sub.tenant_id)
+    assert customer and plan and tenant
+    return messaging.whatsapp_message(
+        db,
+        SUBSCRIPTION_DUE,
+        customer.whatsapp,
+        {
+            "nome": customer.name.split()[0],
+            "plano": plan.name,
+            "valor": format_brl(charge.amount_cents),
+            "vencimento": charge.due_date.strftime("%d/%m"),
+            "lava-rápido": tenant.name,
+        },
+    )
+
+
+# ---- Pacotes ---------------------------------------------------------------------------
+
+
+def save_package_plan(
+    db: Session, data: PackagePlanIn, plan_id: uuid.UUID | None = None
+) -> PackagePlan:
+    if catalog.price_of(db, data.service_id, data.vehicle_type_id) is None:
+        raise DomainError("service_not_offered", "Este serviço não é oferecido para este tipo.")
+    if plan_id is None:
+        plan = PackagePlan(**data.model_dump())
+        db.add(plan)
+    else:
+        found = db.get(PackagePlan, plan_id)
+        if found is None:
+            raise NotFound("Pacote")
+        plan = found
+        for k, v in data.model_dump().items():
+            setattr(plan, k, v)
+    db.flush()
+    return plan
+
+
+def sell_package(
+    db: Session, data: PackageSaleIn, actor: str, user_id: uuid.UUID, tenant_id: uuid.UUID
+) -> CustomerPackage:
+    done = repo.package_by_key(db, data.idempotency_key)
+    if done is not None:
+        return done
+    plan = db.get(PackagePlan, data.package_plan_id)
+    if plan is None or not plan.active:
+        raise DomainError("invalid_package", "Pacote indisponível.")
+    if db.get(Customer, data.customer_id) is None:
+        raise NotFound("Cliente")
+    today = datetime.now(_tz(db, tenant_id)).date()
+    sold = CustomerPackage(
+        package_plan_id=plan.id,
+        customer_id=data.customer_id,
+        service_id=plan.service_id,
+        vehicle_type_id=plan.vehicle_type_id,
+        name=plan.name,
+        quantity=plan.quantity,
+        price_cents=plan.price_cents,
+        method=PaymentMethod(data.method),
+        idempotency_key=data.idempotency_key,
+        sold_by=actor,
+        expires_on=today + timedelta(days=plan.valid_days) if plan.valid_days else None,
+    )
+    db.add(sold)
+    db.flush()
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="package.sell",
+        entity="customer_package",
+        entity_id=sold.id,
+        price_cents=plan.price_cents,
+        method=data.method,
+    )
+    return sold
+
+
+def packages_out(db: Session, packages: list[CustomerPackage]) -> list[CustomerPackageOut]:
+    uses = repo.package_uses(db, [p.id for p in packages])
+    return [
+        CustomerPackageOut(
+            id=p.id,
+            name=p.name,
+            customer_id=p.customer_id,
+            service_id=p.service_id,
+            vehicle_type_id=p.vehicle_type_id,
+            quantity=p.quantity,
+            used=uses.get(p.id, 0),
+            balance=p.quantity - uses.get(p.id, 0),
+            price_cents=p.price_cents,
+            expires_on=p.expires_on,
+            created_at=p.created_at,
+        )
+        for p in packages
+    ]
+
+
+# ---- Fidelidade ------------------------------------------------------------------------
+
+
+def loyalty_of(db: Session) -> LoyaltySettings:
+    row = repo.loyalty_settings(db)
+    if row is None:
+        row = LoyaltySettings(enabled=False, washes_required=10, referral_discount_cents=0)
+        db.add(row)
+        db.flush()
+    return row
+
+
+def loyalty_settings_out(db: Session) -> LoyaltySettingsIO:
+    s = loyalty_of(db)
+    return LoyaltySettingsIO(
+        enabled=s.enabled,
+        washes_required=s.washes_required,
+        reward_service_id=s.reward_service_id,
+        valid_days=s.valid_days,
+        referral_discount_cents=s.referral_discount_cents,
+        counted_service_ids=repo.loyalty_services(db),
+    )
+
+
+def update_loyalty(db: Session, data: LoyaltySettingsIO, actor: str, user_id: uuid.UUID) -> None:
+    if data.enabled and (data.reward_service_id is None or not data.counted_service_ids):
+        raise DomainError(
+            "invalid_loyalty", "Escolha o serviço prêmio e os serviços que contam carimbo."
+        )
+    for sid in [
+        *data.counted_service_ids,
+        *([data.reward_service_id] if data.reward_service_id else []),
+    ]:
+        if catalog.get_service(db, sid) is None:
+            raise DomainError("invalid_service", "Serviço inválido.")
+    s = loyalty_of(db)
+    s.enabled = data.enabled
+    s.washes_required = data.washes_required
+    s.reward_service_id = data.reward_service_id
+    s.valid_days = data.valid_days
+    s.referral_discount_cents = data.referral_discount_cents
+    repo.replace_loyalty_services(db, data.counted_service_ids)
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="loyalty.update",
+        entity="loyalty_settings",
+        **data.model_dump(mode="json"),
+    )
+    db.flush()
+
+
+def loyalty_card(db: Session, customer_id: uuid.UUID) -> LoyaltyCard:
+    s = loyalty_of(db)
+    stamps = len(repo.available_stamps(db, customer_id, _now()))
+    reward = catalog.get_service(db, s.reward_service_id) if s.reward_service_id else None
+    return LoyaltyCard(
+        enabled=s.enabled,
+        stamps=stamps,
+        required=s.washes_required,
+        reward_name=reward.name if reward else None,
+        rewards_available=stamps // s.washes_required if s.enabled else 0,
+    )
+
+
+def _order_services(db: Session, order: ServiceOrder) -> tuple[list[str], bool]:
+    items = orders_repo.items_of(db, [order.id])
+    services = [str(i.service_id) for i in items if i.kind == ItemKind.SERVICE]
+    has_products = any(i.kind == ItemKind.PRODUCT for i in items)
+    return services, has_products
+
+
+def on_paid(db: Session, order: ServiceOrder, zero_method: str | None) -> None:
+    """Depois de pago: lavagem paga (ou de pacote) que tem serviço que conta vira carimbo."""
+    s = loyalty_of(db)
+    services, _ = _order_services(db, order)
+    counted = {str(x) for x in repo.loyalty_services(db)}
+    if not rules.earns_stamp(s.enabled, zero_method, set(services), counted):
+        return
+    db.add(
+        LoyaltyEntry(
+            customer_id=order.customer_id,
+            kind="stamp",
+            order_id=order.id,
+            expires_at=_now() + timedelta(days=s.valid_days) if s.valid_days else None,
+        )
+    )
+    db.flush()
+
+
+def on_payment_voided(db: Session, order: ServiceOrder) -> None:
+    """Desfazer o pagamento desfaz o carimbo ganho e devolve os carimbos trocados."""
+    now = _now()
+    for entry in repo.entries_of_order(db, order.id):
+        entry.voided_at = now
+    for stamp in repo.stamps_used_by(db, order.id):
+        stamp.used_order_id = None
+    db.flush()
+
+
+# ---- Lavagem sem cobrança --------------------------------------------------------------
+
+
+def cover(
+    db: Session, order: ServiceOrder, method: PaymentMethod, benefit_id: uuid.UUID | None
+) -> dict[str, uuid.UUID | None]:
+    """Confere se a forma sem cobrança vale para esta OS e reserva o uso.
+
+    Devolve os campos que ligam o pagamento à assinatura ou ao pacote."""
+    services, has_products = _order_services(db, order)
+    tz = _tz(db, order.tenant_id)
+    today = datetime.now(tz).date()
+    if method == PaymentMethod.SUBSCRIPTION:
+        sub = repo.active_subscription_for_vehicle(db, order.vehicle_id)
+        if sub is None or (benefit_id is not None and sub.id != benefit_id):
+            raise DomainError("no_subscription", "Este carro não tem assinatura ativa.")
+        plan = db.get(SubscriptionPlan, sub.plan_id)
+        assert plan is not None
+        rules.check_covered(
+            services, has_products, {str(x) for x in repo.plan_services(db, plan.id)}, "plano"
+        )
+        charges = ensure_charges(db, sub, today)
+        begin, end = rules.cycle_bounds(sub.started_on, sub.due_day, today)
+        used = repo.subscription_uses(db, sub.id, _local_start(begin, tz), _local_start(end, tz))
+        rules.check_subscription_use(_state(sub, charges, today), used, plan.washes_per_cycle)
+        return {"subscription_id": sub.id, "customer_package_id": None}
+    if method == PaymentMethod.PACKAGE:
+        if benefit_id is None:
+            raise DomainError("no_package", "Escolha o pacote.")
+        pkg = repo.package_for_update(db, benefit_id)
+        if pkg is None or pkg.voided_at is not None or pkg.customer_id != order.customer_id:
+            raise NotFound("Pacote")
+        if pkg.vehicle_type_id != order.vehicle_type_id:
+            raise DomainError("not_covered", "Este pacote é de outro tipo de veículo.")
+        rules.check_covered(services, has_products, {str(pkg.service_id)}, "pacote")
+        used = repo.package_uses(db, [pkg.id]).get(pkg.id, 0)
+        expired = pkg.expires_on is not None and pkg.expires_on < today
+        rules.check_package_balance(pkg.quantity - used, expired)
+        return {"subscription_id": None, "customer_package_id": pkg.id}
+    # Fidelidade: troca N carimbos pelo serviço prêmio.
+    s = loyalty_of(db)
+    stamps = repo.available_stamps(db, order.customer_id, _now())
+    rules.check_can_redeem(len(stamps), s.washes_required, s.enabled)
+    assert s.reward_service_id is not None
+    rules.check_covered(services, has_products, {str(s.reward_service_id)}, "prêmio da fidelidade")
+    for stamp in stamps[: s.washes_required]:
+        stamp.used_order_id = order.id
+    db.add(LoyaltyEntry(customer_id=order.customer_id, kind="reward", order_id=order.id))
+    db.flush()
+    return {"subscription_id": None, "customer_package_id": None}
+
+
+# ---- Indicação -------------------------------------------------------------------------
+
+
+def referral_code(db: Session, customer_id: uuid.UUID) -> str:
+    row = repo.referral_code_of(db, customer_id)
+    if row is None:
+        code = rules.new_referral_code()
+        while repo.code_taken(db, code):
+            code = rules.new_referral_code()
+        row = ReferralCode(customer_id=customer_id, code=code)
+        db.add(row)
+        db.flush()
+    return row.code
+
+
+def apply_referral(db: Session, new_customer_id: uuid.UUID, code: str, order_id: uuid.UUID) -> None:
+    """Cliente novo informou o código na primeira visita: os dois ganham o desconto."""
+    s = loyalty_of(db)
+    if s.referral_discount_cents <= 0:
+        raise DomainError("referral_off", "A indicação está desligada.")
+    referrer = repo.customer_by_code(db, rules.normalize_referral_code(code))
+    if referrer is None or referrer == new_customer_id:
+        raise DomainError("invalid_referral", "Código de indicação não encontrado.")
+    if repo.was_referred(db, new_customer_id):
+        return
+    for who in (referrer, new_customer_id):
+        db.add(
+            ReferralReward(
+                customer_id=who,
+                referred_customer_id=new_customer_id,
+                amount_cents=s.referral_discount_cents,
+                source_order_id=order_id,
+            )
+        )
+    db.flush()
+
+
+def use_reward(db: Session, order: ServiceOrder, reward_id: uuid.UUID) -> int:
+    """Usa o desconto de indicação na OS. Devolve quanto de desconto entrou."""
+    reward = db.get(ReferralReward, reward_id)
+    if reward is None or reward.customer_id != order.customer_id:
+        raise NotFound("Desconto de indicação")
+    if reward.used_at is not None:
+        raise Conflict("reward_used", "Este desconto já foi usado.")
+    if reward.source_order_id == order.id:
+        raise DomainError(
+            "reward_next_visit", "O desconto da indicação vale a partir da próxima lavagem."
+        )
+    room = order.subtotal_cents - order.discount_cents
+    amount = min(reward.amount_cents, room)
+    if amount <= 0:
+        raise DomainError("zero_total", "Esta OS já está sem valor.")
+    reward.used_at = _now()
+    reward.used_order_id = order.id
+    db.flush()
+    return amount
+
+
+def release_rewards(db: Session, order_id: uuid.UUID) -> None:
+    """OS cancelada: o desconto de indicação usado nela volta para o cliente."""
+    for reward in repo.rewards_used_by(db, order_id):
+        reward.used_at = None
+        reward.used_order_id = None
+    db.flush()
+
+
+def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) -> BenefitsOut:
+    sub = repo.active_subscription_for_vehicle(db, vehicle_id) if vehicle_id else None
+    s = loyalty_of(db)
+    return BenefitsOut(
+        subscription=subscription_out(db, sub) if sub else None,
+        packages=[p for p in packages_out(db, repo.packages_of(db, customer_id)) if p.balance > 0],
+        loyalty=loyalty_card(db, customer_id),
+        referral_code=referral_code(db, customer_id) if s.referral_discount_cents > 0 else None,
+        referral_rewards=[
+            ReferralRewardOut.model_validate(r) for r in repo.open_rewards(db, customer_id)
+        ],
+    )
+
+
+# ---- Promoções -------------------------------------------------------------------------
+
+
+def _weekday_mask(days: list[int]) -> int:
+    mask = 0
+    for d in days:
+        if not 0 <= d <= 6:
+            raise DomainError("invalid_promotion", "Dia da semana inválido.")
+        mask |= 1 << d
+    return mask
+
+
+def promotion_out(p: Promotion) -> PromotionOut:
+    return PromotionOut(
+        id=p.id,
+        name=p.name,
+        weekdays=[d for d in range(7) if p.weekdays & (1 << d)],
+        starts=p.starts,
+        ends=p.ends,
+        percent=p.percent,
+        active=p.active,
+    )
+
+
+def save_promotion(db: Session, data: PromotionIn, promo_id: uuid.UUID | None = None) -> Promotion:
+    mask = _weekday_mask(data.weekdays)
+    rules.check_promo(rules.Promo("", data.name, mask, data.starts, data.ends, data.percent))
+    if promo_id is None:
+        promo = Promotion()
+        db.add(promo)
+    else:
+        found = db.get(Promotion, promo_id)
+        if found is None:
+            raise NotFound("Promoção")
+        promo = found
+    promo.name = data.name.strip()
+    promo.weekdays = mask
+    promo.starts = data.starts
+    promo.ends = data.ends
+    promo.percent = data.percent
+    promo.active = data.active
+    db.flush()
+    return promo
+
+
+def promotion_discount(
+    db: Session, tenant_id: uuid.UUID, when: datetime, services_cents: int
+) -> tuple[str, int] | None:
+    """Desconto automático no momento `when` (fuso do lava-rápido)."""
+    promos = [
+        rules.Promo(str(p.id), p.name, p.weekdays, p.starts, p.ends, p.percent)
+        for p in repo.promotions(db, active_only=True)
+    ]
+    best = rules.best_promotion(promos, when.astimezone(_tz(db, tenant_id)), services_cents)
+    if best is None or best[1] <= 0:
+        return None
+    return f"{PROMO_PREFIX} {best[0].name}", best[1]

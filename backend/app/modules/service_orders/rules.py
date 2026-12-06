@@ -54,10 +54,10 @@ def check_can_pay(status: OrderStatus, payment_status: PaymentStatus) -> None:
 
 
 def check_payment_method(method: PaymentMethod, total_cents: int) -> None:
+    """Formas sem cobrança (assinatura, pacote, fidelidade) são conferidas pela receita
+    recorrente; as outras precisam de valor."""
     if method in ZERO_METHODS:
-        raise DomainError(
-            "method_unavailable", "Esta forma de pagamento entra numa próxima etapa do sistema."
-        )
+        return
     if total_cents == 0:
         raise DomainError("zero_total", "OS sem valor: use uma forma de pagamento sem cobrança.")
 

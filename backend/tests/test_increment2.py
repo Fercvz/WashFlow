@@ -365,7 +365,8 @@ def test_thanks_message_after_payment_with_google_review(shop: Shop) -> None:
 def test_new_templates_are_listed_and_editable(shop: Shop) -> None:
     owner = login(shop.owner_email)
     keys = [t["key"] for t in owner.get("/api/message-templates").json()]
-    assert keys == ["ready", "extra", "thanks"]
+    assert keys[:3] == ["ready", "extra", "thanks"]
+    assert "appointment_confirmed" in keys  # incremento 3
     res = owner.put("/api/message-templates/thanks", json={"body": "Valeu, {nome}! {link}"})
     assert res.status_code == 200
     tablet = login(shop.tablet_email)

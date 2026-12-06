@@ -381,6 +381,7 @@ function ShopForm({ initial }: { initial: Establishment }) {
 function UsersTab() {
   const users = useQuery({ queryKey: ['users'], queryFn: () => unwrap(api.GET('/api/users')) })
   const [adding, setAdding] = useState(false)
+  const [resetting, setResetting] = useState<User | null>(null)
   const toggle = useSave(
     (u: User) => unwrap(api.PUT('/api/users/{user_id}/active', { params: { path: { user_id: u.id } }, body: { active: !u.active } })),
     ['users'],
@@ -400,12 +401,32 @@ function UsersTab() {
               <p className="text-sm text-muted">{u.email}</p>
             </div>
             <Badge tone="brand">{ROLE[u.role]}</Badge>
+            <Button variant="secondary" onClick={() => setResetting(u)}>Trocar senha</Button>
             <Button variant={u.active ? 'danger' : 'secondary'} onClick={() => toggle.mutate(u)}>{u.active ? 'Desativar' : 'Reativar'}</Button>
           </div>
         ))}
       </Card>
       {adding && <NewUserSheet onClose={() => setAdding(false)} />}
+      {resetting && <PasswordSheet user={resetting} onClose={() => setResetting(null)} />}
     </>
+  )
+}
+
+function PasswordSheet({ user, onClose }: { user: User; onClose: () => void }) {
+  const [password, setPassword] = useState('')
+  const toast = useToast()
+  const save = useSave(
+    () => unwrap(api.PUT('/api/users/{user_id}/password', { params: { path: { user_id: user.id } }, body: { password } })),
+    ['users'],
+    () => {
+      toast.success('Senha trocada.')
+      onClose()
+    },
+  )
+  return (
+    <Sheet open onClose={onClose} title={`Nova senha · ${user.name}`} footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={password.length < 8}>Salvar senha</Button>}>
+      <Field label="Nova senha (mínimo 8 caracteres)" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+    </Sheet>
   )
 }
 

@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { delta, HEAT_STEPS, heatStep, presetRange } from './api'
+
+describe('indicadores', () => {
+  it('monta os períodos rápidos', () => {
+    const today = new Date(2026, 11, 6)
+    expect(presetRange('7d', today)).toEqual(['2026-11-30', '2026-12-06'])
+    expect(presetRange('30d', today)).toEqual(['2026-11-07', '2026-12-06'])
+    expect(presetRange('month', today)).toEqual(['2026-12-01', '2026-12-06'])
+    expect(presetRange('last-month', today)).toEqual(['2026-11-01', '2026-11-30'])
+    expect(presetRange('last-month', new Date(2026, 0, 15))).toEqual(['2025-12-01', '2025-12-31'])
+  })
+
+  it('compara com o período anterior', () => {
+    expect(delta(150, 100)).toBe(50)
+    expect(delta(0, 100)).toBe(-100)
+    expect(delta(10, 0)).toBeNull()
+  })
+
+  it('pinta o mapa de calor do claro ao escuro', () => {
+    expect(heatStep(0, 10)).toBe(0)
+    expect(heatStep(1, 10)).toBe(1)
+    expect(heatStep(10, 10)).toBe(HEAT_STEPS.length - 1)
+  })
+})

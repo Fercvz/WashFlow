@@ -133,7 +133,9 @@ def undo_ready(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(op)) -> 
 def pay(order_id: uuid.UUID, body: PayIn, ctx: Ctx = Depends(op)) -> OrderOut:
     actor = service.actor_name(ctx, body.acting_employee_id)
     method = body.method if isinstance(body.method, str) else body.method.value
-    order = service.pay(ctx, order_id, body.version, body.idempotency_key, str(method), actor)
+    order = service.pay(
+        ctx, order_id, body.version, body.idempotency_key, str(method), actor, body.benefit_id
+    )
     return service.to_out(ctx.db, order)
 
 

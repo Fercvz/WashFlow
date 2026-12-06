@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.schemas import Schema
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import STAFF_ROLES
+from app.modules.recurring import repository as recurring
 from app.modules.service_orders.models import (
     CancelRequest,
     CancelStatus,
@@ -80,6 +81,15 @@ def _washes(db: Session, start: datetime, end: datetime) -> int:
     )
 
 
+def _merge_methods(rows: list[tuple[str, int, int]]) -> list[MethodTotal]:
+    merged: dict[str, MethodTotal] = {}
+    for method, amount, count in rows:
+        m = merged.setdefault(method, MethodTotal(method=method, amount_cents=0, count=0))
+        m.amount_cents += amount
+        m.count += count
+    return list(merged.values())
+
+
 @router.get("", response_model=DashboardOut)
 def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
     db = ctx.db
@@ -92,6 +102,10 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
 
     revenue_today, paid_count = _revenue(db, start, end)
     revenue_month, _ = _revenue(db, month_start, end)
+    # Mensalidades e pacotes vendidos também são faturamento (cada real uma vez só).
+    washes_revenue_today = revenue_today
+    revenue_today += recurring.other_revenue(db, start, end)
+    revenue_month += recurring.other_revenue(db, month_start, end)
     receivable = db.execute(
         select(
             func.coalesce(func.sum(ServiceOrder.total_cents), 0), func.count(ServiceOrder.id)
@@ -116,14 +130,15 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
     for i in range(6, -1, -1):
         d = today - timedelta(days=i)
         s, e = _bounds(d, tz)
-        days.append(DayTotal(day=d, revenue_cents=_revenue(db, s, e)[0], washes=_washes(db, s, e)))
+        revenue = _revenue(db, s, e)[0] + recurring.other_revenue(db, s, e)
+        days.append(DayTotal(day=d, revenue_cents=revenue, washes=_washes(db, s, e)))
 
     return DashboardOut(
         today=today,
         revenue_today_cents=revenue_today,
         revenue_month_cents=revenue_month,
         washes_today=_washes(db, start, end),
-        average_ticket_cents=revenue_today // paid_count if paid_count else 0,
+        average_ticket_cents=washes_revenue_today // paid_count if paid_count else 0,
         receivable_cents=int(receivable[0]),
         receivable_count=int(receivable[1]),
         in_progress=int(open_counts.get(OrderStatus.IN_PROGRESS, 0)),
@@ -136,9 +151,9 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
             )
             or 0
         ),
-        by_method_today=[
-            MethodTotal(method=m.value, amount_cents=int(a or 0), count=int(c))
-            for m, a, c in methods
-        ],
+        by_method_today=_merge_methods(
+            [(m.value, int(a or 0), int(c)) for m, a, c in methods]
+            + recurring.other_revenue_by_method(db, start, end)
+        ),
         last_7_days=days,
     )

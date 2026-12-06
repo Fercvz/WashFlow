@@ -44,6 +44,8 @@ class OrderCreate(Schema):
     notes: str | None = Field(default=None, max_length=1000)
     belongings: str | None = Field(default=None, max_length=500)
     key_tag: str | None = Field(default=None, max_length=20)
+    appointment_id: uuid.UUID | None = None  # entrada aberta pelo "Chegou" do agendamento
+    referral_code: str | None = Field(default=None, max_length=12)  # cliente novo indicado
 
     @model_validator(mode="after")
     def _who(self) -> "OrderCreate":
@@ -78,6 +80,7 @@ class DetailsUpdate(Versioned):
 class PayIn(Versioned):
     idempotency_key: str = Field(min_length=8, max_length=64)
     method: PaymentMethod | Literal["later"]
+    benefit_id: uuid.UUID | None = None  # assinatura ou pacote usado (formas sem cobrança)
 
 
 class SettleIn(Schema):

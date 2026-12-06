@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String
+from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -36,6 +36,9 @@ class User(IdMixin, TimestampMixin, Base):
         Enum(Role, name="user_role", values_callable=lambda e: [m.value for m in e])
     )
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Verificação em duas etapas (obrigatória para o administrador do WashFlow).
+    totp_secret: Mapped[str | None] = mapped_column(String(300))  # cifrado
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)  # código já usado não vale
 
 
 class UserSession(IdMixin, TimestampMixin, Base):

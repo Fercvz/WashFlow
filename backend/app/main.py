@@ -9,15 +9,21 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.monitoring import init_sentry
+from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
+from app.modules.campaigns.router import router as campaigns_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.customer_portal.router import router as portal_router
 from app.modules.customers.router import router as customers_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.employees.router import router as employees_router
+from app.modules.insights.router import router as insights_router
 from app.modules.inspections.router import router as inspections_router
 from app.modules.messaging.router import router as messaging_router
 from app.modules.notifications.router import router as push_router
+from app.modules.privacy.router import router as privacy_router
+from app.modules.recurring.router import router as recurring_router
+from app.modules.scheduling.router import router as scheduling_router
 from app.modules.service_orders.router import router as orders_router
 from app.modules.tenants.router import router as tenants_router
 
@@ -68,6 +74,12 @@ def create_app() -> FastAPI:
         dashboard_router,
         portal_router,
         push_router,
+        scheduling_router,
+        recurring_router,
+        insights_router,
+        campaigns_router,
+        privacy_router,
+        admin_router,
     ):
         app.include_router(router)
     return app

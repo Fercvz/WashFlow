@@ -28,11 +28,11 @@ export function useQuickActions() {
     }
   }
 
-  const pay = async (method: PaymentMethod | 'later') => {
+  const pay = async (method: PaymentMethod | 'later', benefit?: string | null) => {
     if (!paying) return
     const o = paying
     try {
-      const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method })
+      const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method, benefit })
       setPaying(null)
       const label = method === 'later' ? 'ficou em A receber' : `paga no ${PAYMENT_LABELS[method]}`
       toast.success(

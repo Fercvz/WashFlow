@@ -5,6 +5,7 @@ import type { OrderCard } from '@/api/client'
 import { useBoard } from '@/features/orders/api'
 import { OrderTile } from '@/features/orders/OrderTile'
 import { PaymentSheet } from '@/features/orders/PaymentSheet'
+import { TabletAppointments } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
 import { Button } from '@/shared/ui/Button'
 import { PageLoader } from '@/shared/ui/primitives'
@@ -80,6 +81,8 @@ export function TabletHome() {
         </Button>
       </div>
 
+      <TabletAppointments />
+
       <div className="grid gap-8 lg:grid-cols-2">
         <Column
           title="Em andamento"
@@ -114,6 +117,7 @@ export function TabletHome() {
         total={quick.paying?.total_cents ?? 0}
         plate={quick.paying?.plate ?? null}
         busy={quick.payBusy}
+        orderId={quick.paying?.id}
       />
     </div>
   )

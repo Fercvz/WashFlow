@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import {
+  Gift,
   ArrowLeft,
   Ban,
   CircleCheckBig,
@@ -16,6 +17,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
@@ -206,6 +208,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 {o.discount_cents ? 'Mudar desconto' : 'Dar desconto'}
               </Button>
             )}
+            {open && <ReferralReward order={o} />}
           </Card>
 
           <ExtrasCard order={o} />
@@ -321,7 +324,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
         </div>
       </div>
 
-      <PaymentSheet open={!!quick.paying} onClose={quick.closePay} onPick={quick.pay} total={o.total_cents} plate={o.plate} busy={quick.payBusy} />
+      <PaymentSheet open={!!quick.paying} onClose={quick.closePay} onPick={quick.pay} total={o.total_cents} plate={o.plate} busy={quick.payBusy} orderId={o.id} />
       <PaymentSheet
         open={sheet === 'settle'}
         onClose={() => setSheet(null)}
@@ -472,5 +475,34 @@ function CancelSheet({ order, staff, open, onClose }: { order: Order; staff: boo
       </div>
       <TextArea label="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Conte o que aconteceu" />
     </Sheet>
+  )
+}
+
+
+/** Desconto ganho por indicação: um toque aplica na OS. */
+function ReferralReward({ order }: { order: Order }) {
+  const actions = useOrderActions()
+  const toast = useToast()
+  const benefits = useQuery({
+    queryKey: ['order-benefits', order.id, order.version],
+    queryFn: () => unwrap(api.GET('/api/orders/{order_id}/benefits', { params: { path: { order_id: order.id } } })),
+  })
+  const reward = benefits.data?.referral_rewards[0]
+  if (!reward) return null
+  return (
+    <Button
+      variant="ghost"
+      className="mt-1"
+      loading={actions.useReward.isPending}
+      icon={<Gift className="size-4" />}
+      onClick={() =>
+        actions.useReward.mutate(
+          { id: order.id, version: order.version, rewardId: reward.id },
+          { onSuccess: () => toast.success('Desconto de indicação aplicado.'), onError: (e) => toast.error(e.message) },
+        )
+      }
+    >
+      Usar desconto de indicação ({money(reward.amount_cents)})
+    </Button>
   )
 }

@@ -3,6 +3,9 @@ import { ArrowLeft, CalendarDays, Mail, Phone, Search, Users } from 'lucide-reac
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail } from '@/api/client'
+import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
+import { PrivacyCard } from '@/features/privacy/PrivacyCard'
+import { isOwner, useMe } from '@/features/auth/useMe'
 import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR, timeAgo } from '@/lib/format'
@@ -64,8 +67,10 @@ export function CustomerPage() {
     queryFn: () => unwrap(api.GET('/api/customers/{customer_id}', { params: { path: { customer_id: id } } })),
   })
   const [editing, setEditing] = useState(false)
+  const { data: me } = useMe()
   if (!detail.data) return <PageLoader />
   const { customer: c, vehicles, stats, orders } = detail.data
+  const owner = isOwner(me)
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
       <button onClick={() => navigate('/painel/clientes')} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
@@ -108,6 +113,7 @@ export function CustomerPage() {
               </Card>
             ))}
           </div>
+          {owner && <PrivacyCard customerId={c.id} name={c.name} erasedAt={c.erased_at} />}
           <div>
             <SectionTitle>Veículos</SectionTitle>
             <Card className="divide-y divide-line">
@@ -121,7 +127,9 @@ export function CustomerPage() {
             </Card>
           </div>
         </div>
-        <div>
+        <div className="flex flex-col gap-6">
+          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
+          <div>
           <SectionTitle>Histórico</SectionTitle>
           <Card className="divide-y divide-line">
             {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
@@ -136,6 +144,7 @@ export function CustomerPage() {
               </Link>
             ))}
           </Card>
+          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-"""Worker: envia notificações e e-mails da fila.
+"""Worker: envia notificações e e-mails da fila, expira pedidos de agendamento e lembra a véspera.
 
 uv run python -m app.worker          # fica rodando (container próprio em produção)
 uv run python -m app.worker --once   # processa o que estiver pendente e sai
@@ -18,6 +18,7 @@ from app.core.monitoring import init_sentry
 from app.modules.notifications import repository as repo
 from app.modules.notifications.senders import Mailer, PushSender, get_mailer, send_push
 from app.modules.notifications.service import run_job
+from app.modules.scheduling import service as scheduling
 from app.modules.tenants.models import Tenant
 
 log = logging.getLogger("washflow.worker")
@@ -36,6 +37,11 @@ def run_once(
         tenant_ids = list(db.scalars(select(Tenant.id)))
     done = 0
     for tenant_id in tenant_ids:
+        with SessionLocal.begin() as db:
+            set_tenant(db, tenant_id)
+            tenant = db.get(Tenant, tenant_id)
+            assert tenant is not None
+            scheduling.run_due(db, tenant)  # expira pedidos e agenda lembretes (viram e-mails)
         while not _stop:
             with SessionLocal.begin() as db:
                 set_tenant(db, tenant_id)

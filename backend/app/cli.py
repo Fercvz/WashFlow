@@ -11,7 +11,7 @@ import random
 import secrets
 import sys
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -24,6 +24,7 @@ from app.modules.catalog.models import Product, Service, ServicePrice, VehicleTy
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.customers.rules import plate_display, plate_key
 from app.modules.employees.models import Employee
+from app.modules.scheduling.models import BusinessHours, SchedulingSettings
 from app.modules.service_orders.models import (
     ItemKind,
     OrderCounter,
@@ -127,6 +128,26 @@ def _seed_demo() -> None:
                         )
                     )
         db.add_all([Product(name=n, price_cents=p) for n, p in DEMO_PRODUCTS])
+        # Agendamento online ligado: segunda a sábado, 8h às 18h com pausa no almoço.
+        db.add(
+            SchedulingSettings(
+                online_enabled=True,
+                cars_per_slot=2,
+                slot_minutes=30,
+                min_notice_hours=2,
+                cancel_hours=2,
+            )
+        )
+        for weekday in range(6):
+            db.add(
+                BusinessHours(
+                    weekday=weekday,
+                    opens=time(8),
+                    closes=time(18) if weekday < 5 else time(13),
+                    break_start=time(12) if weekday < 5 else None,
+                    break_end=time(13) if weekday < 5 else None,
+                )
+            )
         db.flush()
 
         rng = random.Random(7)

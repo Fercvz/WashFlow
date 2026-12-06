@@ -1086,6 +1086,312 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scheduling/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Config */
+        get: operations["get_config_api_scheduling_config_get"];
+        /** Put Config */
+        put: operations["put_config_api_scheduling_config_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scheduling/closed-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Closed Day */
+        post: operations["add_closed_day_api_scheduling_closed_days_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scheduling/closed-days/{closed_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Closed Day */
+        delete: operations["remove_closed_day_api_scheduling_closed_days__closed_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Appointments */
+        get: operations["list_appointments_api_appointments_get"];
+        put?: never;
+        /** Create Appointment */
+        post: operations["create_appointment_api_appointments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending
+         * @description Pedidos esperando resposta e os agendamentos de hoje (Início do tablet).
+         */
+        get: operations["pending_api_appointments_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Slots
+         * @description Horários livres para o atendente (sem a antecedência mínima do cliente).
+         */
+        get: operations["staff_slots_api_appointments_slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{appointment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Appointment */
+        get: operations["get_appointment_api_appointments__appointment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{appointment_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Aceitar: o WhatsApp abre com a confirmação pronta para o cliente.
+         */
+        post: operations["confirm_api_appointments__appointment_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{appointment_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Recusar, com sugestão de outro horário: o WhatsApp abre com a mensagem pronta.
+         */
+        post: operations["reject_api_appointments__appointment_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{appointment_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appointment Message
+         * @description Reabrir a confirmação ou enviar o lembrete pelo WhatsApp.
+         */
+        get: operations["appointment_message_api_appointments__appointment_id__message_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{appointment_id}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** No Show */
+        post: operations["no_show_api_appointments__appointment_id__no_show_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/appointments/{appointment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Page */
+        get: operations["public_page_api_public__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Slots */
+        get: operations["public_slots_api_public__slug__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Book */
+        post: operations["public_book_api_public__slug__appointments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/appointments/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Appointment */
+        get: operations["public_appointment_api_public__slug__appointments__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/appointments/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Cancel */
+        post: operations["public_cancel_api_public__slug__appointments__token__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1100,6 +1406,120 @@ export interface components {
             /** Acting Employee Id */
             acting_employee_id?: string | null;
         };
+        /**
+         * AppointmentIn
+         * @description Agendamento feito pelo atendente (por telefone ou no balcão): entra confirmado.
+         */
+        AppointmentIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Service Ids */
+            service_ids: string[];
+            /** Name */
+            name: string;
+            /** Whatsapp */
+            whatsapp: string;
+            /** Vehicle Model */
+            vehicle_model?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Plate */
+            plate?: string | null;
+        };
+        /** AppointmentItemOut */
+        AppointmentItemOut: {
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /** Description */
+            description: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Minutes */
+            minutes: number;
+        };
+        /** AppointmentOut */
+        AppointmentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            status: components["schemas"]["AppointmentStatus"];
+            /** Source */
+            source: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Customer Id */
+            customer_id: string | null;
+            /** Vehicle Id */
+            vehicle_id: string | null;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Whatsapp */
+            whatsapp: string;
+            /** Email */
+            email: string | null;
+            /** Plate */
+            plate: string | null;
+            /** Vehicle Model */
+            vehicle_model: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Total Cents */
+            total_cents: number;
+            /** Items */
+            items: components["schemas"]["AppointmentItemOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string;
+            /** Decided By */
+            decided_by: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Suggestion */
+            suggestion: string | null;
+            /** Order Id */
+            order_id: string | null;
+        };
+        /**
+         * AppointmentStatus
+         * @enum {string}
+         */
+        AppointmentStatus: "requested" | "confirmed" | "rejected" | "expired" | "cancelled" | "arrived" | "no_show";
         /** BoardOut */
         BoardOut: {
             /** In Progress */
@@ -1118,6 +1538,12 @@ export interface components {
             angle?: string | null;
             /** Acting Employee Id */
             acting_employee_id?: string | null;
+        };
+        /** BookedOut */
+        BookedOut: {
+            /** Token */
+            token: string;
+            appointment: components["schemas"]["PublicAppointmentOut"];
         };
         /** CancelIn */
         CancelIn: {
@@ -1175,6 +1601,31 @@ export interface components {
             services: components["schemas"]["ServiceOut"][];
             /** Products */
             products: components["schemas"]["ProductOut"][];
+        };
+        /** ClosedDayIn */
+        ClosedDayIn: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ClosedDayOut */
+        ClosedDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** CustomerDetail */
         CustomerDetail: {
@@ -1332,6 +1783,25 @@ export interface components {
             by_method_today: components["schemas"]["MethodTotal"][];
             /** Last 7 Days */
             last_7_days: components["schemas"]["DayTotal"][];
+        };
+        /** DayHoursIO */
+        DayHoursIO: {
+            /** Weekday */
+            weekday: number;
+            /**
+             * Opens
+             * Format: time
+             */
+            opens: string;
+            /**
+             * Closes
+             * Format: time
+             */
+            closes: string;
+            /** Break Start */
+            break_start?: string | null;
+            /** Break End */
+            break_end?: string | null;
         };
         /** DayTotal */
         DayTotal: {
@@ -1613,6 +2083,14 @@ export interface components {
              */
             created_at: string;
         };
+        /** MessageActionOut */
+        MessageActionOut: {
+            appointment: components["schemas"]["AppointmentOut"];
+            /** Message */
+            message: string;
+            /** Whatsapp Url */
+            whatsapp_url: string;
+        };
         /** MessageOut */
         MessageOut: {
             /** Message */
@@ -1703,6 +2181,8 @@ export interface components {
             belongings?: string | null;
             /** Key Tag */
             key_tag?: string | null;
+            /** Appointment Id */
+            appointment_id?: string | null;
         };
         /** OrderOut */
         OrderOut: {
@@ -1864,6 +2344,18 @@ export interface components {
          * @enum {string}
          */
         PaymentStatus: "pending" | "paid" | "receivable";
+        /**
+         * PendingOut
+         * @description Para o aviso sonoro do tablet: quantos pedidos esperam resposta.
+         */
+        PendingOut: {
+            /** Requested */
+            requested: number;
+            /** Today */
+            today: components["schemas"]["AppointmentOut"][];
+            /** Pending */
+            pending: components["schemas"]["AppointmentOut"][];
+        };
         /** PortalExtra */
         PortalExtra: {
             /**
@@ -2046,6 +2538,124 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * PublicAppointmentIn
+         * @description Pedido feito pelo cliente na página do lava-rápido.
+         */
+        PublicAppointmentIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Service Ids */
+            service_ids: string[];
+            /** Name */
+            name: string;
+            /** Whatsapp */
+            whatsapp: string;
+            /** Vehicle Model */
+            vehicle_model?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Plate */
+            plate: string;
+        };
+        /** PublicAppointmentOut */
+        PublicAppointmentOut: {
+            status: components["schemas"]["AppointmentStatus"];
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Plate */
+            plate: string | null;
+            /** Services */
+            services: components["schemas"]["AppointmentItemOut"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Suggestion */
+            suggestion: string | null;
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Cancel Hours */
+            cancel_hours: number;
+            /** Shop Name */
+            shop_name: string;
+            /** Shop Whatsapp */
+            shop_whatsapp: string | null;
+            /** Shop Address */
+            shop_address: string | null;
+        };
+        /** PublicService */
+        PublicService: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Prices */
+            prices: {
+                [key: string]: number;
+            };
+        };
+        /** PublicShopOut */
+        PublicShopOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Address */
+            address: string | null;
+            /** Whatsapp */
+            whatsapp: string | null;
+            /** Online Enabled */
+            online_enabled: boolean;
+            /** Hours */
+            hours: components["schemas"]["DayHoursIO"][];
+            /** Vehicle Types */
+            vehicle_types: components["schemas"]["PublicVehicleType"][];
+            /** Services */
+            services: components["schemas"]["PublicService"][];
+        };
+        /** PublicVehicleType */
+        PublicVehicleType: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** PushConfigOut */
         PushConfigOut: {
             /** Enabled */
@@ -2068,6 +2678,13 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** RejectIn */
+        RejectIn: {
+            /** Reason */
+            reason?: string | null;
+            /** Suggestion */
+            suggestion?: string | null;
+        };
         /** RetainIn */
         RetainIn: {
             /** Retain */
@@ -2078,6 +2695,22 @@ export interface components {
          * @enum {string}
          */
         Role: "admin" | "owner" | "attendant" | "tablet";
+        /** SchedulingConfigIn */
+        SchedulingConfigIn: {
+            settings: components["schemas"]["SettingsIO"];
+            /** Hours */
+            hours: components["schemas"]["DayHoursIO"][];
+        };
+        /** SchedulingConfigOut */
+        SchedulingConfigOut: {
+            settings: components["schemas"]["SettingsIO"];
+            /** Hours */
+            hours: components["schemas"]["DayHoursIO"][];
+            /** Closed Days */
+            closed_days: components["schemas"]["ClosedDayOut"][];
+            /** Public Url */
+            public_url: string;
+        };
         /** ServiceIn */
         ServiceIn: {
             /** Name */
@@ -2131,11 +2764,51 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** SettingsIO */
+        SettingsIO: {
+            /**
+             * Online Enabled
+             * @default false
+             */
+            online_enabled: boolean;
+            /**
+             * Cars Per Slot
+             * @default 1
+             */
+            cars_per_slot: number;
+            /**
+             * Slot Minutes
+             * @default 30
+             */
+            slot_minutes: number;
+            /**
+             * Min Notice Hours
+             * @default 2
+             */
+            min_notice_hours: number;
+            /**
+             * Cancel Hours
+             * @default 2
+             */
+            cancel_hours: number;
+        };
         /** SettleIn */
         SettleIn: {
             /** Idempotency Key */
             idempotency_key: string;
             method: components["schemas"]["PaymentMethod"];
+        };
+        /** SlotsOut */
+        SlotsOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /** Slots */
+            slots: string[];
         };
         /** SubscriptionIn */
         SubscriptionIn: {
@@ -4477,6 +5150,611 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_config_api_scheduling_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulingConfigOut"];
+                };
+            };
+        };
+    };
+    put_config_api_scheduling_config_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulingConfigIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulingConfigOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_closed_day_api_scheduling_closed_days_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosedDayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosedDayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_closed_day_api_scheduling_closed_days__closed_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closed_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_appointments_api_appointments_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                days?: number;
+                status?: components["schemas"]["AppointmentStatus"][] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_appointment_api_appointments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_api_appointments_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOut"];
+                };
+            };
+        };
+    };
+    staff_slots_api_appointments_slots_get: {
+        parameters: {
+            query: {
+                day: string;
+                vehicle_type_id: string;
+                service_ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_appointment_api_appointments__appointment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_appointments__appointment_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_appointments__appointment_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    appointment_message_api_appointments__appointment_id__message_get: {
+        parameters: {
+            query: {
+                kind: string;
+            };
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    no_show_api_appointments__appointment_id__no_show_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_page_api_public__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicShopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_slots_api_public__slug__slots_get: {
+        parameters: {
+            query: {
+                day: string;
+                vehicle_type_id: string;
+                service_ids: string[];
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_book_api_public__slug__appointments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicAppointmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_appointment_api_public__slug__appointments__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAppointmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_cancel_api_public__slug__appointments__token__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAppointmentOut"];
                 };
             };
             /** @description Validation Error */

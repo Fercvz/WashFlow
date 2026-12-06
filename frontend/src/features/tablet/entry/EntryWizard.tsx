@@ -1,15 +1,17 @@
 import clsx from 'clsx'
-import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, CalendarCheck, Check, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { newKey, type ItemIn } from '@/api/client'
 import { useCatalog, useEmployees, useOrderActions } from '@/features/orders/api'
 import { useUploads } from '@/features/orders/uploads'
-import { money } from '@/lib/format'
+import { useAppointment } from '@/features/scheduling/api'
+import { clock, money } from '@/lib/format'
+import { cleanPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
 import { PageLoader } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
-import { emptyDraft, plateStepMissing, vehicleTypeOf, type Draft } from './draft'
+import { emptyDraft, maskPhone, plateStepMissing, vehicleTypeOf, type Draft } from './draft'
 import { StepPhotos } from './StepPhotos'
 import { StepPlate } from './StepPlate'
 import { StepServices } from './StepServices'
@@ -29,6 +31,23 @@ export function EntryWizard() {
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const key = useRef(newKey()) // a mesma chave em reenvios: nunca duas OS
   const set = useCallback((fn: (d: Draft) => Draft) => setDraft(fn), [])
+  // "Chegou" no agendamento: a entrada já vem preenchida com o que o cliente informou.
+  const [params] = useSearchParams()
+  const appointmentId = params.get('agendamento')
+  const appointment = useAppointment(appointmentId)
+  const prefilled = useRef(false)
+  useEffect(() => {
+    const a = appointment.data
+    if (!a || prefilled.current) return
+    prefilled.current = true
+    setDraft((d) => ({
+      ...d,
+      plate: a.plate ? cleanPlate(a.plate) : '',
+      vehicle: { ...d.vehicle, vehicle_type_id: a.vehicle_type_id, model: a.vehicle_model ?? '' },
+      customer: { ...d.customer, name: a.customer_name, whatsapp: maskPhone(a.whatsapp.replace(/^55/, '')), email: a.email ?? '' },
+      services: a.items.map((i) => i.service_id),
+    }))
+  }, [appointment.data])
 
   const typeId = vehicleTypeOf(draft)
   const total = useMemo(() => {
@@ -63,6 +82,7 @@ export function EntryWizard() {
       notes: draft.notes || null,
       belongings: draft.belongings || null,
       key_tag: draft.key_tag || null,
+      appointment_id: appointment.data?.id ?? null,
     }
     const body = draft.card
       ? { ...base, vehicle_id: draft.card.vehicle.id }
@@ -124,6 +144,11 @@ export function EntryWizard() {
       </div>
 
       <div className="mx-auto w-full max-w-[1400px] flex-1 px-5 py-6 lg:px-8">
+        {appointment.data && (
+          <p className="mb-5 flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-lg font-semibold text-brand-800">
+            <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}
+          </p>
+        )}
         {step === 0 && <StepPlate draft={draft} set={set} types={catalog.data.vehicle_types} />}
         {step === 1 && (
           <StepServices

@@ -9,6 +9,9 @@ import { OrdersPage } from '@/features/panel/OrdersPage'
 import { PanelShell } from '@/features/panel/PanelShell'
 import { SettingsPage } from '@/features/panel/SettingsPage'
 import { PortalPage } from '@/features/portal/PortalPage'
+import { AgendaPage } from '@/features/scheduling/AgendaPage'
+import { AppointmentPage } from '@/features/scheduling/AppointmentPage'
+import { BookingPage } from '@/features/scheduling/BookingPage'
 import { TodayPage } from '@/features/panel/TodayPage'
 import { EntryWizard } from '@/features/tablet/entry/EntryWizard'
 import { TabletHome } from '@/features/tablet/TabletHome'
@@ -39,6 +42,14 @@ function OrderRedirect() {
   return <Navigate to={`${isStaff(me) ? '/painel' : '/patio'}/os/${id}`} replace />
 }
 
+/** Link dos avisos de agendamento: tablet vai ao Início, dono e atendente à Agenda. */
+function AgendaRedirect() {
+  const { data: me, isLoading } = useMe()
+  if (isLoading) return <PageLoader />
+  if (!me) return <Navigate to="/entrar" replace />
+  return <Navigate to={isStaff(me) ? '/painel/agenda' : '/patio'} replace />
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -46,7 +57,10 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/c/:slug" element={<BookingPage />} />
           <Route path="/c/:slug/m/:token" element={<PortalPage />} />
+          <Route path="/c/:slug/a/:token" element={<AppointmentPage />} />
+          <Route path="/agenda" element={<AgendaRedirect />} />
           <Route path="/os/:id" element={<OrderRedirect />} />
           <Route
             path="/patio"
@@ -69,6 +83,7 @@ export function App() {
             }
           >
             <Route index element={<TodayPage />} />
+            <Route path="agenda" element={<AgendaPage />} />
             <Route path="ordens" element={<OrdersPage />} />
             <Route path="os/:id" element={<OrderDetail backTo="/painel/ordens" />} />
             <Route path="clientes" element={<CustomersPage />} />

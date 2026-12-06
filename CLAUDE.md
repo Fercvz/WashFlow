@@ -36,7 +36,9 @@ Nada entra no `main` sem todos esses comandos passando.
 - A API conecta como `washflow_app` (sem BYPASSRLS). Nunca use o usuário dono na API.
 - Rotas sempre com `Depends(require(...))`: ele resolve o login e grava o lava-rápido na transação.
   Única exceção: a página pública do cliente (`/api/public/...`) usa `Depends(portal)`, que resolve
-  o link pessoal, grava o lava-rápido na transação e limita acessos por IP.
+  o link pessoal, grava o lava-rápido na transação e limita acessos por IP. A página pública do
+  lava-rápido (agendamento, `/api/public/{slug}` e abaixo) usa `Depends(public_shop)`, com o mesmo
+  limite por IP.
 - Links que vão para o cliente usam `ctx.base_url` (configuração `WASHFLOW_PUBLIC_URL` ou o
   cabeçalho `X-App-Origin` que o app envia). Nunca monte endereço à mão.
 - Trabalho depois da resposta (push, e-mail) vai para a fila: `notifications.service.notify(...)`

@@ -13,7 +13,7 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 | 0 · Fundação | Banco, login, separação por lava-rápido, CI | Concluído |
 | 1 · Operação do dia a dia | Entrada, inspeção, pronto, pago, a receber, painel | Concluído |
 | 2 · No lava-rápido | Servidores, link do cliente, serviço extra, uso real | **Código pronto; falta pôr no ar** |
-| 3 · Agendamento | Pedido com aceite, avisos, lembretes | Pendente |
+| 3 · Agendamento | Pedido com aceite, avisos, lembretes | **Código pronto** (falta uso real) |
 | 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | Pendente |
 | 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | Pendente |
 | 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | Pendente |
@@ -87,6 +87,19 @@ igual ao do controle; restauração de backup testada no servidor; ajustes pedid
 ## Incremento 3 — Agendamento
 
 **Objetivo:** o cliente agenda sozinho, sem risco de chegar e não ter vaga.
+
+**Situação:** código pronto e testado (`tests/test_scheduling.py` e regras em `tests/test_rules.py`).
+Roteiro de teste no aparelho: [roteiro-de-teste-incremento-3.md](roteiro-de-teste-incremento-3.md).
+Decisões tomadas na implementação:
+- "Carros agendados por horário" = quantos carros agendados podem estar no lava-rápido ao mesmo
+  tempo; o agendamento ocupa a soma dos tempos estimados dos serviços (no mínimo um intervalo).
+- A trava é por lava-rápido (`pg_advisory_xact_lock`) durante a reserva: simples e suficiente
+  para o volume de um lava-rápido.
+- O cliente recebe uma página própria do agendamento (`/c/{slug}/a/{código}`), onde vê a situação
+  e pode cancelar até o prazo definido pelo dono. Não precisa de CPF para agendar; o cadastro
+  completo é feito no **Chegou**, como em qualquer entrada.
+- Confirmação e recusa também vão por e-mail (além do WhatsApp aberto pelo atendente).
+- O lembrete da véspera sai por e-mail a partir das 10h do dia anterior.
 
 ### Histórias
 

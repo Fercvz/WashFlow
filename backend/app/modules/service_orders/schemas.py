@@ -44,6 +44,7 @@ class OrderCreate(Schema):
     notes: str | None = Field(default=None, max_length=1000)
     belongings: str | None = Field(default=None, max_length=500)
     key_tag: str | None = Field(default=None, max_length=20)
+    appointment_id: uuid.UUID | None = None  # entrada aberta pelo "Chegou" do agendamento
 
     @model_validator(mode="after")
     def _who(self) -> "OrderCreate":

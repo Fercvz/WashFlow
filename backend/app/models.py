@@ -10,6 +10,13 @@ from app.modules.employees.models import Employee
 from app.modules.inspections.models import DamagePoint, InspectionMedia
 from app.modules.messaging.models import MessageTemplate
 from app.modules.notifications.models import Job, PushSubscription
+from app.modules.scheduling.models import (
+    Appointment,
+    AppointmentItem,
+    BusinessHours,
+    ClosedDay,
+    SchedulingSettings,
+)
 from app.modules.service_orders.models import (
     CancelRequest,
     OrderCounter,
@@ -25,9 +32,13 @@ NON_TENANT_TABLES = {"tenants", "users", "user_sessions"}
 
 __all__ = [
     "NON_TENANT_TABLES",
+    "Appointment",
+    "AppointmentItem",
     "AuditLog",
     "Base",
+    "BusinessHours",
     "CancelRequest",
+    "ClosedDay",
     "Customer",
     "CustomerLink",
     "DamagePoint",
@@ -40,6 +51,7 @@ __all__ = [
     "Payment",
     "Product",
     "PushSubscription",
+    "SchedulingSettings",
     "Service",
     "ServiceOrder",
     "ServiceOrderItem",

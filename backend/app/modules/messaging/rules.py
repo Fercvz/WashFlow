@@ -6,6 +6,9 @@ from urllib.parse import quote
 READY = "ready"
 EXTRA = "extra"
 THANKS = "thanks"
+APPT_CONFIRMED = "appointment_confirmed"
+APPT_REJECTED = "appointment_rejected"
+APPT_REMINDER = "appointment_reminder"
 
 DEFAULT_TEMPLATES: dict[str, str] = {
     READY: (
@@ -24,18 +27,40 @@ DEFAULT_TEMPLATES: dict[str, str] = {
         "Se puder, deixe sua avaliação no Google. Ajuda muito o {lava-rápido}: {avaliação}\n"
         "Suas lavagens e fotos ficam aqui: {link}"
     ),
+    APPT_CONFIRMED: (
+        "Olá, {nome}! Seu agendamento no {lava-rápido} está confirmado: {data} às {hora}.\n"
+        "Serviços: {serviços}.\n"
+        "Detalhes ou cancelamento: {link}"
+    ),
+    APPT_REJECTED: (
+        "Olá, {nome}! Infelizmente não conseguimos atender no dia {data} às {hora}.\n"
+        "{motivo}\n"
+        "Podemos te receber {sugestão}? Responda esta mensagem que já deixamos marcado.\n"
+        "Para escolher outro horário: {agendar}"
+    ),
+    APPT_REMINDER: (
+        "Olá, {nome}! Lembrete: amanhã, {data} às {hora}, te esperamos no {lava-rápido}.\n"
+        "Serviços: {serviços}.\n"
+        "Se não puder vir, avise por aqui: {link}"
+    ),
 }
 
 TEMPLATE_LABELS: dict[str, str] = {
     READY: "Carro pronto",
     EXTRA: "Serviço extra",
     THANKS: "Agradecimento",
+    APPT_CONFIRMED: "Agendamento confirmado",
+    APPT_REJECTED: "Agendamento recusado",
+    APPT_REMINDER: "Lembrete do agendamento",
 }
 
 PLACEHOLDERS: dict[str, list[str]] = {
     READY: ["nome", "modelo", "placa", "lava-rápido", "valor", "link"],
     EXTRA: ["nome", "modelo", "placa", "serviço", "valor", "observação", "link"],
     THANKS: ["nome", "modelo", "lava-rápido", "avaliação", "link"],
+    APPT_CONFIRMED: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
+    APPT_REJECTED: ["nome", "data", "hora", "motivo", "sugestão", "agendar"],
+    APPT_REMINDER: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
 }
 
 _TOKEN = re.compile(r"\{([a-zà-ú\- ]+)\}")

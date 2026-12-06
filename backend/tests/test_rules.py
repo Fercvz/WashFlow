@@ -1,13 +1,16 @@
 """Regras de negócio puras (sem banco)."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from app.core.errors import DomainError
 from app.modules.customers import rules as c
 from app.modules.messaging.rules import format_brl, render, whatsapp_link
+from app.modules.scheduling import rules as ag
+from app.modules.scheduling.rules import AppointmentStatus, DayHours
 from app.modules.service_orders import rules as o
 from app.modules.service_orders.models import OrderStatus, PaymentMethod, PaymentStatus
 
@@ -179,3 +182,96 @@ def test_rate_limiter_window() -> None:
     now[0] = 61
     assert limiter.allow("ip")  # a janela andou
     assert not limiter.blocked("ip")
+
+
+# ---- Agendamento (incremento 3) --------------------------------------------------------
+
+SP = ZoneInfo("America/Sao_Paulo")
+WEEK = {d: DayHours(time(8), time(18), time(12), time(13)) for d in range(6)}  # seg a sáb
+
+
+def _sp(y: int, m: int, d: int, h: int, mi: int = 0) -> datetime:
+    return datetime(y, m, d, h, mi, tzinfo=SP)
+
+
+def test_business_minutes_skip_the_night() -> None:
+    # Pedido às 22h de segunda: 1 hora de funcionamento vence às 9h de terça.
+    assert ag.add_business_minutes(_sp(2026, 12, 7, 22), 60, WEEK, set(), SP) == _sp(2026, 12, 8, 9)
+
+
+def test_business_minutes_skip_break_sunday_and_holiday() -> None:
+    # 11h30 + 60 min: 30 antes da pausa, 30 depois → 13h30.
+    assert ag.add_business_minutes(_sp(2026, 12, 7, 11, 30), 60, WEEK, set(), SP) == _sp(
+        2026, 12, 7, 13, 30
+    )
+    # Sábado 17h30 + 60 min: domingo fechado e segunda é feriado → terça 8h30.
+    holiday = {date(2026, 12, 14)}
+    assert ag.add_business_minutes(_sp(2026, 12, 12, 17, 30), 60, WEEK, holiday, SP) == _sp(
+        2026, 12, 15, 8, 30
+    )
+
+
+def test_business_minutes_without_hours_use_the_clock() -> None:
+    start = _sp(2026, 12, 7, 22)
+    assert ag.add_business_minutes(start, 60, {}, set(), SP) == start + timedelta(hours=1)
+
+
+def test_slots_fit_inside_open_periods() -> None:
+    slots = ag.slot_starts(date(2026, 12, 7), WEEK, set(), SP, 30, 60)
+    assert slots[0] == _sp(2026, 12, 7, 8)
+    assert _sp(2026, 12, 7, 11) in slots
+    assert _sp(2026, 12, 7, 11, 30) not in slots  # invadiria a pausa
+    assert slots[-1] == _sp(2026, 12, 7, 17)
+    assert ag.slot_starts(date(2026, 12, 13), WEEK, set(), SP, 30, 60) == []  # domingo
+
+
+def test_capacity_counts_overlapping_cars() -> None:
+    nine = _sp(2026, 12, 7, 9)
+    taken = [(nine, nine + timedelta(minutes=90))]
+    assert not ag.has_capacity(nine, nine + timedelta(hours=1), taken, 1)
+    assert ag.has_capacity(nine, nine + timedelta(hours=1), taken, 2)
+    # Começa antes e termina depois que o outro começa: também conflita.
+    eight = _sp(2026, 12, 7, 8)
+    assert not ag.has_capacity(eight, eight + timedelta(hours=2), taken, 1)
+    assert ag.has_capacity(eight, nine, taken, 1)  # termina quando o outro começa
+
+
+def test_free_slots_respect_capacity_and_notice() -> None:
+    day = ag.slot_starts(date(2026, 12, 7), WEEK, set(), SP, 60, 60)
+    taken = [(_sp(2026, 12, 7, 9), _sp(2026, 12, 7, 10))]
+    free = ag.free_slots(day, 60, taken, 1, earliest=_sp(2026, 12, 7, 8, 30))
+    assert _sp(2026, 12, 7, 8) not in free  # antes da antecedência
+    assert _sp(2026, 12, 7, 9) not in free  # ocupado
+    assert _sp(2026, 12, 7, 10) in free
+
+
+def test_duration_never_below_one_slot() -> None:
+    assert ag.duration_of([15], 30) == 30
+    assert ag.duration_of([40, 50], 30) == 90
+
+
+def test_customer_cancel_window() -> None:
+    start = _sp(2026, 12, 7, 10)
+    ag.check_customer_can_cancel(AppointmentStatus.CONFIRMED, start, _sp(2026, 12, 7, 7), 2)
+    with pytest.raises(DomainError):
+        ag.check_customer_can_cancel(AppointmentStatus.CONFIRMED, start, _sp(2026, 12, 7, 9), 2)
+    with pytest.raises(DomainError):
+        ag.check_customer_can_cancel(AppointmentStatus.ARRIVED, start, _sp(2026, 12, 6, 9), 2)
+
+
+def test_reminder_goes_out_on_the_eve() -> None:
+    start = _sp(2026, 12, 8, 9)
+    assert not ag.reminder_due(start, _sp(2026, 12, 7, 9), SP, time(10))
+    assert ag.reminder_due(start, _sp(2026, 12, 7, 10), SP, time(10))
+    assert not ag.reminder_due(start, _sp(2026, 12, 8, 9, 30), SP, time(10))
+
+
+def test_hours_validation() -> None:
+    ag.check_hours(DayHours(time(8), time(18), time(12), time(13)))
+    for bad in (
+        DayHours(time(18), time(8)),
+        DayHours(time(8), time(18), time(12), None),
+        DayHours(time(8), time(18), time(7), time(9)),
+    ):
+        with pytest.raises(DomainError):
+            ag.check_hours(bad)

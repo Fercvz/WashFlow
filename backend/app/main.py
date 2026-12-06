@@ -18,6 +18,7 @@ from app.modules.employees.router import router as employees_router
 from app.modules.inspections.router import router as inspections_router
 from app.modules.messaging.router import router as messaging_router
 from app.modules.notifications.router import router as push_router
+from app.modules.scheduling.router import router as scheduling_router
 from app.modules.service_orders.router import router as orders_router
 from app.modules.tenants.router import router as tenants_router
 
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
         dashboard_router,
         portal_router,
         push_router,
+        scheduling_router,
     ):
         app.include_router(router)
     return app

@@ -21,6 +21,7 @@ from app.modules.employees.models import Employee
 from app.modules.messaging import service as messaging
 from app.modules.messaging.rules import EXTRA, READY, THANKS, format_brl
 from app.modules.notifications import service as notifications
+from app.modules.scheduling import service as scheduling
 from app.modules.service_orders import repository as repo
 from app.modules.service_orders import rules
 from app.modules.service_orders.models import (
@@ -281,6 +282,8 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         item.order_id = order.id
         db.add(item)
     db.flush()
+    if data.appointment_id is not None:
+        scheduling.arrive(db, data.appointment_id, order.id, employee.name)
     if new_customer_id is not None:
         _welcome_email(ctx, customer)
     return order

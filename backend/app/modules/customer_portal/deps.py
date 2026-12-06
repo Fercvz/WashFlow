@@ -50,6 +50,32 @@ def portal(
     return PortalCtx(db=db, tenant=tenant, customer=customer, link=link)
 
 
+@dataclass(frozen=True)
+class ShopCtx:
+    """Página pública do lava-rápido (agendamento): sem login, com o mesmo limite por IP."""
+
+    db: Session
+    tenant: Tenant
+    ip: str
+
+
+def public_shop(slug: str, request: Request, db: Session = Depends(get_session)) -> ShopCtx:
+    ip = client_ip(request)
+    if _failures.blocked(ip) or not _limiter.allow(ip):
+        raise DomainError("too_many_requests", "Muitas tentativas. Aguarde alguns minutos.", 429)
+    tenant = tenants.by_slug(db, slug)
+    if tenant is None:
+        _failures.hit(ip)
+        raise NotFound("Lava-rápido")
+    set_tenant(db, tenant.id)
+    return ShopCtx(db=db, tenant=tenant, ip=ip)
+
+
+def bad_token(ip: str) -> None:
+    """Código errado numa página pública conta como tentativa de adivinhar."""
+    _failures.hit(ip)
+
+
 def reset_limits() -> None:
     """Usado pelos testes: cada teste começa sem acessos contados."""
     _limiter._hits.clear()

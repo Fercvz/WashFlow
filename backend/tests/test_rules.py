@@ -8,6 +8,7 @@ import pytest
 
 from app.core.errors import DomainError
 from app.modules.customers import rules as c
+from app.modules.insights import rules as ins
 from app.modules.messaging.rules import format_brl, render, whatsapp_link
 from app.modules.scheduling import rules as ag
 from app.modules.scheduling.rules import AppointmentStatus, DayHours
@@ -345,3 +346,88 @@ def test_best_promotion_by_weekday_and_time() -> None:
     assert r.best_promotion([tuesday_morning, weekdays], tue_14, 7000) == (weekdays, 700)
     sunday = datetime(2026, 12, 13, 9, tzinfo=SP)
     assert r.best_promotion([tuesday_morning, weekdays], sunday, 7000) is None
+
+
+# ---- Incremento 5: indicadores, campanhas e Ações do dia ---------------------------------
+
+
+def test_previous_period_has_same_length() -> None:
+    p = ins.check_period(date(2026, 11, 1), date(2026, 11, 30))
+    assert ins.previous_period(p) == ins.Period(date(2026, 10, 2), date(2026, 10, 31))
+    one = ins.check_period(date(2026, 12, 6), date(2026, 12, 6))
+    assert ins.previous_period(one) == ins.Period(date(2026, 12, 5), date(2026, 12, 5))
+    with pytest.raises(DomainError):
+        ins.check_period(date(2026, 12, 6), date(2026, 12, 1))
+    with pytest.raises(DomainError):
+        ins.check_period(date(2025, 1, 1), date(2026, 12, 1))
+
+
+def test_delta_pct() -> None:
+    assert ins.delta_pct(150, 100) == 50
+    assert ins.delta_pct(50, 100) == -50
+    assert ins.delta_pct(10, 0) is None
+
+
+def test_return_rate_counts_only_who_had_time_to_return() -> None:
+    p = ins.Period(date(2026, 9, 1), date(2026, 9, 30))
+    now = datetime(2026, 12, 6, 12, tzinfo=SP)
+    came_back = [datetime(2026, 9, 5, 10, tzinfo=SP), datetime(2026, 10, 20, 10, tzinfo=SP)]
+    gone = [datetime(2026, 9, 10, 10, tzinfo=SP)]
+    late = [datetime(2026, 9, 1, 10, tzinfo=SP), datetime(2026, 11, 30, 10, tzinfo=SP)]  # 90 dias
+    assert ins.return_rate([came_back, gone, late], p, SP, now) == 33
+    # Visita recente, sem retorno ainda: não entra na conta.
+    recent = ins.Period(date(2026, 12, 1), date(2026, 12, 6))
+    assert ins.return_rate([[datetime(2026, 12, 2, tzinfo=SP)]], recent, SP, now) is None
+
+
+def test_average_interval_and_heatmap() -> None:
+    a = [datetime(2026, 11, 1, tzinfo=SP), datetime(2026, 11, 11, tzinfo=SP)]
+    b = [datetime(2026, 11, 1, tzinfo=SP), datetime(2026, 11, 21, tzinfo=SP)]
+    assert ins.average_interval_days([a, b, [a[0]]]) == 15.0
+    assert ins.average_interval_days([[a[0]]]) is None
+    # Segunda 9h em São Paulo = 12h UTC: conta na segunda, 9h.
+    grid = ins.heatmap([datetime(2026, 12, 7, 12, tzinfo=UTC)], SP)
+    assert grid[0][9] == 1 and sum(map(sum, grid)) == 1
+
+
+def test_campaign_filters() -> None:
+    today = date(2026, 12, 6)
+    loyal = ins.CustomerFacts(10, 90000, date(2026, 12, 1), date(1990, 12, 10))
+    away = ins.CustomerFacts(2, 10000, date(2026, 8, 1), date(1985, 3, 3))
+    assert ins.matches(ins.CampaignFilter(min_washes=5), loyal, today)
+    assert not ins.matches(ins.CampaignFilter(min_washes=5), away, today)
+    assert ins.matches(ins.CampaignFilter(min_spent_cents=50000), loyal, today)
+    assert ins.matches(ins.CampaignFilter(inactive_days=60), away, today)
+    assert not ins.matches(ins.CampaignFilter(inactive_days=60), loyal, today)
+    assert ins.matches(ins.CampaignFilter(birthday_within_days=7), loyal, today)
+    assert not ins.matches(ins.CampaignFilter(birthday_within_days=7), away, today)
+    period = ins.CampaignFilter(visited_from=date(2026, 7, 1), visited_to=date(2026, 8, 31))
+    assert ins.matches(period, away, today) and not ins.matches(period, loyal, today)
+    never = ins.CustomerFacts(0, 0, None, None)
+    assert not ins.matches(ins.CampaignFilter(inactive_days=1), never, today)
+    with pytest.raises(DomainError):
+        ins.check_filter(ins.CampaignFilter(min_washes=-1))
+
+
+def test_birthday_counts_leap_day() -> None:
+    assert ins.days_until_birthday(date(2000, 2, 29), date(2027, 2, 27)) == 1
+    assert ins.days_until_birthday(date(1990, 12, 6), date(2026, 12, 6)) == 0
+    assert ins.days_until_birthday(date(1990, 12, 5), date(2026, 12, 6)) == 364
+
+
+def test_campaign_return_window() -> None:
+    sent = datetime(2026, 11, 1, 10, tzinfo=SP)
+    assert ins.returned_after(sent, [sent + timedelta(days=12)])
+    assert not ins.returned_after(sent, [sent - timedelta(days=1), sent + timedelta(days=31)])
+
+
+def test_daily_action_rules() -> None:
+    assert ins.near_reward(9, 10) and ins.near_reward(19, 10)
+    assert not ins.near_reward(8, 10) and not ins.near_reward(10, 10)
+    assert ins.subscription_candidate(3, False) and not ins.subscription_candidate(3, True)
+    assert not ins.subscription_candidate(2, False)
+    today = date(2026, 12, 6)
+    assert ins.return_due(today - timedelta(days=30), None, today) == 30
+    assert ins.return_due(today - timedelta(days=20), None, today) is None
+    assert ins.return_due(today - timedelta(days=12), 7.0, today) == 12  # lava toda semana
+    assert ins.return_due(today - timedelta(days=120), None, today) is None  # campanha

@@ -3,6 +3,7 @@
 from app.core.db import Base
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
+from app.modules.campaigns.models import Campaign, CampaignRecipient, ContactLog
 from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType
 from app.modules.customer_portal.models import CustomerLink
 from app.modules.customers.models import Customer, Vehicle
@@ -52,8 +53,11 @@ __all__ = [
     "AuditLog",
     "Base",
     "BusinessHours",
+    "Campaign",
+    "CampaignRecipient",
     "CancelRequest",
     "ClosedDay",
+    "ContactLog",
     "Customer",
     "CustomerLink",
     "CustomerPackage",

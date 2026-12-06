@@ -86,6 +86,21 @@ def stats_for(
     return {r[0]: (int(r[1]), int(r[2]), r[3], int(r[4])) for r in rows}
 
 
+def all_stats(db: Session) -> dict[uuid.UUID, tuple[int, int, datetime | None, int]]:
+    """Lavagens, gasto, última visita e a receber de todos os clientes (campanhas, indicadores)."""
+    rows: list[Any] = list(db.execute(stats_query()))
+    return {r[0]: (int(r[1]), int(r[2]), r[3], int(r[4])) for r in rows}
+
+
+def marketing_customers(db: Session) -> list[Customer]:
+    """Só quem aceitou receber promoções."""
+    return list(
+        db.scalars(
+            select(Customer).where(Customer.accepts_marketing.is_(True)).order_by(Customer.name)
+        )
+    )
+
+
 def search_customers(db: Session, q: str | None, limit: int, offset: int) -> list[Customer]:
     stmt = select(Customer).order_by(Customer.name).limit(limit).offset(offset)
     if q:

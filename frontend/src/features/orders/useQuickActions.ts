@@ -22,6 +22,8 @@ export function useQuickActions() {
           { id: o.id, version: res.order.version },
           { onError: (e) => toast.error(e.message) },
         ),
+        undefined,
+        `order:${o.id}`,
       )
     } catch (e) {
       toast.error((e as Error).message)
@@ -39,6 +41,7 @@ export function useQuickActions() {
         `OS ${o.number} ${label}.`,
         () => actions.undoPay.mutate({ id: o.id, version: order.version }, { onError: (e) => toast.error(e.message) }),
         { label: 'Agradecer', icon: createElement(Heart, { className: 'size-5' }), onClick: () => thank(o.id) },
+        `order:${o.id}`,
       )
     } catch (e) {
       toast.error((e as Error).message)

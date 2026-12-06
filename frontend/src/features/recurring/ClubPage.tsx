@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { MessageCircle, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isOwner, useMe } from '@/features/auth/useMe'
+import { isoDate } from '@/features/insights/api'
 import { openWhatsApp, useCatalog } from '@/features/orders/api'
 import { WEEKDAYS } from '@/features/scheduling/api'
 import { centsToInput, dateBR, money, parseMoney } from '@/lib/format'
@@ -78,7 +79,7 @@ function SubscriptionsTab() {
     actions.payCharge.mutate({ id, method }, { onSuccess: () => toast.success('Mensalidade recebida.'), onError: (e) => toast.error(e.message) })
   if (subs.isLoading) return <PageLoader />
   const open = (subs.data ?? []).flatMap((s) =>
-    s.charges.filter((c) => !c.paid_at && c.due_date >= new Date().toISOString().slice(0, 10)).map((c) => ({ s, c })),
+    s.charges.filter((c) => !c.paid_at && c.due_date >= isoDate(new Date())).map((c) => ({ s, c })),
   )
   return (
     <div className="flex flex-col gap-6">

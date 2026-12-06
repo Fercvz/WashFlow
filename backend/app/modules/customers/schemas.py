@@ -58,6 +58,7 @@ class CustomerOut(Schema):
     birth_date: date
     accepts_marketing: bool
     created_at: datetime
+    erased_at: datetime | None = None  # LGPD: dados pessoais apagados
 
 
 class CustomerStats(Schema):

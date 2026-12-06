@@ -9,6 +9,7 @@ import { OrdersPage } from '@/features/panel/OrdersPage'
 import { PanelShell } from '@/features/panel/PanelShell'
 import { SettingsPage } from '@/features/panel/SettingsPage'
 import { PortalPage } from '@/features/portal/PortalPage'
+import { AdminPage } from '@/features/admin/AdminPage'
 import { InsightsPage } from '@/features/insights/InsightsPage'
 import { ClubPage } from '@/features/recurring/ClubPage'
 import { AgendaPage } from '@/features/scheduling/AgendaPage'
@@ -59,6 +60,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="/c/:slug" element={<BookingPage />} />
           <Route path="/c/:slug/m/:token" element={<PortalPage />} />
           <Route path="/c/:slug/a/:token" element={<AppointmentPage />} />

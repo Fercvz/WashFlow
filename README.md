@@ -4,7 +4,7 @@ Gestão simples para lava-rápidos: entrada do carro com fotos, aviso de "carro 
 registro do pagamento e o faturamento do dia na palma da mão.
 
 Este repositório contém os **incrementos 0 e 1** do [plano de implementação](https://claude.ai/artifact/R86ahF18RdoXS4UrBcr1BV):
-fundação do sistema e operação do dia a dia.
+fundação do sistema e operação do dia a dia. O que falta está em [docs/incrementos-pendentes.md](docs/incrementos-pendentes.md).
 
 | Área | Quem usa | Endereço |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ com a separação entre lava-rápidos (RLS) ligada.
 backend/    API Python + FastAPI (monólito modular, um módulo por área do negócio)
 frontend/   App web React + TypeScript + Vite (PWA)
 infra/      Docker Compose e configuração do banco
-docs/       Decisões técnicas (ADR), modelo de dados e roteiro de teste
+docs/       Decisões técnicas (ADR), modelo de dados, roteiro de teste e incrementos pendentes
 ```
 
 Regras do projeto para quem programa (pessoa ou Claude Code): [CLAUDE.md](CLAUDE.md).

@@ -1,7 +1,7 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, Index, String, text
+from sqlalchemy import Boolean, Date, DateTime, Index, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,6 +18,8 @@ class Customer(IdMixin, TenantMixin, TimestampMixin, Base):
     cpf: Mapped[str] = mapped_column(String(11))  # só dígitos
     birth_date: Mapped[date] = mapped_column(Date)
     accepts_marketing: Mapped[bool] = mapped_column(Boolean, default=False)
+    # LGPD: dados pessoais apagados a pedido do cliente (o histórico de dinheiro fica, anônimo).
+    erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Vehicle(IdMixin, TenantMixin, TimestampMixin, Base):

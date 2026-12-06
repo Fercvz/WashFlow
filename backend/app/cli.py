@@ -4,27 +4,31 @@ uv run python -m app.cli create-tenant "Nome do Lava-Rápido" "Nome do dono" don
 uv run python -m app.cli seed-demo     # lava-rápido de demonstração com dados fictícios
 uv run python -m app.cli vapid-keys    # chaves das notificações push (vão no .env)
 uv run python -m app.cli secret-key    # chave secreta do servidor (vai no .env)
+uv run python -m app.cli create-admin admin@email.com "Nome"   # pede a senha; mostra o código 2FA
+uv run python -m app.cli reset-admin-2fa admin@email.com       # novo código 2FA (celular perdido)
 """
 
 import base64
+import getpass
 import random
 import secrets
 import sys
 import uuid
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
+from app.core import totp
 from app.core.db import SessionLocal, set_tenant
 from app.core.security import hash_password
+from app.modules.admin import service as admin_service
 from app.modules.auth.models import Role, User
-from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType
+from app.modules.catalog.models import Service, VehicleType
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.customers.rules import plate_display, plate_key
 from app.modules.employees.models import Employee
-from app.modules.scheduling.models import BusinessHours, SchedulingSettings
 from app.modules.service_orders.models import (
     ItemKind,
     OrderCounter,
@@ -37,19 +41,10 @@ from app.modules.service_orders.models import (
 )
 from app.modules.tenants.models import Tenant
 from app.modules.tenants.service import create_tenant
+from app.modules.tenants.starter import add_starter_catalog, add_starter_hours
 
 DEMO_PASSWORD = "washflow123"
 
-# (nome, categoria, minutos, preços por tipo: moto, pequeno, médio, grande, extra)
-DEMO_SERVICES: list[tuple[str, str, int, list[int | None]]] = [
-    ("Lavagem simples", "Lavagem", 30, [25, 40, 45, 55, 70]),
-    ("Lavagem completa", "Lavagem", 60, [40, 70, 80, 95, 120]),
-    ("Higienização interna", "Interno", 180, [None, 180, 200, 240, 300]),
-    ("Enceramento", "Acabamento", 60, [30, 60, 70, 85, 110]),
-    ("Polimento", "Acabamento", 240, [None, 350, 400, 480, 600]),
-    ("Lavagem de motor", "Lavagem", 30, [None, 50, 55, 65, 80]),
-]
-DEMO_PRODUCTS = [("Aromatizante", 1500), ("Pretinho para pneu", 1000), ("Água mineral", 400)]
 DEMO_PEOPLE = [
     ("Ana Souza", "43991234501", "ABC1234", "Onix", "Prata", 1),
     ("Bruno Lima", "43991234502", "BRA2E19", "HB20", "Branco", 1),
@@ -114,40 +109,9 @@ def _seed_demo() -> None:
         types = list(db.scalars(select(VehicleType).order_by(VehicleType.sort_order)))
         employees = [Employee(name=n) for n in ("João", "Pedro", "Marcos", "Lucas")]
         db.add_all(employees)
-        services = []
-        for i, (name, cat, minutes, prices) in enumerate(DEMO_SERVICES):
-            s = Service(name=name, category=cat, estimated_minutes=minutes, sort_order=i)
-            db.add(s)
-            db.flush()
-            services.append((s, prices))
-            for vtype, price in zip(types, prices, strict=True):
-                if price is not None:
-                    db.add(
-                        ServicePrice(
-                            service_id=s.id, vehicle_type_id=vtype.id, price_cents=price * 100
-                        )
-                    )
-        db.add_all([Product(name=n, price_cents=p) for n, p in DEMO_PRODUCTS])
+        services = add_starter_catalog(db)
         # Agendamento online ligado: segunda a sábado, 8h às 18h com pausa no almoço.
-        db.add(
-            SchedulingSettings(
-                online_enabled=True,
-                cars_per_slot=2,
-                slot_minutes=30,
-                min_notice_hours=2,
-                cancel_hours=2,
-            )
-        )
-        for weekday in range(6):
-            db.add(
-                BusinessHours(
-                    weekday=weekday,
-                    opens=time(8),
-                    closes=time(18) if weekday < 5 else time(13),
-                    break_start=time(12) if weekday < 5 else None,
-                    break_end=time(13) if weekday < 5 else None,
-                )
-            )
+        add_starter_hours(db, online=True)
         db.flush()
 
         rng = random.Random(7)
@@ -289,6 +253,27 @@ def _vapid_keys() -> None:
     print(f"WASHFLOW_VAPID_PRIVATE_KEY={_b64(private)}")
 
 
+def _show_2fa(email: str, secret: str) -> None:
+    print("Cadastre no aplicativo autenticador (Google Authenticator, Authy, 1Password...):")
+    print(f"  Chave: {secret}")
+    print(f"  Ou abra/QR Code: {totp.provisioning_uri(secret, email)}")
+    print("Guarde a chave num lugar seguro. Ela não aparece de novo.")
+
+
+def _create_admin(email: str, name: str) -> None:
+    password = getpass.getpass("Senha do administrador (12+ caracteres): ")
+    with SessionLocal.begin() as db:
+        _, secret = admin_service.create_admin(db, email, name, password)
+    print(f"Administrador {email} criado.")
+    _show_2fa(email, secret)
+
+
+def _reset_admin_2fa(email: str) -> None:
+    with SessionLocal.begin() as db:
+        secret = admin_service.reset_2fa(db, email)
+    _show_2fa(email, secret)
+
+
 def main() -> None:
     command, *args = sys.argv[1:] or ["help"]
     if command == "create-tenant" and len(args) == 4:
@@ -297,6 +282,10 @@ def main() -> None:
         _seed_demo()
     elif command == "vapid-keys":
         _vapid_keys()
+    elif command == "create-admin" and len(args) == 2:
+        _create_admin(*args)
+    elif command == "reset-admin-2fa" and len(args) == 1:
+        _reset_admin_2fa(args[0])
     elif command == "secret-key":
         print(f"WASHFLOW_SECRET_KEY={secrets.token_urlsafe(48)}")
     else:

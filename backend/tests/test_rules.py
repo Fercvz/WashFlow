@@ -6,10 +6,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.core import totp
 from app.core.errors import DomainError
 from app.modules.customers import rules as c
 from app.modules.insights import rules as ins
 from app.modules.messaging.rules import format_brl, render, whatsapp_link
+from app.modules.privacy import rules as lgpd
 from app.modules.scheduling import rules as ag
 from app.modules.scheduling.rules import AppointmentStatus, DayHours
 from app.modules.service_orders import rules as o
@@ -431,3 +433,34 @@ def test_daily_action_rules() -> None:
     assert ins.return_due(today - timedelta(days=20), None, today) is None
     assert ins.return_due(today - timedelta(days=12), 7.0, today) == 12  # lava toda semana
     assert ins.return_due(today - timedelta(days=120), None, today) is None  # campanha
+
+
+# ---- Incremento 6: LGPD e verificação em duas etapas --------------------------------------
+
+
+def test_erase_needs_everything_settled() -> None:
+    lgpd.check_can_erase(False, 0, 0, 0)
+    for args in ((True, 0, 0, 0), (False, 1, 0, 0), (False, 0, 4000, 0), (False, 0, 0, 1)):
+        with pytest.raises(DomainError):
+            lgpd.check_can_erase(*args)
+
+
+def test_erase_confirmation_by_name() -> None:
+    lgpd.check_confirmation("  ana   souza ", "Ana Souza")
+    with pytest.raises(DomainError):
+        lgpd.check_confirmation("Ana", "Ana Souza")
+
+
+def test_totp_matches_rfc_6238() -> None:
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # "12345678901234567890"
+    assert totp.code_at(secret, 1) == "287082"  # RFC 6238, T = 59 s
+    assert totp.code_at(secret, totp.step_of(1111111109)) == "081804"
+    assert totp.verify(secret, "287 082", 59, None) == 1
+    assert totp.verify(secret, "287082", 59 + 30, None) == 1  # 30 s de folga no relógio
+    assert totp.verify(secret, "287082", 59 + 90, None) is None  # velho demais
+    assert totp.verify(secret, "287082", 59, last_step=1) is None  # já usado
+    assert totp.verify(secret, "12345", 59, None) is None
+    assert len(totp.new_secret()) == 32
+    assert totp.provisioning_uri(secret, "a@b.com").startswith(
+        "otpauth://totp/WashFlow%3Aa%40b.com?secret="
+    )

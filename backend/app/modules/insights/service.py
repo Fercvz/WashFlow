@@ -220,6 +220,7 @@ def actions(db: Session, shop: Tenant, now: datetime, base_url: str) -> ActionsO
                 {"prêmio": reward_name or "uma lavagem grátis"},
             )
             for cid, _ in near
+            if people[cid].erased_at is None
         ][:MAX_PER_LIST],
         subscription_candidates=[
             item(

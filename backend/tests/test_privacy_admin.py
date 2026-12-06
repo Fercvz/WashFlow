@@ -1,0 +1,218 @@
+"""Incremento 6: LGPD (exportar e apagar dados do cliente) e área do administrador."""
+
+import time
+import uuid
+from typing import Any
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.core import totp
+from app.core.db import SessionLocal
+from app.main import app
+from app.modules.admin import service as admin_service
+from app.modules.auth.models import User
+from tests.conftest import CUSTOMER, PASSWORD, Shop, login, new_order_payload
+
+ADMIN_PASSWORD = "senha-admin-muito-forte"
+
+
+def _paid_order(tablet: TestClient, shop: Shop) -> dict[str, Any]:
+    order = tablet.post("/api/orders", json=new_order_payload(shop)).json()
+    ready = tablet.post(
+        f"/api/orders/{order['id']}/ready", json={"version": order["version"]}
+    ).json()
+    res = tablet.post(
+        f"/api/orders/{order['id']}/pay",
+        json={
+            "version": ready["order"]["version"],
+            "idempotency_key": uuid.uuid4().hex,
+            "method": "pix",
+        },
+    )
+    assert res.status_code == 200, res.text
+    return order
+
+
+def test_export_has_all_customer_data(shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    order = _paid_order(tablet, shop)
+    owner = login(shop.owner_email)
+    res = owner.get(f"/api/customers/{order['customer_id']}/export")
+    assert res.status_code == 200
+    assert "attachment" in res.headers["content-disposition"]
+    data = res.json()
+    assert data["cliente"]["cpf"] == "52998224725"
+    assert data["cliente"]["email"] == CUSTOMER["email"]
+    assert data["veiculos"][0]["placa"] == "ABC-1234"
+    assert data["lavagens"][0]["pagamentos"][0]["valor_centavos"] == 7000
+    assert data["lavagens"][0]["itens"][0]["descricao"] == "Lavagem completa"
+
+
+def test_erase_keeps_money_and_removes_person(shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    owner = login(shop.owner_email)
+    order = _paid_order(tablet, shop)
+    cid = order["customer_id"]
+    link = owner.get(f"/api/customers/{cid}/link").json()["url"]
+    revenue = owner.get("/api/dashboard").json()["revenue_today_cents"]
+
+    wrong = owner.post(f"/api/customers/{cid}/erase", json={"confirm_name": "Ana"})
+    assert wrong.status_code == 422 or wrong.status_code == 400
+    res = owner.post(f"/api/customers/{cid}/erase", json={"confirm_name": "ana souza"})
+    assert res.status_code == 200, res.text
+
+    detail = owner.get(f"/api/customers/{cid}").json()
+    assert detail["customer"]["name"] == "Cliente removido"
+    assert detail["customer"]["cpf"] == "" and detail["customer"]["email"] == ""
+    assert detail["stats"]["washes"] == 1  # o histórico fica
+    assert owner.get("/api/dashboard").json()["revenue_today_cents"] == revenue
+    shown = owner.get(f"/api/orders/{order['id']}").json()
+    assert shown["customer_name"] == "Cliente removido"
+    # O link pessoal para de abrir e a placa não encontra mais o cadastro.
+    path = link.split("/c/")[1]
+    slug, _, token = path.split("/")
+    assert TestClient(app).get(f"/api/public/{slug}/links/{token}").status_code == 404
+    assert tablet.get("/api/vehicles/lookup", params={"plate": "ABC1234"}).json() == []
+    # O carro volta: entra como cliente novo, sem misturar.
+    again = tablet.post("/api/orders", json=new_order_payload(shop)).json()
+    assert again["customer_id"] != cid
+    # Não dá para apagar de novo.
+    twice = owner.post(f"/api/customers/{cid}/erase", json={"confirm_name": "Cliente removido"})
+    assert twice.status_code in (400, 409, 422)
+
+
+def test_erase_blocked_while_car_in_yard(shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    order = tablet.post("/api/orders", json=new_order_payload(shop)).json()
+    owner = login(shop.owner_email)
+    res = owner.post(
+        f"/api/customers/{order['customer_id']}/erase", json={"confirm_name": "Ana Souza"}
+    )
+    assert res.status_code in (400, 422)
+    assert "andamento" in res.json()["error"]["message"]
+
+
+def test_only_owner_exports_or_erases(shop: Shop) -> None:
+    order = _paid_order(login(shop.tablet_email), shop)
+    for email in (shop.attendant_email, shop.tablet_email):
+        client = login(email)
+        assert client.get(f"/api/customers/{order['customer_id']}/export").status_code == 403
+        res = client.post(
+            f"/api/customers/{order['customer_id']}/erase", json={"confirm_name": "Ana Souza"}
+        )
+        assert res.status_code == 403
+
+
+def test_privacy_never_crosses_tenants(shop: Shop, other_shop: Shop) -> None:
+    order = _paid_order(login(shop.tablet_email), shop)
+    other = login(other_shop.owner_email)
+    assert other.get(f"/api/customers/{order['customer_id']}/export").status_code == 404
+    res = other.post(
+        f"/api/customers/{order['customer_id']}/erase", json={"confirm_name": "Ana Souza"}
+    )
+    assert res.status_code == 404
+    still = login(shop.owner_email).get(f"/api/customers/{order['customer_id']}").json()
+    assert still["customer"]["name"] == "Ana Souza"
+
+
+# ---- Administração do WashFlow --------------------------------------------------------
+
+
+def _admin() -> tuple[str, str]:
+    email = f"admin-{uuid.uuid4().hex[:6]}@washflow.app"
+    with SessionLocal.begin() as db:
+        _, secret = admin_service.create_admin(db, email, "Admin", ADMIN_PASSWORD)
+    return email, secret
+
+
+def _admin_login(email: str, secret: str, code: str | None = None) -> tuple[TestClient, Any]:
+    client = TestClient(app)
+    res = client.post(
+        "/api/admin/login",
+        json={
+            "email": email,
+            "password": ADMIN_PASSWORD,
+            "code": code or totp.code_at(secret, totp.step_of(time.time())),
+        },
+    )
+    return client, res
+
+
+def test_admin_login_needs_code_and_code_is_single_use() -> None:
+    email, secret = _admin()
+    _, bad = _admin_login(email, secret, code="000000")
+    assert bad.status_code == 401
+    code = totp.code_at(secret, totp.step_of(time.time()))
+    client, ok = _admin_login(email, secret, code=code)
+    assert ok.status_code == 200, ok.text
+    assert client.get("/api/admin/me").json()["email"] == email
+    _, replay = _admin_login(email, secret, code=code)
+    assert replay.status_code == 401
+    # O segredo fica cifrado no banco.
+    with SessionLocal() as db:
+        stored = db.scalar(select(User.totp_secret).where(User.email == email))
+    assert stored and secret not in stored
+
+
+def test_admin_creates_shop_and_owner_logs_in() -> None:
+    email, secret = _admin()
+    admin, res = _admin_login(email, secret)
+    assert res.status_code == 200
+    created = admin.post(
+        "/api/admin/tenants",
+        json={
+            "name": "Lava Novo Teste",
+            "owner_name": "Dona Maria",
+            "owner_email": "maria-novo@t.com",
+            "whatsapp": "(43) 99999-0000",
+            "starter_catalog": True,
+            "starter_hours": True,
+        },
+    )
+    assert created.status_code == 201, created.text
+    shop = created.json()
+    assert shop["booking_url"].endswith(f"/c/{shop['slug']}")
+    assert any(t["slug"] == shop["slug"] for t in admin.get("/api/admin/tenants").json())
+
+    owner = TestClient(app)
+    res = owner.post(
+        "/api/auth/login", json={"email": "maria-novo@t.com", "password": shop["owner_password"]}
+    )
+    assert res.status_code == 200, res.text
+    catalog = owner.get("/api/catalog").json()
+    assert len(catalog["vehicle_types"]) == 5 and len(catalog["services"]) == 6
+    assert owner.get("/api/scheduling/config").json()["hours"]
+
+
+def test_admin_area_is_closed_to_shops_and_vice_versa(shop: Shop) -> None:
+    owner = login(shop.owner_email)
+    assert owner.get("/api/admin/tenants").status_code == 401
+    assert owner.post("/api/admin/tenants", json={}).status_code in (401, 422)
+    # Senha certa de dono não entra na área do administrador, nem com código.
+    res = TestClient(app).post(
+        "/api/admin/login", json={"email": shop.owner_email, "password": PASSWORD, "code": "123456"}
+    )
+    assert res.status_code == 401
+    # O login do administrador não abre nada de lava-rápido.
+    email, secret = _admin()
+    admin, _ = _admin_login(email, secret)
+    assert admin.get("/api/customers").status_code == 401
+    assert (
+        TestClient(app)
+        .post("/api/auth/login", json={"email": email, "password": ADMIN_PASSWORD})
+        .status_code
+        == 403
+    )
+
+
+def test_admin_login_is_rate_limited() -> None:
+    email, _ = _admin()
+    client = TestClient(app)
+    codes = [
+        client.post(
+            "/api/admin/login", json={"email": email, "password": "x", "code": "000000"}
+        ).status_code
+        for _ in range(11)
+    ]
+    assert codes[:10] == [401] * 10 and codes[10] == 429

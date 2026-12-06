@@ -52,6 +52,13 @@ class ItemKind(enum.StrEnum):
     PRODUCT = "product"
 
 
+class ExtraStatus(enum.StrEnum):
+    PENDING = "pending"  # aguardando o cliente
+    APPROVED = "approved"
+    DECLINED = "declined"
+    WITHDRAWN = "withdrawn"  # o lava-rápido desistiu de oferecer
+
+
 class CancelStatus(enum.StrEnum):
     PENDING = "pending"
     APPROVED = "approved"
@@ -179,5 +186,30 @@ class CancelRequest(IdMixin, TenantMixin, TimestampMixin, Base):
     status: Mapped[CancelStatus] = mapped_column(
         _enum(CancelStatus, "cancel_status"), default=CancelStatus.PENDING
     )
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OrderExtra(IdMixin, TenantMixin, TimestampMixin, Base):
+    """Serviço a mais sugerido durante a lavagem, que o cliente aprova pelo link."""
+
+    __tablename__ = "order_extras"
+    __table_args__ = (
+        tenant_fk("order_id", "service_orders"),
+        tenant_fk("service_id", "services"),
+        tenant_fk("media_id", "inspection_media"),
+        CheckConstraint("price_cents >= 0", name="price"),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    service_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    description: Mapped[str] = mapped_column(String(120))
+    price_cents: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(Text)
+    media_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    status: Mapped[ExtraStatus] = mapped_column(
+        _enum(ExtraStatus, "extra_status"), default=ExtraStatus.PENDING
+    )
+    proposed_by: Mapped[str] = mapped_column(String(120))
     decided_by: Mapped[str | None] = mapped_column(String(120))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

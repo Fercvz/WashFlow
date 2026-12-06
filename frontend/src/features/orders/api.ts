@@ -30,6 +30,8 @@ export const useOrder = (id: string) =>
   useQuery({
     queryKey: keys.order(id),
     queryFn: () => unwrap(api.GET('/api/orders/{order_id}', { params: { path: { order_id: id } } })),
+    // O cliente pode aprovar um serviço extra pelo link a qualquer momento.
+    refetchInterval: 15_000,
   })
 
 export const useLookup = (plate: string) =>
@@ -128,6 +130,25 @@ export function useOrderActions() {
         unwrap(api.DELETE('/api/damage-points/{point_id}', { params: { path: { point_id: pointId } } })),
       onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: keys.order(v.orderId) }),
     }),
+    proposeExtra: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; service_id: string; note: string | null; media_id: string | null; acting_employee_id?: string | null }) =>
+        unwrap(api.POST('/api/orders/{order_id}/extras', { ...path(id), body })),
+      onSuccess: (res) => {
+        qc.setQueryData(keys.order(res.order.id), res.order)
+        qc.invalidateQueries({ queryKey: keys.board })
+      },
+    }),
+    decideExtra: useOrderMutation(({ extraId, approve, actor }: { id: string; extraId: string; approve: boolean; actor?: string | null }) =>
+      unwrap(
+        api.POST('/api/extras/{extra_id}/decide', {
+          params: { path: { extra_id: extraId } },
+          body: { approve, acting_employee_id: actor ?? null },
+        }),
+      ),
+    ),
+    withdrawExtra: useOrderMutation(({ extraId, actor }: { id: string; extraId: string; actor?: string | null }) =>
+      unwrap(api.POST('/api/extras/{extra_id}/withdraw', { params: { path: { extra_id: extraId } }, body: { acting_employee_id: actor ?? null } })),
+    ),
     deleteMedia: useMutation({
       mutationFn: ({ mediaId }: { mediaId: string; orderId: string }) =>
         unwrap(api.DELETE('/api/media/{media_id}', { params: { path: { media_id: mediaId } } })),
@@ -139,4 +160,11 @@ export function useOrderActions() {
 /** Abre o WhatsApp do aparelho com a mensagem pronta. */
 export function openWhatsApp(url: string) {
   window.open(url, '_blank', 'noopener')
+}
+
+/** Mensagens prontas que abrem no WhatsApp. */
+export const messages = {
+  thanks: (orderId: string) =>
+    unwrap(api.GET('/api/orders/{order_id}/thanks-message', { params: { path: { order_id: orderId } } })),
+  extra: (extraId: string) => unwrap(api.GET('/api/extras/{extra_id}/message', { params: { path: { extra_id: extraId } } })),
 }

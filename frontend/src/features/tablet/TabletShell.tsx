@@ -2,6 +2,7 @@ import { LayoutDashboard, LogOut, Wifi, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { isStaff, useLogout, useMe } from '@/features/auth/useMe'
+import { PushButton } from '@/features/notifications/PushButton'
 import { Logo } from '@/shared/ui/primitives'
 
 function useOnline() {
@@ -46,6 +47,7 @@ export function TabletShell() {
             {online ? <Wifi className="size-5 text-ready" /> : <WifiOff className="size-5 text-red-600" />}
             <Clock />
           </span>
+          <PushButton />
           {isStaff(me) && (
             <Link to="/painel" className="grid size-12 place-items-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="Painel">
               <LayoutDashboard className="size-6" />

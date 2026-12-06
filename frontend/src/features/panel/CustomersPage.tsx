@@ -9,6 +9,7 @@ import { cpfBR, dateBR, dateTime, money, phoneBR, timeAgo } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
+import { CustomerLinkCard } from './CustomerLinkCard'
 
 export function CustomersPage() {
   const [q, setQ] = useState('')
@@ -71,7 +72,7 @@ export function CustomerPage() {
         <ArrowLeft className="size-5" /> Clientes
       </button>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Card className="p-6">
             <div className="flex items-center gap-4">
               <span className="grid size-14 place-items-center rounded-full bg-brand-600 text-2xl font-bold text-white">{c.name.slice(0, 1)}</span>
@@ -94,6 +95,7 @@ export function CustomerPage() {
               </>
             )}
           </Card>
+          <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
           <div className="grid grid-cols-3 gap-3">
             {[
               ['Gasto total', money(stats.total_spent_cents)],

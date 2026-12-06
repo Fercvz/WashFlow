@@ -2,7 +2,12 @@ import createClient from 'openapi-fetch'
 import type { components, paths } from './schema'
 
 /** Cliente da API gerado a partir do OpenAPI do backend: se a API mudar, o TypeScript acusa. */
-export const api = createClient<paths>({ baseUrl: '', credentials: 'include' })
+export const api = createClient<paths>({
+  baseUrl: '',
+  credentials: 'include',
+  // Endereço do app, para a API montar os links que vão para o cliente no WhatsApp.
+  headers: { 'X-App-Origin': typeof window === 'undefined' ? '' : window.location.origin },
+})
 
 export type S = components['schemas']
 export type Me = S['MeOut']
@@ -25,6 +30,10 @@ export type CancelRequest = S['CancelRequestOut']
 export type Template = S['TemplateOut']
 export type User = S['UserOut']
 export type Establishment = S['EstablishmentOut']
+export type Extra = S['ExtraOut']
+export type Portal = S['PortalOut']
+export type PortalOrder = S['PortalOrder']
+export type PortalExtra = S['PortalExtra']
 
 export class ApiError extends Error {
   constructor(

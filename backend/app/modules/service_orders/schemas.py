@@ -8,6 +8,7 @@ from app.core.schemas import Schema
 from app.modules.customers.schemas import CustomerIn, VehicleIn
 from app.modules.service_orders.models import (
     CancelStatus,
+    ExtraStatus,
     ItemKind,
     OrderStatus,
     PaymentMethod,
@@ -148,6 +149,43 @@ class CancelRequestOut(Schema):
     created_at: datetime
 
 
+class ExtraOut(Schema):
+    id: uuid.UUID
+    service_id: uuid.UUID
+    description: str
+    price_cents: int
+    note: str | None
+    media_id: uuid.UUID | None
+    status: ExtraStatus
+    proposed_by: str
+    decided_by: str | None
+    decided_at: datetime | None
+    created_at: datetime
+
+
+class ExtraIn(Schema):
+    service_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=300)
+    media_id: uuid.UUID | None = None  # foto mostrando o motivo (enviada antes, como as outras)
+    acting_employee_id: uuid.UUID | None = None
+
+
+class ExtraDecideIn(Schema):
+    """O cliente respondeu pessoalmente ou por telefone; o tablet registra."""
+
+    approve: bool
+    acting_employee_id: uuid.UUID | None = None
+
+
+class ActorIn(Schema):
+    acting_employee_id: uuid.UUID | None = None
+
+
+class MessageOut(Schema):
+    message: str
+    whatsapp_url: str
+
+
 class OrderCard(Schema):
     id: uuid.UUID
     version: int
@@ -165,6 +203,7 @@ class OrderCard(Schema):
     ready_at: datetime | None
     delivered_at: datetime | None
     cancel_pending: bool
+    extra_status: ExtraStatus | None  # o serviço extra mais recente, se houver
 
 
 class OrderOut(OrderCard):
@@ -186,10 +225,18 @@ class OrderOut(OrderCard):
     payment: PaymentOut | None
     media: list[MediaOut]
     damage_points: list[DamageOut]
+    extras: list[ExtraOut]
 
 
 class ReadyOut(Schema):
     order: OrderOut
+    whatsapp_url: str
+    message: str
+
+
+class ExtraProposedOut(Schema):
+    order: OrderOut
+    extra: ExtraOut
     whatsapp_url: str
     message: str
 

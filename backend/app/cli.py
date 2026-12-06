@@ -2,13 +2,19 @@
 
 uv run python -m app.cli create-tenant "Nome do Lava-Rápido" "Nome do dono" dono@email.com SENHA
 uv run python -m app.cli seed-demo     # lava-rápido de demonstração com dados fictícios
+uv run python -m app.cli vapid-keys    # chaves das notificações push (vão no .env)
+uv run python -m app.cli secret-key    # chave secreta do servidor (vai no .env)
 """
 
+import base64
 import random
+import secrets
 import sys
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
 from app.core.db import SessionLocal, set_tenant
@@ -248,12 +254,30 @@ def _seed_demo() -> None:
         print("  dono@demo.com · atendente@demo.com · tablet@demo.com")
 
 
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def _vapid_keys() -> None:
+    """Par de chaves P-256 no formato que o navegador (applicationServerKey) e o
+    pywebpush esperam: público sem compressão e privado bruto, em base64url."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    public = key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    private = key.private_numbers().private_value.to_bytes(32, "big")
+    print(f"WASHFLOW_VAPID_PUBLIC_KEY={_b64(public)}")
+    print(f"WASHFLOW_VAPID_PRIVATE_KEY={_b64(private)}")
+
+
 def main() -> None:
     command, *args = sys.argv[1:] or ["help"]
     if command == "create-tenant" and len(args) == 4:
         _create(args)
     elif command == "seed-demo":
         _seed_demo()
+    elif command == "vapid-keys":
+        _vapid_keys()
+    elif command == "secret-key":
+        print(f"WASHFLOW_SECRET_KEY={secrets.token_urlsafe(48)}")
     else:
         print(__doc__)
 

@@ -1,4 +1,4 @@
-from sqlalchemy import String
+from sqlalchemy import Boolean, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, IdMixin, TimestampMixin
@@ -16,3 +16,5 @@ class Tenant(IdMixin, TimestampMixin, Base):
     address: Mapped[str | None] = mapped_column(String(200))
     timezone: Mapped[str] = mapped_column(String(40), default="America/Sao_Paulo")
     google_review_url: Mapped[str | None] = mapped_column(String(300))
+    # E-mail de boas-vindas com o link pessoal para cada cliente novo.
+    send_welcome_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())

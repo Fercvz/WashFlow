@@ -10,6 +10,7 @@ from app.modules.service_orders import repository as repo
 from app.modules.service_orders import rules, service
 from app.modules.service_orders.models import CancelStatus, OrderStatus, PaymentStatus
 from app.modules.service_orders.schemas import (
+    ActorIn,
     BoardOut,
     CancelIn,
     CancelRequestIn,
@@ -17,7 +18,12 @@ from app.modules.service_orders.schemas import (
     DecideIn,
     DetailsUpdate,
     DiscountUpdate,
+    ExtraDecideIn,
+    ExtraIn,
+    ExtraOut,
+    ExtraProposedOut,
     ItemsUpdate,
+    MessageOut,
     OrderCard,
     OrderCreate,
     OrderOut,
@@ -107,8 +113,15 @@ def mark_ready(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(op)) -> 
 def ready_message(order_id: uuid.UUID, ctx: Ctx = Depends(op)) -> ReadyOut:
     """Reabrir o WhatsApp com a mensagem de pronto (ex.: o envio não foi concluído)."""
     order = service.get_order(ctx.db, order_id)
-    text, url = service.ready_message(ctx.db, order)
+    text, url = service.ready_message(ctx.db, order, ctx.base_url)
     return ReadyOut(order=service.to_out(ctx.db, order), whatsapp_url=url, message=text)
+
+
+@router.get("/orders/{order_id}/thanks-message", response_model=MessageOut)
+def thanks_message(order_id: uuid.UUID, ctx: Ctx = Depends(op)) -> MessageOut:
+    """Agradecimento com o link de avaliação do Google, depois do pagamento."""
+    text, url = service.thanks_message(ctx.db, service.get_order(ctx.db, order_id), ctx.base_url)
+    return MessageOut(message=text, whatsapp_url=url)
 
 
 @router.post("/orders/{order_id}/ready/undo", response_model=OrderOut)
@@ -169,3 +182,35 @@ def cancel_requests(
 def decide(request_id: uuid.UUID, body: DecideIn, ctx: Ctx = Depends(staff)) -> Ok:
     service.decide_cancel(ctx, request_id, body.approve)
     return Ok()
+
+
+@router.post("/orders/{order_id}/extras", response_model=ExtraProposedOut, status_code=201)
+def propose_extra(order_id: uuid.UUID, body: ExtraIn, ctx: Ctx = Depends(op)) -> ExtraProposedOut:
+    """Sugere um serviço a mais; o WhatsApp abre com o pedido de aprovação para o cliente."""
+    order, extra, text, url = service.propose_extra(ctx, order_id, body)
+    return ExtraProposedOut(
+        order=service.to_out(ctx.db, order),
+        extra=ExtraOut.model_validate(extra),
+        whatsapp_url=url,
+        message=text,
+    )
+
+
+@router.get("/extras/{extra_id}/message", response_model=MessageOut)
+def extra_message(extra_id: uuid.UUID, ctx: Ctx = Depends(op)) -> MessageOut:
+    text, url = service.extra_message(ctx, extra_id)
+    return MessageOut(message=text, whatsapp_url=url)
+
+
+@router.post("/extras/{extra_id}/decide", response_model=OrderOut)
+def decide_extra(extra_id: uuid.UUID, body: ExtraDecideIn, ctx: Ctx = Depends(op)) -> OrderOut:
+    """O cliente respondeu na hora ou por telefone: o lava-rápido registra."""
+    actor = f"{service.actor_name(ctx, body.acting_employee_id)} (pelo cliente)"
+    order = service.decide_extra(ctx.db, extra_id, body.approve, actor, user_id=ctx.me.user_id)
+    return service.to_out(ctx.db, order)
+
+
+@router.post("/extras/{extra_id}/withdraw", response_model=OrderOut)
+def withdraw_extra(extra_id: uuid.UUID, body: ActorIn, ctx: Ctx = Depends(op)) -> OrderOut:
+    actor = service.actor_name(ctx, body.acting_employee_id)
+    return service.to_out(ctx.db, service.withdraw_extra(ctx, extra_id, actor))

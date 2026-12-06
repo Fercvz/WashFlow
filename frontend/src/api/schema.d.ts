@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description Para o monitor de disponibilidade: responde 503 se o disco estiver quase cheio.
+         */
         get: operations["health_api_health_get"];
         put?: never;
         post?: never;
@@ -528,6 +531,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/thanks-message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thanks Message
+         * @description Agradecimento com o link de avaliação do Google, depois do pagamento.
+         */
+        get: operations["thanks_message_api_orders__order_id__thanks_message_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/ready/undo": {
         parameters: {
             query?: never;
@@ -684,6 +707,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/extras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Extra
+         * @description Sugere um serviço a mais; o WhatsApp abre com o pedido de aprovação para o cliente.
+         */
+        post: operations["propose_extra_api_orders__order_id__extras_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extras/{extra_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Extra Message */
+        get: operations["extra_message_api_extras__extra_id__message_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extras/{extra_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Extra
+         * @description O cliente respondeu na hora ou por telefone: o lava-rápido registra.
+         */
+        post: operations["decide_extra_api_extras__extra_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extras/{extra_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Extra */
+        post: operations["withdraw_extra_api_extras__extra_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/media": {
         parameters: {
             query?: never;
@@ -780,7 +877,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Templates */
+        /**
+         * List Templates
+         * @description Todas as mensagens do sistema; as que o dono nunca mudou aparecem com o texto padrão.
+         */
         get: operations["list_templates_api_message_templates_get"];
         put?: never;
         post?: never;
@@ -824,6 +924,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/{slug}/links/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portal View */
+        get: operations["portal_view_api_public__slug__links__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/links/{token}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Portal Profile */
+        put: operations["portal_profile_api_public__slug__links__token__profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/links/{token}/extras/{extra_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal Decide Extra */
+        post: operations["portal_decide_extra_api_public__slug__links__token__extras__extra_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/links/{token}/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portal Media */
+        get: operations["portal_media_api_public__slug__links__token__media__media_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{customer_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Link
+         * @description Link pessoal do cliente, para copiar ou mandar pelo WhatsApp.
+         */
+        get: operations["customer_link_api_customers__customer_id__link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{customer_id}/link/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew Customer Link
+         * @description Gera um link novo; o anterior para de funcionar na hora.
+         */
+        post: operations["renew_customer_link_api_customers__customer_id__link_renew_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Push Config */
+        get: operations["push_config_api_push_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe
+         * @description Este aparelho passa a receber avisos deste login (refazer é inofensivo).
+         */
+        post: operations["subscribe_api_push_subscriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsubscribe */
+        post: operations["unsubscribe_api_push_subscriptions_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -832,6 +1094,11 @@ export interface components {
         ActiveIn: {
             /** Active */
             active: boolean;
+        };
+        /** ActorIn */
+        ActorIn: {
+            /** Acting Employee Id */
+            acting_employee_id?: string | null;
         };
         /** BoardOut */
         BoardOut: {
@@ -944,6 +1211,16 @@ export interface components {
              * @default false
              */
             accepts_marketing: boolean;
+        };
+        /** CustomerLinkOut */
+        CustomerLinkOut: {
+            /** Url */
+            url: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** CustomerListItem */
         CustomerListItem: {
@@ -1068,6 +1345,11 @@ export interface components {
             /** Washes */
             washes: number;
         };
+        /** DecideExtraIn */
+        DecideExtraIn: {
+            /** Approve */
+            approve: boolean;
+        };
         /** DecideIn */
         DecideIn: {
             /** Approve */
@@ -1132,6 +1414,11 @@ export interface components {
             address?: string | null;
             /** Google Review Url */
             google_review_url?: string | null;
+            /**
+             * Send Welcome Email
+             * @default true
+             */
+            send_welcome_email: boolean;
         };
         /** EstablishmentOut */
         EstablishmentOut: {
@@ -1152,7 +1439,80 @@ export interface components {
             address: string | null;
             /** Google Review Url */
             google_review_url: string | null;
+            /** Send Welcome Email */
+            send_welcome_email: boolean;
         };
+        /**
+         * ExtraDecideIn
+         * @description O cliente respondeu pessoalmente ou por telefone; o tablet registra.
+         */
+        ExtraDecideIn: {
+            /** Approve */
+            approve: boolean;
+            /** Acting Employee Id */
+            acting_employee_id?: string | null;
+        };
+        /** ExtraIn */
+        ExtraIn: {
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /** Note */
+            note?: string | null;
+            /** Media Id */
+            media_id?: string | null;
+            /** Acting Employee Id */
+            acting_employee_id?: string | null;
+        };
+        /** ExtraOut */
+        ExtraOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /** Description */
+            description: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Note */
+            note: string | null;
+            /** Media Id */
+            media_id: string | null;
+            status: components["schemas"]["ExtraStatus"];
+            /** Proposed By */
+            proposed_by: string;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ExtraProposedOut */
+        ExtraProposedOut: {
+            order: components["schemas"]["OrderOut"];
+            extra: components["schemas"]["ExtraOut"];
+            /** Whatsapp Url */
+            whatsapp_url: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ExtraStatus
+         * @enum {string}
+         */
+        ExtraStatus: "pending" | "approved" | "declined" | "withdrawn";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1253,6 +1613,13 @@ export interface components {
              */
             created_at: string;
         };
+        /** MessageOut */
+        MessageOut: {
+            /** Message */
+            message: string;
+            /** Whatsapp Url */
+            whatsapp_url: string;
+        };
         /** MethodTotal */
         MethodTotal: {
             /** Method */
@@ -1308,6 +1675,7 @@ export interface components {
             delivered_at: string | null;
             /** Cancel Pending */
             cancel_pending: boolean;
+            extra_status: components["schemas"]["ExtraStatus"] | null;
         };
         /**
          * OrderCreate
@@ -1374,6 +1742,7 @@ export interface components {
             delivered_at: string | null;
             /** Cancel Pending */
             cancel_pending: boolean;
+            extra_status: components["schemas"]["ExtraStatus"] | null;
             /**
              * Customer Id
              * Format: uuid
@@ -1418,6 +1787,8 @@ export interface components {
             media: components["schemas"]["MediaOut"][];
             /** Damage Points */
             damage_points: components["schemas"]["DamageOut"][];
+            /** Extras */
+            extras: components["schemas"]["ExtraOut"][];
         };
         /**
          * OrderStatus
@@ -1493,6 +1864,149 @@ export interface components {
          * @enum {string}
          */
         PaymentStatus: "pending" | "paid" | "receivable";
+        /** PortalExtra */
+        PortalExtra: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order Number */
+            order_number: number;
+            /** Plate */
+            plate: string | null;
+            /** Vehicle Model */
+            vehicle_model: string;
+            /** Description */
+            description: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Note */
+            note: string | null;
+            /** Media Id */
+            media_id: string | null;
+            status: components["schemas"]["ExtraStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PortalMedia */
+        PortalMedia: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Angle */
+            angle: string | null;
+        };
+        /** PortalOrder */
+        PortalOrder: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Delivered At */
+            delivered_at: string | null;
+            status: components["schemas"]["OrderStatus"];
+            payment_status: components["schemas"]["PaymentStatus"];
+            /** Plate */
+            plate: string | null;
+            /** Vehicle Model */
+            vehicle_model: string;
+            /** Services */
+            services: string[];
+            /** Total Cents */
+            total_cents: number;
+            /** Media */
+            media: components["schemas"]["PortalMedia"][];
+            /** Damage Points */
+            damage_points: components["schemas"]["DamageOut"][];
+        };
+        /** PortalOut */
+        PortalOut: {
+            shop: components["schemas"]["PortalShop"];
+            profile: components["schemas"]["PortalProfile"];
+            /** Vehicles */
+            vehicles: components["schemas"]["PortalVehicle"][];
+            /** Pending Extras */
+            pending_extras: components["schemas"]["PortalExtra"][];
+            /** Orders */
+            orders: components["schemas"]["PortalOrder"][];
+            /** Washes */
+            washes: number;
+            /** Spent Cents */
+            spent_cents: number;
+        };
+        /** PortalProfile */
+        PortalProfile: {
+            /** Name */
+            name: string;
+            /** Whatsapp */
+            whatsapp: string;
+            /** Email */
+            email: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Accepts Marketing */
+            accepts_marketing: boolean;
+            /** Cpf Masked */
+            cpf_masked: string;
+        };
+        /** PortalProfileIn */
+        PortalProfileIn: {
+            /** Name */
+            name: string;
+            /** Whatsapp */
+            whatsapp: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Birth Date
+             * Format: date
+             */
+            birth_date: string;
+            /** Accepts Marketing */
+            accepts_marketing: boolean;
+        };
+        /** PortalShop */
+        PortalShop: {
+            /** Name */
+            name: string;
+            /** Whatsapp */
+            whatsapp: string | null;
+            /** Address */
+            address: string | null;
+            /** Google Review Url */
+            google_review_url: string | null;
+        };
+        /** PortalVehicle */
+        PortalVehicle: {
+            /** Plate */
+            plate: string | null;
+            /** Model */
+            model: string;
+            /** Color */
+            color: string;
+        };
         /** PriceIn */
         PriceIn: {
             /**
@@ -1531,6 +2045,20 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** PushConfigOut */
+        PushConfigOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Public Key */
+            public_key: string | null;
+        };
+        /** PushKeys */
+        PushKeys: {
+            /** P256Dh */
+            p256dh: string;
+            /** Auth */
+            auth: string;
         };
         /** ReadyOut */
         ReadyOut: {
@@ -1609,6 +2137,12 @@ export interface components {
             idempotency_key: string;
             method: components["schemas"]["PaymentMethod"];
         };
+        /** SubscriptionIn */
+        SubscriptionIn: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["PushKeys"];
+        };
         /** Suggestion */
         Suggestion: {
             /**
@@ -1654,6 +2188,11 @@ export interface components {
             whatsapp: string | null;
             /** Timezone */
             timezone: string;
+        };
+        /** UnsubscribeIn */
+        UnsubscribeIn: {
+            /** Endpoint */
+            endpoint: string;
         };
         /** UserIn */
         UserIn: {
@@ -1847,9 +2386,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
         };
@@ -2918,6 +3455,37 @@ export interface operations {
             };
         };
     };
+    thanks_message_api_orders__order_id__thanks_message_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undo_ready_api_orders__order_id__ready_undo_post: {
         parameters: {
             query?: never;
@@ -3229,6 +3797,142 @@ export interface operations {
             };
         };
     };
+    propose_extra_api_orders__order_id__extras_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraProposedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extra_message_api_extras__extra_id__message_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_extra_api_extras__extra_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraDecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_extra_api_extras__extra_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_media_api_orders__order_id__media_post: {
         parameters: {
             query?: never;
@@ -3496,6 +4200,292 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+        };
+    };
+    portal_view_api_public__slug__links__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_profile_api_public__slug__links__token__profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_decide_extra_api_public__slug__links__token__extras__extra_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extra_id: string;
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideExtraIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_media_api_public__slug__links__token__media__media_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+                slug: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_link_api_customers__customer_id__link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renew_customer_link_api_customers__customer_id__link_renew_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    push_config_api_push_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushConfigOut"];
+                };
+            };
+        };
+    };
+    subscribe_api_push_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_push_subscriptions_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

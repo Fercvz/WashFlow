@@ -56,3 +56,7 @@ def create_tenant(
         db.add(MessageTemplate(key=key, body=body))
     db.flush()
     return tenant
+
+
+def by_slug(db: Session, slug: str) -> Tenant | None:
+    return db.scalar(select(Tenant).where(Tenant.slug == slug))

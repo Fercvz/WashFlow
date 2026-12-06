@@ -2,7 +2,7 @@
 
 from sqlalchemy import create_engine, text
 
-from tests.conftest import TEST_APP_URL, Shop, login, new_order_payload
+from tests.conftest import TEST_APP_URL, Shop, link_token_in, login, new_order_payload
 
 
 def test_api_never_crosses_tenants(shop: Shop, other_shop: Shop) -> None:
@@ -63,3 +63,61 @@ def test_api_user_cannot_bypass_rls() -> None:
         ).one()
         assert tuple(bypass) == (False, False)
     engine.dispose()
+
+
+def test_every_operational_table_has_forced_rls() -> None:
+    """Tabela nova esquecida fora do RLS quebra este teste."""
+    from app.models import NON_TENANT_TABLES, Base
+
+    engine = create_engine(TEST_APP_URL)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
+                "WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace"
+            )
+        ).all()
+    engine.dispose()
+    security = {name: (enabled, forced) for name, enabled, forced in rows}
+    for table in Base.metadata.tables:
+        if table in NON_TENANT_TABLES:
+            continue
+        assert security[table] == (True, True), table
+
+
+def test_customer_link_and_extras_never_cross_tenants(shop: Shop, other_shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    order = tablet.post("/api/orders", json=new_order_payload(shop)).json()
+    proposed = tablet.post(
+        f"/api/orders/{order['id']}/extras", json={"service_id": str(shop.service_polish)}
+    ).json()
+    token = link_token_in(proposed["message"])
+
+    # O código do link não abre nada com o endereço de outro lava-rápido.
+    assert (
+        login(other_shop.owner_email)
+        .get(f"/api/public/{other_shop.slug}/links/{token}")
+        .status_code
+        == 404
+    )
+    # Nem o outro lava-rápido decide o extra, nem vê o link do cliente.
+    other = login(other_shop.tablet_email)
+    extra_id = proposed["extra"]["id"]
+    assert other.post(f"/api/extras/{extra_id}/decide", json={"approve": True}).status_code == 404
+    assert (
+        login(other_shop.owner_email).get(f"/api/customers/{order['customer_id']}/link").status_code
+        == 404
+    )
+    # Um cliente do outro lava-rápido, pelo próprio link, também não.
+    other_order = other.post("/api/orders", json=new_order_payload(other_shop)).json()
+    other_link = (
+        login(other_shop.owner_email)
+        .get(f"/api/customers/{other_order['customer_id']}/link")
+        .json()["url"]
+    )
+    other_token = link_token_in(other_link)
+    res = other.post(
+        f"/api/public/{other_shop.slug}/links/{other_token}/extras/{extra_id}/decide",
+        json={"approve": True},
+    )
+    assert res.status_code == 404

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Plus, RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { api, unwrap, type Product, type Service, type User, type VehicleType } from '@/api/client'
+import { api, unwrap, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { keys, useCatalog, useEmployees } from '@/features/orders/api'
 import { centsToInput, money, parseMoney, phoneBR } from '@/lib/format'
@@ -337,13 +337,14 @@ function ShopTab() {
   return <ShopForm initial={shop.data} />
 }
 
-function ShopForm({ initial }: { initial: { name: string; whatsapp: string | null; cnpj: string | null; address: string | null; google_review_url: string | null } }) {
+function ShopForm({ initial }: { initial: Establishment }) {
   const [v, setV] = useState({
     name: initial.name,
     whatsapp: initial.whatsapp ? phoneBR(initial.whatsapp) : '',
     cnpj: initial.cnpj ?? '',
     address: initial.address ?? '',
     google_review_url: initial.google_review_url ?? '',
+    send_welcome_email: initial.send_welcome_email,
   })
   const save = useSave(
     () => unwrap(api.PUT('/api/establishment', { body: { ...v, whatsapp: v.whatsapp || null, cnpj: v.cnpj || null, address: v.address || null, google_review_url: v.google_review_url || null } })),
@@ -357,7 +358,21 @@ function ShopForm({ initial }: { initial: { name: string; whatsapp: string | nul
         <Field label="CNPJ" value={v.cnpj} onChange={(e) => setV({ ...v, cnpj: e.target.value })} />
       </div>
       <Field label="Endereço" value={v.address} onChange={(e) => setV({ ...v, address: e.target.value })} />
-      <Field label="Link de avaliação no Google" hint="Usado na mensagem de agradecimento (próxima etapa)." value={v.google_review_url} onChange={(e) => setV({ ...v, google_review_url: e.target.value })} />
+      <Field
+        label="Link de avaliação no Google"
+        hint="Vai na mensagem de agradecimento e na página do cliente. Começa com https://"
+        value={v.google_review_url}
+        onChange={(e) => setV({ ...v, google_review_url: e.target.value })}
+      />
+      <label className="flex min-h-12 items-center gap-3 font-medium">
+        <input
+          type="checkbox"
+          className="size-6 accent-brand-600"
+          checked={v.send_welcome_email}
+          onChange={(e) => setV({ ...v, send_welcome_email: e.target.checked })}
+        />
+        Enviar e-mail de boas-vindas com o link pessoal para cada cliente novo
+      </label>
       <Button onClick={() => save.mutate(undefined)} loading={save.isPending} className="self-start">Salvar</Button>
     </Card>
   )

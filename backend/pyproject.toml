@@ -16,6 +16,8 @@ dependencies = [
     "python-multipart>=0.0.17",
     "reportlab>=4.2",
     "pillow>=11.0",
+    "pywebpush>=2.5.0",
+    "sentry-sdk[fastapi]>=3.0.2",
 ]
 
 [dependency-groups]

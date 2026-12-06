@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from app.core.errors import Conflict, DomainError
-from app.modules.service_orders.models import OrderStatus, PaymentMethod, PaymentStatus
+from app.modules.service_orders.models import ExtraStatus, OrderStatus, PaymentMethod, PaymentStatus
 
 # Formas de pagamento que movimentam dinheiro (as outras entram com valor zero).
 MONEY_METHODS = (PaymentMethod.CASH, PaymentMethod.PIX, PaymentMethod.DEBIT, PaymentMethod.CREDIT)
@@ -81,4 +81,22 @@ def check_version(current: int, sent: int) -> None:
         raise Conflict(
             "stale_version",
             "Esta OS foi alterada em outro aparelho. A tela foi atualizada; tente de novo.",
+        )
+
+
+def check_extra_service_new(already_on_order: bool) -> None:
+    if already_on_order:
+        raise DomainError("extra_on_order", "Este serviço já está na OS.")
+
+
+def check_extra_pending(status: ExtraStatus) -> None:
+    if status != ExtraStatus.PENDING:
+        raise Conflict("already_decided", "Este serviço já foi respondido.")
+
+
+def check_extra_order_open(status: OrderStatus) -> None:
+    if status not in (OrderStatus.IN_PROGRESS, OrderStatus.READY):
+        raise Conflict(
+            "order_closed",
+            "Este atendimento já foi encerrado. Fale com o lava-rápido pelo WhatsApp.",
         )

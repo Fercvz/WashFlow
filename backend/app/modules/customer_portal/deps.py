@@ -1,0 +1,56 @@
+"""Acesso público pelo link pessoal: sem login, com limite por IP.
+
+Equivale ao `require(...)` das rotas internas: resolve quem é (o cliente do link)
+e grava o lava-rápido na transação, para o RLS valer também aqui."""
+
+from dataclasses import dataclass
+
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.db import get_session, set_tenant
+from app.core.errors import DomainError, NotFound
+from app.core.ratelimit import RateLimiter
+from app.core.web import client_ip
+from app.modules.customer_portal import service
+from app.modules.customer_portal.models import CustomerLink
+from app.modules.customers.models import Customer
+from app.modules.tenants import service as tenants
+from app.modules.tenants.models import Tenant
+
+_limiter = RateLimiter(get_settings().public_rate_per_minute, 60)
+# Links errados: poucos por IP a cada 10 minutos. Quem tenta adivinhar esbarra logo.
+_failures = RateLimiter(10, 600)
+
+
+@dataclass(frozen=True)
+class PortalCtx:
+    db: Session
+    tenant: Tenant
+    customer: Customer
+    link: CustomerLink
+
+
+def portal(
+    slug: str, token: str, request: Request, db: Session = Depends(get_session)
+) -> PortalCtx:
+    ip = client_ip(request)
+    if _failures.blocked(ip) or not _limiter.allow(ip):
+        raise DomainError("too_many_requests", "Muitas tentativas. Aguarde alguns minutos.", 429)
+    tenant = tenants.by_slug(db, slug)
+    try:
+        if tenant is None:
+            raise NotFound("Link")
+        set_tenant(db, tenant.id)
+        customer, link = service.open_link(db, tenant, token)
+    except NotFound:
+        _failures.hit(ip)
+        raise
+    return PortalCtx(db=db, tenant=tenant, customer=customer, link=link)
+
+
+def reset_limits() -> None:
+    """Usado pelos testes: cada teste começa sem acessos contados."""
+    _limiter._hits.clear()
+    _failures._hits.clear()

@@ -25,7 +25,8 @@ def test_entry_ready_paid(shop: Shop) -> None:
     assert body["order"]["status"] == "ready"
     assert body["whatsapp_url"].startswith("https://wa.me/5543991234501?text=")
     assert "Ana" in body["message"] and "R$ 70,00" in body["message"]
-    assert "{link}" not in body["message"] and "Acompanhe" not in body["message"]
+    assert "{link}" not in body["message"]
+    assert f"/c/{shop.slug}/m/" in body["message"]  # link pessoal do cliente
 
     paid = tablet.post(
         f"/api/orders/{order['id']}/pay",

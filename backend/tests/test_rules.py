@@ -98,3 +98,84 @@ def test_transitions() -> None:
         o.check_can_cancel(OrderStatus.DELIVERED)
     with pytest.raises(DomainError):
         o.check_payment_method(PaymentMethod.SUBSCRIPTION, 7000)
+
+
+# ---- Incremento 2 ----------------------------------------------------------------------
+
+
+def test_link_token_is_long_stable_and_depends_on_secret() -> None:
+    from app.modules.customer_portal import rules as portal
+
+    link_id = uuid.uuid4()
+    token = portal.link_token("segredo-a", link_id)
+    assert len(token) == 43 and portal.looks_like_token(token)
+    assert portal.link_token("segredo-a", link_id) == token  # recalculável
+    assert portal.link_token("segredo-b", link_id) != token  # sem o segredo, não se chega nele
+    assert portal.link_token("segredo-a", uuid.uuid4()) != token
+    assert portal.token_hash(token) != token and len(portal.token_hash(token)) == 64
+    assert not portal.looks_like_token("../../etc/passwd")
+    assert portal.link_url("https://a.com/", "brilho", token) == f"https://a.com/c/brilho/m/{token}"
+
+
+def test_mask_cpf() -> None:
+    from app.modules.customer_portal.rules import mask_cpf
+
+    assert mask_cpf("52998224725") == "***.982.247-**"
+    assert mask_cpf("123") == "***"
+
+
+def test_extra_message_drops_empty_note_line() -> None:
+    from app.modules.messaging.rules import DEFAULT_TEMPLATES, EXTRA
+
+    values = {
+        "nome": "Ana",
+        "modelo": "Onix",
+        "placa": "ABC-1234",
+        "serviço": "Polimento",
+        "valor": "R$ 350,00",
+        "observação": None,
+        "link": "https://x/c/a/m/t",
+    }
+    text = render(DEFAULT_TEMPLATES[EXTRA], values)
+    assert "{" not in text and "Polimento por R$ 350,00" in text
+    assert text.count("\n") == 1  # a linha da observação sumiu
+
+
+def test_extra_rules() -> None:
+    from app.core.errors import Conflict
+    from app.modules.service_orders.models import ExtraStatus
+
+    o.check_extra_pending(ExtraStatus.PENDING)
+    for status in (ExtraStatus.APPROVED, ExtraStatus.DECLINED, ExtraStatus.WITHDRAWN):
+        with pytest.raises(Conflict):
+            o.check_extra_pending(status)
+    o.check_extra_order_open(OrderStatus.IN_PROGRESS)
+    o.check_extra_order_open(OrderStatus.READY)
+    for status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
+        with pytest.raises(Conflict):
+            o.check_extra_order_open(status)
+    with pytest.raises(DomainError):
+        o.check_extra_service_new(True)
+
+
+def test_job_retry_backoff_and_give_up() -> None:
+    from app.modules.notifications import rules as jobs
+
+    assert [jobs.retry_delay(n).total_seconds() for n in (1, 2, 3, 4)] == [30, 120, 480, 1920]
+    assert not jobs.should_give_up(4)
+    assert jobs.should_give_up(5)
+    assert jobs.gone_subscription(410) and jobs.gone_subscription(404)
+    assert not jobs.gone_subscription(500)
+
+
+def test_rate_limiter_window() -> None:
+    from app.core.ratelimit import RateLimiter
+
+    now = [0.0]
+    limiter = RateLimiter(2, 60, clock=lambda: now[0])
+    assert limiter.allow("ip") and limiter.allow("ip")
+    assert not limiter.allow("ip")
+    assert limiter.allow("outro-ip")
+    now[0] = 61
+    assert limiter.allow("ip")  # a janela andou
+    assert not limiter.blocked("ip")

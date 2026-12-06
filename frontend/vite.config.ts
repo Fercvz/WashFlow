@@ -29,6 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['push-handler.js'],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
       },

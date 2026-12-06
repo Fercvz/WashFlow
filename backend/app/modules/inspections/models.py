@@ -6,7 +6,7 @@ from sqlalchemy import CheckConstraint, DateTime, Enum, Float, Integer, String, 
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.db import Base, IdMixin, TenantMixin, TimestampMixin, tenant_fk
+from app.core.db import Base, IdMixin, TenantMixin, TimestampMixin, tenant_fk, tenant_unique
 
 
 class MediaKind(enum.StrEnum):
@@ -19,7 +19,7 @@ class InspectionMedia(IdMixin, TenantMixin, TimestampMixin, Base):
     quem enviou, hora do servidor e impressão digital (sha256)."""
 
     __tablename__ = "inspection_media"
-    __table_args__ = (tenant_fk("order_id", "service_orders"),)
+    __table_args__ = (tenant_unique(), tenant_fk("order_id", "service_orders"))
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
     kind: Mapped[MediaKind] = mapped_column(

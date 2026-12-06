@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import get_session, set_tenant
 from app.core.errors import Forbidden
+from app.core.web import public_base
 from app.modules.auth.models import Role
 from app.modules.auth.service import Identity, resolve
 
@@ -20,6 +21,7 @@ class Ctx:
 
     db: Session
     me: Identity
+    base_url: str = ""  # endereço público do sistema, para montar links nas mensagens
 
     @property
     def tenant_id(self) -> uuid.UUID:
@@ -37,6 +39,6 @@ def require(*roles: Role) -> Callable[..., Ctx]:
         if roles and me.role not in roles:
             raise Forbidden()
         set_tenant(db, me.tenant_id)
-        return Ctx(db=db, me=me)
+        return Ctx(db=db, me=me, base_url=public_base(request))
 
     return dependency

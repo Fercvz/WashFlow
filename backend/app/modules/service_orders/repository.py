@@ -10,7 +10,9 @@ from app.modules.inspections.models import DamagePoint, InspectionMedia
 from app.modules.service_orders.models import (
     CancelRequest,
     CancelStatus,
+    ExtraStatus,
     OrderCounter,
+    OrderExtra,
     OrderStatus,
     Payment,
     PaymentStatus,
@@ -143,3 +145,65 @@ def search(
         clean = "".join(c for c in plate.upper() if c.isalnum())
         stmt = stmt.where(ServiceOrder.plate.ilike(f"%{clean[:3]}%{clean[3:]}%"))
     return list(db.scalars(stmt))
+
+
+def extras_of(db: Session, order_id: uuid.UUID) -> list[OrderExtra]:
+    return list(
+        db.scalars(
+            select(OrderExtra)
+            .where(OrderExtra.order_id == order_id)
+            .order_by(OrderExtra.created_at)
+        )
+    )
+
+
+def latest_extra_status(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, ExtraStatus]:
+    """Situação do serviço extra mais recente de cada OS (para o cartão do pátio)."""
+    if not order_ids:
+        return {}
+    rows = db.execute(
+        select(OrderExtra.order_id, OrderExtra.status)
+        .where(OrderExtra.order_id.in_(order_ids), OrderExtra.status != ExtraStatus.WITHDRAWN)
+        .order_by(OrderExtra.created_at)
+    )
+    return {order_id: status for order_id, status in rows}  # o mais recente sobrescreve
+
+
+def pending_extra_for_service(
+    db: Session, order_id: uuid.UUID, service_id: uuid.UUID
+) -> OrderExtra | None:
+    return db.scalar(
+        select(OrderExtra).where(
+            OrderExtra.order_id == order_id,
+            OrderExtra.service_id == service_id,
+            OrderExtra.status == ExtraStatus.PENDING,
+        )
+    )
+
+
+def pending_extras_of_customer(
+    db: Session, customer_id: uuid.UUID
+) -> list[tuple[OrderExtra, ServiceOrder]]:
+    rows = db.execute(
+        select(OrderExtra, ServiceOrder)
+        .join(ServiceOrder, ServiceOrder.id == OrderExtra.order_id)
+        .where(
+            ServiceOrder.customer_id == customer_id,
+            OrderExtra.status == ExtraStatus.PENDING,
+            ServiceOrder.status.in_((OrderStatus.IN_PROGRESS, OrderStatus.READY)),
+        )
+        .order_by(OrderExtra.created_at)
+    )
+    return [(e, o) for e, o in rows]
+
+
+def order_by_id(db: Session, order_id: uuid.UUID) -> ServiceOrder | None:
+    return db.get(ServiceOrder, order_id)
+
+
+def media_by_id(db: Session, media_id: uuid.UUID) -> InspectionMedia | None:
+    return db.get(InspectionMedia, media_id)
+
+
+def extra_by_id(db: Session, extra_id: uuid.UUID) -> OrderExtra | None:
+    return db.get(OrderExtra, extra_id)

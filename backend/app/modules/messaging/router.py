@@ -25,28 +25,33 @@ class TemplateIn(Schema):
     body: str = Field(min_length=5, max_length=1000)
 
 
-def _out(t: MessageTemplate) -> TemplateOut:
+def _out(key: str, body: str) -> TemplateOut:
     return TemplateOut(
-        key=t.key,
-        label=TEMPLATE_LABELS.get(t.key, t.key),
-        body=t.body,
-        default_body=DEFAULT_TEMPLATES.get(t.key, ""),
-        placeholders=PLACEHOLDERS.get(t.key, []),
+        key=key,
+        label=TEMPLATE_LABELS.get(key, key),
+        body=body,
+        default_body=DEFAULT_TEMPLATES.get(key, ""),
+        placeholders=PLACEHOLDERS.get(key, []),
     )
 
 
 @router.get("", response_model=list[TemplateOut])
 def list_templates(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> list[TemplateOut]:
-    return [_out(t) for t in ctx.db.scalars(select(MessageTemplate).order_by(MessageTemplate.key))]
+    """Todas as mensagens do sistema; as que o dono nunca mudou aparecem com o texto padrão."""
+    saved = {t.key: t.body for t in ctx.db.scalars(select(MessageTemplate))}
+    return [_out(key, saved.get(key, default)) for key, default in DEFAULT_TEMPLATES.items()]
 
 
 @router.put("/{key}", response_model=TemplateOut)
 def update_template(
     key: str, body: TemplateIn, ctx: Ctx = Depends(require(Role.OWNER))
 ) -> TemplateOut:
+    if key not in DEFAULT_TEMPLATES:
+        raise NotFound("Mensagem")
     template = ctx.db.scalar(select(MessageTemplate).where(MessageTemplate.key == key))
     if template is None:
-        raise NotFound("Mensagem")
+        template = MessageTemplate(key=key, body="")
+        ctx.db.add(template)
     template.body = body.body.strip()
     record(
         ctx.db,
@@ -56,4 +61,4 @@ def update_template(
         entity="message_template",
         key=key,
     )
-    return _out(template)
+    return _out(key, template.body)

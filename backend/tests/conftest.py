@@ -30,6 +30,7 @@ from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
 from app.modules.auth.models import Role, User  # noqa: E402
 from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType  # noqa: E402
+from app.modules.customer_portal.deps import reset_limits  # noqa: E402
 from app.modules.employees.models import Employee  # noqa: E402
 from app.modules.tenants.service import create_tenant  # noqa: E402
 
@@ -54,6 +55,7 @@ def _schema() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _clean() -> Iterator[None]:
+    reset_limits()
     yield
     owner = create_engine(TEST_OWNER_URL)
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
@@ -172,3 +174,12 @@ def new_order_payload(
     }
     payload.update(extra)
     return payload
+
+
+def link_token_in(text: str) -> str:
+    """Código do link pessoal dentro de uma mensagem ou endereço."""
+    import re
+
+    found = re.search(r"/c/[a-z0-9-]+/m/([A-Za-z0-9_-]{43})", text)
+    assert found, text
+    return found.group(1)

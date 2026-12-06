@@ -1,0 +1,201 @@
+import clsx from 'clsx'
+import { Check, Clock3, MessageCircle, Sparkles, Undo2, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { uploadMedia, type Extra, type Order } from '@/api/client'
+import { money } from '@/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { Badge, Card, TextArea } from '@/shared/ui/primitives'
+import { Sheet } from '@/shared/ui/Sheet'
+import { useToast } from '@/shared/ui/Toast'
+import { messages, openWhatsApp, useCatalog, useOrderActions } from './api'
+import { CaptureButton, type Captured } from './inspection'
+
+export function ExtraStatusBadge({ status }: { status: Extra['status'] }) {
+  if (status === 'pending')
+    return (
+      <Badge tone="neutral">
+        <Clock3 className="size-3.5" /> Aguardando o cliente
+      </Badge>
+    )
+  if (status === 'approved')
+    return (
+      <Badge tone="ready">
+        <Check className="size-3.5" /> Aprovado
+      </Badge>
+    )
+  if (status === 'declined') return <Badge tone="danger">Recusado</Badge>
+  return <Badge tone="neutral">Retirado</Badge>
+}
+
+/** Serviço a mais: o lavador sugere, o cliente aprova pelo link e o valor entra sozinho na OS. */
+export function ExtrasCard({ order }: { order: Order }) {
+  const actions = useOrderActions()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const editable = order.status === 'in_progress' || order.status === 'ready'
+  const visible = order.extras.filter((e) => e.status !== 'withdrawn')
+  if (!editable && visible.length === 0) return null
+  const fail = (e: Error) => toast.error(e.message)
+
+  return (
+    <Card className="p-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Serviço extra</h2>
+          {editable && <p className="text-muted">Viu algo que vale fazer? Mande para o cliente aprovar.</p>}
+        </div>
+        {editable && (
+          <Button variant="secondary" onClick={() => setOpen(true)} icon={<Sparkles className="size-5 text-brand-600" />}>
+            Sugerir serviço
+          </Button>
+        )}
+      </div>
+      {visible.length > 0 && (
+        <ul className="divide-y divide-line">
+          {visible.map((e) => (
+            <li key={e.id} className="flex flex-col gap-3 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex-1 font-semibold">{e.description}</span>
+                <span className="tabular font-bold">{money(e.price_cents)}</span>
+                <ExtraStatusBadge status={e.status} />
+              </div>
+              {e.note && <p className="text-sm text-slate-600">{e.note}</p>}
+              {e.status === 'pending' && editable && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => messages.extra(e.id).then((m) => openWhatsApp(m.whatsapp_url)).catch(fail)}
+                    icon={<MessageCircle className="size-5 text-emerald-600" />}
+                  >
+                    Reenviar
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="success"
+                    loading={actions.decideExtra.isPending}
+                    onClick={() =>
+                      actions.decideExtra.mutate(
+                        { id: order.id, extraId: e.id, approve: true },
+                        { onSuccess: () => toast.success(`${e.description} entrou na OS.`), onError: fail },
+                      )
+                    }
+                    icon={<Check className="size-5" />}
+                  >
+                    Cliente aprovou
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    onClick={() =>
+                      actions.decideExtra.mutate({ id: order.id, extraId: e.id, approve: false }, { onError: fail })
+                    }
+                    icon={<X className="size-5" />}
+                  >
+                    Recusou
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    onClick={() => actions.withdrawExtra.mutate({ id: order.id, extraId: e.id }, { onError: fail })}
+                    icon={<Undo2 className="size-5" />}
+                  >
+                    Desistir
+                  </Button>
+                </div>
+              )}
+              {e.decided_by && e.status !== 'pending' && <p className="text-xs text-muted">Respondido por {e.decided_by}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ExtraSheet key={order.version} order={order} open={open} onClose={() => setOpen(false)} />
+    </Card>
+  )
+}
+
+function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onClose: () => void }) {
+  const catalog = useCatalog()
+  const actions = useOrderActions()
+  const toast = useToast()
+  const [serviceId, setServiceId] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const [photo, setPhoto] = useState<Captured | null>(null)
+  const [sending, setSending] = useState(false)
+
+  const options = useMemo(() => {
+    const onOrder = new Set(order.items.map((i) => i.service_id))
+    const pending = new Set(order.extras.filter((e) => e.status === 'pending').map((e) => e.service_id))
+    return (catalog.data?.services ?? []).filter(
+      (s) => s.active && s.prices[order.vehicle_type_id] != null && !onOrder.has(s.id) && !pending.has(s.id),
+    )
+  }, [catalog.data, order])
+
+  const send = async () => {
+    if (!serviceId) return
+    setSending(true)
+    try {
+      const media = photo ? await uploadMedia(order.id, photo.blob, photo.fileName, 'Serviço extra', null) : null
+      const res = await actions.proposeExtra.mutateAsync({
+        id: order.id,
+        service_id: serviceId,
+        note: note.trim() || null,
+        media_id: media?.id ?? null,
+      })
+      openWhatsApp(res.whatsapp_url)
+      onClose()
+      toast.success('Pedido aberto no WhatsApp. Toque em enviar.')
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Sugerir serviço extra"
+      wide
+      footer={
+        <Button size="lg" block disabled={!serviceId} loading={sending} onClick={send} icon={<MessageCircle className="size-6" />}>
+          Enviar para o cliente aprovar
+        </Button>
+      }
+    >
+      {options.length === 0 ? (
+        <p className="text-muted">Todos os serviços oferecidos para este veículo já estão na OS.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {options.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => setServiceId(s.id)}
+              className={clsx(
+                'flex min-h-16 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition',
+                serviceId === s.id ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-line hover:ring-brand-300',
+              )}
+            >
+              <span className="text-lg font-semibold">{s.name}</span>
+              <span className="tabular text-lg font-extrabold">{money(s.prices[order.vehicle_type_id] ?? 0)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-5 flex flex-wrap items-center gap-4">
+        <CaptureButton compact label={photo ? 'Trocar foto' : 'Foto do problema'} done={!!photo} onCaptured={setPhoto} />
+        {photo && <img src={photo.preview} alt="Foto para o cliente" className="h-20 rounded-xl object-cover" />}
+      </div>
+      <div className="mt-4">
+        <TextArea
+          label="Recado para o cliente (opcional)"
+          value={note}
+          maxLength={300}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Ex.: a pintura do capô está opaca; o polimento devolve o brilho."
+        />
+      </div>
+    </Sheet>
+  )
+}

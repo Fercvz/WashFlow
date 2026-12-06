@@ -4,19 +4,38 @@ import re
 from urllib.parse import quote
 
 READY = "ready"
+EXTRA = "extra"
+THANKS = "thanks"
 
 DEFAULT_TEMPLATES: dict[str, str] = {
     READY: (
         "Olá, {nome}! Seu {modelo} ({placa}) está pronto para retirada no {lava-rápido}.\n"
         "Valor: {valor}. Te esperamos!\n"
-        "Acompanhe suas lavagens e prêmios: {link}"
+        "Acompanhe suas lavagens e fotos: {link}"
+    ),
+    EXTRA: (
+        "Olá, {nome}! Durante o serviço no seu {modelo} ({placa}), recomendamos: "
+        "{serviço} por {valor}.\n"
+        "{observação}\n"
+        "Veja a foto e aprove ou recuse aqui: {link}"
+    ),
+    THANKS: (
+        "Obrigado pela preferência, {nome}! Foi um prazer cuidar do seu {modelo}.\n"
+        "Se puder, deixe sua avaliação no Google. Ajuda muito o {lava-rápido}: {avaliação}\n"
+        "Suas lavagens e fotos ficam aqui: {link}"
     ),
 }
 
-TEMPLATE_LABELS: dict[str, str] = {READY: "Carro pronto"}
+TEMPLATE_LABELS: dict[str, str] = {
+    READY: "Carro pronto",
+    EXTRA: "Serviço extra",
+    THANKS: "Agradecimento",
+}
 
 PLACEHOLDERS: dict[str, list[str]] = {
     READY: ["nome", "modelo", "placa", "lava-rápido", "valor", "link"],
+    EXTRA: ["nome", "modelo", "placa", "serviço", "valor", "observação", "link"],
+    THANKS: ["nome", "modelo", "lava-rápido", "avaliação", "link"],
 }
 
 _TOKEN = re.compile(r"\{([a-zà-ú\- ]+)\}")

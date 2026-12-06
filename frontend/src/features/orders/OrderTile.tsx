@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CircleCheckBig, Clock3, HandCoins, TriangleAlert, User } from 'lucide-react'
+import { Check, CircleCheckBig, Clock3, HandCoins, Sparkles, TriangleAlert, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
@@ -61,6 +61,16 @@ export function OrderTile({
           </span>
           <span className="text-slate-400">OS {order.number}</span>
         </div>
+        {order.extra_status === 'pending' && (
+          <span className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
+            <Sparkles className="size-4" /> Serviço extra aguardando o cliente
+          </span>
+        )}
+        {order.extra_status === 'approved' && (
+          <span className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+            <Check className="size-4" /> Cliente aprovou o serviço extra
+          </span>
+        )}
         {order.cancel_pending && (
           <span className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
             <TriangleAlert className="size-4" /> Cancelamento pedido, aguardando o dono

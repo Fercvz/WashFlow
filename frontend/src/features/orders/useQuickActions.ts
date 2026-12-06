@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { createElement, useState } from 'react'
+import { Heart } from 'lucide-react'
 import type { OrderCard, PaymentMethod } from '@/api/client'
 import { PAYMENT_LABELS } from '@/lib/format'
 import { useToast } from '@/shared/ui/Toast'
-import { openWhatsApp, useOrderActions } from './api'
+import { messages, openWhatsApp, useOrderActions } from './api'
 
 type Target = Pick<OrderCard, 'id' | 'number' | 'plate' | 'total_cents' | 'version'>
 
@@ -34,15 +35,24 @@ export function useQuickActions() {
       const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method })
       setPaying(null)
       const label = method === 'later' ? 'ficou em A receber' : `paga no ${PAYMENT_LABELS[method]}`
-      toast.success(`OS ${o.number} ${label}.`, () =>
-        actions.undoPay.mutate({ id: o.id, version: order.version }, { onError: (e) => toast.error(e.message) }),
+      toast.success(
+        `OS ${o.number} ${label}.`,
+        () => actions.undoPay.mutate({ id: o.id, version: order.version }, { onError: (e) => toast.error(e.message) }),
+        { label: 'Agradecer', icon: createElement(Heart, { className: 'size-5' }), onClick: () => thank(o.id) },
       )
     } catch (e) {
       toast.error((e as Error).message)
     }
   }
 
+  const thank = (orderId: string) =>
+    messages
+      .thanks(orderId)
+      .then((m) => openWhatsApp(m.whatsapp_url))
+      .catch((e: Error) => toast.error(e.message))
+
   return {
+    thank,
     markReady,
     readyBusy: actions.ready.isPending,
     paying,

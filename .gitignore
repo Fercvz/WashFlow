@@ -19,3 +19,6 @@ dev-dist/
 
 # Sistema
 .DS_Store
+
+# Gerado pelo TypeScript a cada build
+*.tsbuildinfo

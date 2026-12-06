@@ -5,6 +5,7 @@ import {
   CircleCheckBig,
   FileText,
   HandCoins,
+  Heart,
   KeyRound,
   MessageCircle,
   Package,
@@ -27,6 +28,7 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { openWhatsApp, useCatalog, useEmployees, useOrder, useOrderActions } from './api'
 import { CarDiagram } from './CarDiagram'
+import { ExtrasCard } from './extras'
 import { CaptureButton, DamageSheet } from './inspection'
 import { PaymentSheet } from './PaymentSheet'
 import { useUploads } from './uploads'
@@ -144,6 +146,14 @@ export function OrderDetail({ backTo }: { backTo: string }) {
             </Button>
           </div>
         )}
+        {o.status === 'delivered' && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-line p-5">
+            <p className="flex-1 text-slate-600">Agradeça e peça uma avaliação no Google: é o que mais traz cliente novo.</p>
+            <Button size="lg" variant="secondary" onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
+              Agradecer no WhatsApp
+            </Button>
+          </div>
+        )}
         {o.status === 'cancelled' && (
           <p className="border-t border-line bg-red-50 p-5 font-medium text-red-700">Cancelada: {o.cancel_reason}</p>
         )}
@@ -197,6 +207,8 @@ export function OrderDetail({ backTo }: { backTo: string }) {
               </Button>
             )}
           </Card>
+
+          <ExtrasCard order={o} />
 
           <Card className="p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

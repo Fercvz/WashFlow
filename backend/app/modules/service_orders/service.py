@@ -10,19 +10,25 @@ from sqlalchemy.orm import Session
 from app.core.audit import record
 from app.core.errors import Conflict, DomainError, NotFound
 from app.modules.auth.deps import Ctx
+from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES
 from app.modules.catalog.models import Product, Service, ServicePrice
+from app.modules.customer_portal import service as portal
 from app.modules.customers import repository as customers_repo
+from app.modules.customers import rules as customer_rules
 from app.modules.customers import service as customers
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.employees.models import Employee
-from app.modules.messaging.models import MessageTemplate
-from app.modules.messaging.rules import DEFAULT_TEMPLATES, READY, format_brl, render, whatsapp_link
+from app.modules.messaging import service as messaging
+from app.modules.messaging.rules import EXTRA, READY, THANKS, format_brl
+from app.modules.notifications import service as notifications
 from app.modules.service_orders import repository as repo
 from app.modules.service_orders import rules
 from app.modules.service_orders.models import (
     CancelRequest,
     CancelStatus,
+    ExtraStatus,
     ItemKind,
+    OrderExtra,
     OrderStatus,
     Payment,
     PaymentMethod,
@@ -34,6 +40,8 @@ from app.modules.service_orders.schemas import (
     BoardOut,
     CancelRequestOut,
     DamageOut,
+    ExtraIn,
+    ExtraOut,
     ItemIn,
     ItemOut,
     MediaOut,
@@ -74,6 +82,7 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
     ids = [o.id for o in orders]
     names = _services_by_order(db, ids)
     pending = repo.pending_cancel_order_ids(db, ids)
+    extras = repo.latest_extra_status(db, ids)
     return [
         OrderCard(
             id=o.id,
@@ -92,6 +101,7 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
             ready_at=o.ready_at,
             delivered_at=o.delivered_at,
             cancel_pending=o.id in pending,
+            extra_status=extras.get(o.id),
         )
         for o in orders
     ]
@@ -120,6 +130,7 @@ def to_out(db: Session, order: ServiceOrder) -> OrderOut:
         payment=PaymentOut.model_validate(payment) if payment else None,
         media=[MediaOut.model_validate(m) for m in repo.media_of(db, order.id)],
         damage_points=[DamageOut.model_validate(d) for d in repo.damage_of(db, order.id)],
+        extras=[ExtraOut.model_validate(e) for e in repo.extras_of(db, order.id)],
     )
 
 
@@ -203,6 +214,7 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
     employee = db.get(Employee, data.employee_id)
     if employee is None or not employee.active:
         raise DomainError("invalid_employee", "Escolha quem vai atender.")
+    new_customer_id: uuid.UUID | None = None
 
     if data.vehicle_id:
         vehicle = db.get(Vehicle, data.vehicle_id)
@@ -216,7 +228,14 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
             customer_id = data.customer_id
         else:
             assert data.customer is not None
-            customer_id = customers.find_or_create_customer(db, data.customer).id
+            known = customers_repo.customer_by_cpf(
+                db, customer_rules.normalize_cpf(data.customer.cpf)
+            )
+            if known is None:
+                customer_id = customers.create_customer(db, data.customer).id
+                new_customer_id = customer_id
+            else:
+                customer_id = known.id
         vehicle = customers.create_vehicle(db, customer_id, data.vehicle)
 
     if customers_repo.open_order_for_vehicle(db, vehicle.id) is not None:
@@ -262,7 +281,33 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         item.order_id = order.id
         db.add(item)
     db.flush()
+    if new_customer_id is not None:
+        _welcome_email(ctx, customer)
     return order
+
+
+def _tenant(db: Session, tenant_id: uuid.UUID) -> Tenant:
+    tenant = db.get(Tenant, tenant_id)
+    assert tenant is not None
+    return tenant
+
+
+def _welcome_email(ctx: Ctx, customer: Customer) -> None:
+    """Cliente novo recebe por e-mail o link pessoal (se o dono deixou ligado)."""
+    tenant = _tenant(ctx.db, ctx.tenant_id)
+    if not tenant.send_welcome_email:
+        return
+    url = portal.link_url(ctx.db, tenant, customer.id, ctx.base_url)
+    notifications.email(
+        ctx.db,
+        customer.email,
+        f"Bem-vindo ao {tenant.name}",
+        f"Olá, {customer.name.split()[0]}!\n\n"
+        f"Obrigado por escolher o {tenant.name}. Neste link você acompanha suas lavagens, "
+        f"vê as fotos da inspeção do seu carro e atualiza seus dados quando quiser:\n\n"
+        f"{url}\n\n"
+        "Guarde este e-mail. O link é pessoal: não compartilhe.\n",
+    )
 
 
 def update_items(
@@ -310,22 +355,44 @@ def set_discount(
 # ---- Pronto ----------------------------------------------------------------------------
 
 
-def ready_message(db: Session, order: ServiceOrder) -> tuple[str, str]:
-    tenant = db.get(Tenant, order.tenant_id)
-    assert tenant is not None
-    template = db.scalar(select(MessageTemplate.body).where(MessageTemplate.key == READY))
-    text = render(
-        template or DEFAULT_TEMPLATES[READY],
+def _first_name(order: ServiceOrder) -> str:
+    return order.customer_name.split()[0]
+
+
+def ready_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, str]:
+    tenant = _tenant(db, order.tenant_id)
+    return messaging.whatsapp_message(
+        db,
+        READY,
+        order.customer_whatsapp,
         {
-            "nome": order.customer_name.split()[0],
+            "nome": _first_name(order),
             "modelo": order.vehicle_model,
             "placa": order.plate,
             "lava-rápido": tenant.name,
             "valor": format_brl(order.total_cents) if order.total_cents else None,
-            "link": None,  # o link pessoal do cliente entra no incremento 2
+            "link": portal.link_url(db, tenant, order.customer_id, base),
         },
     )
-    return text, whatsapp_link(order.customer_whatsapp, text)
+
+
+def thanks_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, str]:
+    """Agradecimento depois do pagamento, com o link de avaliação do Google."""
+    if order.status != OrderStatus.DELIVERED:
+        raise Conflict("invalid_transition", "O agradecimento é enviado depois da retirada.")
+    tenant = _tenant(db, order.tenant_id)
+    return messaging.whatsapp_message(
+        db,
+        THANKS,
+        order.customer_whatsapp,
+        {
+            "nome": _first_name(order),
+            "modelo": order.vehicle_model,
+            "lava-rápido": tenant.name,
+            "avaliação": tenant.google_review_url,
+            "link": portal.link_url(db, tenant, order.customer_id, base),
+        },
+    )
 
 
 def mark_ready(ctx: Ctx, order_id: uuid.UUID, version: int) -> ReadyOut:
@@ -335,7 +402,7 @@ def mark_ready(ctx: Ctx, order_id: uuid.UUID, version: int) -> ReadyOut:
     order.status = OrderStatus.READY
     order.ready_at = _now()
     ctx.db.flush()
-    text, url = ready_message(ctx.db, order)
+    text, url = ready_message(ctx.db, order, ctx.base_url)
     return ReadyOut(order=to_out(ctx.db, order), whatsapp_url=url, message=text)
 
 
@@ -487,6 +554,13 @@ def request_cancel(ctx: Ctx, order_id: uuid.UUID, reason: str, actor: str) -> Ca
         number=order.number,
         reason=reason,
     )
+    notifications.notify(
+        ctx.db,
+        STAFF_ROLES,
+        "Pedido de cancelamento",
+        f"OS {order.number} · {order.plate or order.vehicle_model}: {reason.strip()}",
+        "/painel",
+    )
     ctx.db.flush()
     return req
 
@@ -563,3 +637,150 @@ def board(db: Session) -> BoardOut:
         in_progress=[c for c in all_cards if c.status == OrderStatus.IN_PROGRESS],
         ready=[c for c in all_cards if c.status == OrderStatus.READY],
     )
+
+
+# ---- Serviço extra ---------------------------------------------------------------------
+
+
+def _extra_message(
+    db: Session, order: ServiceOrder, extra: OrderExtra, base: str
+) -> tuple[str, str]:
+    tenant = _tenant(db, order.tenant_id)
+    return messaging.whatsapp_message(
+        db,
+        EXTRA,
+        order.customer_whatsapp,
+        {
+            "nome": _first_name(order),
+            "modelo": order.vehicle_model,
+            "placa": order.plate,
+            "serviço": extra.description,
+            "valor": format_brl(extra.price_cents),
+            "observação": extra.note,
+            "link": portal.link_url(db, tenant, order.customer_id, base),
+        },
+    )
+
+
+def propose_extra(
+    ctx: Ctx, order_id: uuid.UUID, data: ExtraIn
+) -> tuple[ServiceOrder, OrderExtra, str, str]:
+    db = ctx.db
+    order = get_order(db, order_id, lock=True)
+    rules.check_editable(order.status)
+    item = _build_items(
+        db, order.vehicle_type_id, [ItemIn(kind=ItemKind.SERVICE, service_id=data.service_id)]
+    )[0]
+    on_order = {i.service_id for i in repo.items_of(db, [order.id])}
+    rules.check_extra_service_new(data.service_id in on_order)
+    if repo.pending_extra_for_service(db, order.id, data.service_id) is not None:
+        raise Conflict("extra_pending", "Este serviço já foi enviado e aguarda o cliente.")
+    if data.media_id is not None:
+        media = repo.media_by_id(db, data.media_id)
+        if media is None or media.order_id != order.id or media.deleted_at is not None:
+            raise NotFound("Foto")
+    actor = actor_name(ctx, data.acting_employee_id)
+    extra = OrderExtra(
+        order_id=order.id,
+        service_id=data.service_id,
+        description=item.description,
+        price_cents=item.unit_price_cents,
+        note=(data.note or "").strip() or None,
+        media_id=data.media_id,
+        status=ExtraStatus.PENDING,
+        proposed_by=actor,
+    )
+    db.add(extra)
+    db.flush()
+    record(
+        db,
+        actor=actor,
+        user_id=ctx.me.user_id,
+        action="order.extra_proposed",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        service=extra.description,
+        price_cents=extra.price_cents,
+    )
+    text, url = _extra_message(db, order, extra, ctx.base_url)
+    return order, extra, text, url
+
+
+def extra_message(ctx: Ctx, extra_id: uuid.UUID) -> tuple[str, str]:
+    extra = _get_extra(ctx.db, extra_id)
+    if extra.status != ExtraStatus.PENDING:
+        raise Conflict("already_decided", "Este serviço já foi respondido.")
+    return _extra_message(ctx.db, get_order(ctx.db, extra.order_id), extra, ctx.base_url)
+
+
+def _get_extra(db: Session, extra_id: uuid.UUID) -> OrderExtra:
+    extra = repo.extra_by_id(db, extra_id)
+    if extra is None:
+        raise NotFound("Serviço extra")
+    return extra
+
+
+def decide_extra(
+    db: Session,
+    extra_id: uuid.UUID,
+    approve: bool,
+    actor: str,
+    *,
+    user_id: uuid.UUID | None = None,
+    customer_id: uuid.UUID | None = None,
+) -> ServiceOrder:
+    """Aprovação ou recusa. Pelo link (customer_id) ou registrada no tablet/painel."""
+    extra = _get_extra(db, extra_id)
+    order = get_order(db, extra.order_id, lock=True)
+    if customer_id is not None and order.customer_id != customer_id:
+        raise NotFound("Serviço extra")
+    rules.check_extra_pending(extra.status)
+    rules.check_extra_order_open(order.status)
+    extra.status = ExtraStatus.APPROVED if approve else ExtraStatus.DECLINED
+    extra.decided_by = actor
+    extra.decided_at = _now()
+    if approve:
+        item = ServiceOrderItem(
+            order_id=order.id,
+            kind=ItemKind.SERVICE,
+            service_id=extra.service_id,
+            description=extra.description,
+            unit_price_cents=extra.price_cents,
+            quantity=1,
+            total_cents=extra.price_cents,
+        )
+        db.add(item)
+        db.flush()
+        _apply_totals(order, repo.items_of(db, [order.id]))
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="order.extra_approved" if approve else "order.extra_declined",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        service=extra.description,
+        price_cents=extra.price_cents,
+    )
+    if customer_id is not None:
+        notifications.notify(
+            db,
+            OPERATION_ROLES,
+            "Cliente aprovou o serviço extra" if approve else "Cliente recusou o serviço extra",
+            f"OS {order.number} · {order.plate or order.vehicle_model}: {extra.description}",
+            f"/os/{order.id}",
+        )
+    db.flush()
+    return order
+
+
+def withdraw_extra(ctx: Ctx, extra_id: uuid.UUID, actor: str) -> ServiceOrder:
+    extra = _get_extra(ctx.db, extra_id)
+    rules.check_extra_pending(extra.status)
+    extra.status = ExtraStatus.WITHDRAWN
+    extra.decided_by = actor
+    extra.decided_at = _now()
+    ctx.db.flush()
+    return get_order(ctx.db, extra.order_id)

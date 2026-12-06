@@ -3,6 +3,7 @@ import { ClipboardList, Home, LogOut, MonitorSmartphone, Settings, Users } from 
 import { NavLink, Outlet } from 'react-router-dom'
 import { useLogout, useMe } from '@/features/auth/useMe'
 import { Logo } from '@/shared/ui/primitives'
+import { PushButton } from '@/features/notifications/PushButton'
 
 const NAV = [
   { to: '/painel', label: 'Hoje', icon: Home, end: true },
@@ -48,6 +49,7 @@ export function PanelShell() {
             <p className="truncate text-sm font-bold">{me?.name}</p>
             <p className="text-xs text-muted">{me?.role === 'owner' ? 'Dono' : 'Atendente'}</p>
           </div>
+          <PushButton />
           <button onClick={() => logout.mutate()} className="grid size-10 place-items-center rounded-xl text-slate-500 hover:bg-white" aria-label="Sair">
             <LogOut className="size-5" />
           </button>
@@ -60,6 +62,7 @@ export function PanelShell() {
           <NavLink to="/patio" className="grid size-11 place-items-center rounded-xl text-slate-600" aria-label="Modo pátio">
             <MonitorSmartphone className="size-5" />
           </NavLink>
+          <PushButton />
           <button onClick={() => logout.mutate()} className="grid size-11 place-items-center rounded-xl text-slate-600" aria-label="Sair">
             <LogOut className="size-5" />
           </button>

@@ -4,13 +4,16 @@ from app.core.db import Base
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
 from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType
+from app.modules.customer_portal.models import CustomerLink
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.employees.models import Employee
 from app.modules.inspections.models import DamagePoint, InspectionMedia
 from app.modules.messaging.models import MessageTemplate
+from app.modules.notifications.models import Job, PushSubscription
 from app.modules.service_orders.models import (
     CancelRequest,
     OrderCounter,
+    OrderExtra,
     Payment,
     ServiceOrder,
     ServiceOrderItem,
@@ -26,13 +29,17 @@ __all__ = [
     "Base",
     "CancelRequest",
     "Customer",
+    "CustomerLink",
     "DamagePoint",
     "Employee",
     "InspectionMedia",
+    "Job",
     "MessageTemplate",
     "OrderCounter",
+    "OrderExtra",
     "Payment",
     "Product",
+    "PushSubscription",
     "Service",
     "ServiceOrder",
     "ServiceOrderItem",

@@ -1,0 +1,341 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { Car, Check, ChevronDown, MapPin, MessageCircle, Pencil, Sparkles, Star, X } from 'lucide-react'
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { api, unwrap, type Portal, type PortalExtra, type PortalOrder } from '@/api/client'
+import { CarDiagram } from '@/features/orders/CarDiagram'
+import { dateBR, firstName, money, phoneBR } from '@/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
+import { Sheet } from '@/shared/ui/Sheet'
+import { useToast } from '@/shared/ui/Toast'
+
+/** Página do cliente, aberta pelo link pessoal do WhatsApp (sem senha). */
+export function PortalPage() {
+  const { slug = '', token = '' } = useParams()
+  const base = { params: { path: { slug, token } } }
+  const qc = useQueryClient()
+  const key = ['portal', slug, token]
+  const page = useQuery({
+    queryKey: key,
+    queryFn: () => unwrap(api.GET('/api/public/{slug}/links/{token}', base)),
+    retry: false,
+    refetchInterval: 30_000,
+  })
+  const set = (data: Portal) => qc.setQueryData(key, data)
+  const media = (id: string) => `/api/public/${slug}/links/${token}/media/${id}`
+
+  if (page.isLoading) return <PageLoader />
+  if (!page.data)
+    return (
+      <div className="grid min-h-full place-items-center p-6">
+        <EmptyState
+          icon={<Car className="size-8" />}
+          title="Link indisponível"
+          text="Este link não existe mais. Peça um novo ao lava-rápido pelo WhatsApp."
+        />
+      </div>
+    )
+
+  const p = page.data
+  return (
+    <div className="min-h-full bg-surface pb-16">
+      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 pt-8 pb-20 text-white">
+        <div className="mx-auto max-w-2xl">
+          <p className="text-sm font-semibold tracking-wide text-white/80 uppercase">{p.shop.name}</p>
+          <h1 className="mt-1 text-3xl font-extrabold">Olá, {firstName(p.profile.name)}!</h1>
+          <p className="mt-1 text-white/85">Suas lavagens, as fotos da inspeção e seus dados, num lugar só.</p>
+        </div>
+      </header>
+
+      <main className="mx-auto -mt-14 flex max-w-2xl flex-col gap-5 px-4">
+        <Card className="grid grid-cols-2 divide-x divide-line p-5 text-center">
+          <div>
+            <p className="tabular text-3xl font-extrabold">{p.washes}</p>
+            <p className="text-sm font-semibold text-muted">{p.washes === 1 ? 'lavagem' : 'lavagens'}</p>
+          </div>
+          <div>
+            <p className="flex flex-wrap justify-center gap-1.5">
+              {p.vehicles.map((v) => (
+                <PlateBadge key={`${v.plate}${v.model}`} plate={v.plate} size="sm" />
+              ))}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-muted">{p.vehicles.map((v) => v.model).join(', ')}</p>
+          </div>
+        </Card>
+
+        {p.pending_extras.map((e) => (
+          <ExtraOffer key={e.id} extra={e} photo={e.media_id ? media(e.media_id) : null} slug={slug} token={token} onDone={set} />
+        ))}
+
+        <section>
+          <h2 className="mb-3 px-1 text-lg font-bold">Histórico</h2>
+          {p.orders.length === 0 ? (
+            <Card className="p-6 text-muted">Nenhuma lavagem ainda.</Card>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {p.orders.map((o) => (
+                <OrderRow key={o.id} order={o} media={media} showCar={p.vehicles.length > 1} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {p.shop.google_review_url && (
+          <Card className="flex flex-col items-center gap-3 p-6 text-center">
+            <div className="flex gap-1 text-amber-400">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <Star key={i} className="size-7 fill-current" />
+              ))}
+            </div>
+            <p className="text-lg font-bold">Gostou do serviço?</p>
+            <p className="text-muted">Sua avaliação no Google ajuda o {p.shop.name} a crescer.</p>
+            <a href={p.shop.google_review_url} target="_blank" rel="noreferrer" className="w-full">
+              <Button size="lg" block icon={<Star className="size-5" />}>
+                Avaliar no Google
+              </Button>
+            </a>
+          </Card>
+        )}
+
+        <ProfileCard portal={p} slug={slug} token={token} onDone={set} />
+
+        <Card className="flex flex-col gap-3 p-6">
+          <p className="font-bold">{p.shop.name}</p>
+          {p.shop.address && (
+            <p className="flex items-start gap-2 text-slate-600">
+              <MapPin className="mt-0.5 size-5 shrink-0" /> {p.shop.address}
+            </p>
+          )}
+          {p.shop.whatsapp && (
+            <a href={`https://wa.me/${p.shop.whatsapp}`} target="_blank" rel="noreferrer">
+              <Button variant="secondary" size="lg" block icon={<MessageCircle className="size-5 text-emerald-600" />}>
+                Falar no WhatsApp
+              </Button>
+            </a>
+          )}
+        </Card>
+        <p className="text-center text-xs text-muted">Este link é pessoal. Não encaminhe para outras pessoas.</p>
+      </main>
+    </div>
+  )
+}
+
+function ExtraOffer({
+  extra,
+  photo,
+  slug,
+  token,
+  onDone,
+}: {
+  extra: PortalExtra
+  photo: string | null
+  slug: string
+  token: string
+  onDone: (p: Portal) => void
+}) {
+  const toast = useToast()
+  const decide = useMutation({
+    mutationFn: (approve: boolean) =>
+      unwrap(
+        api.POST('/api/public/{slug}/links/{token}/extras/{extra_id}/decide', {
+          params: { path: { slug, token, extra_id: extra.id } },
+          body: { approve },
+        }),
+      ),
+    onSuccess: (data, approve) => {
+      onDone(data)
+      toast.success(approve ? 'Aprovado! A equipe já foi avisada.' : 'Tudo bem, a equipe foi avisada.')
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  return (
+    <Card className="overflow-hidden ring-2 ring-brand-200">
+      {photo && <img src={photo} alt="Foto do carro" className="max-h-72 w-full object-cover" />}
+      <div className="flex flex-col gap-3 p-5">
+        <p className="flex items-center gap-2 text-sm font-bold text-brand-700">
+          <Sparkles className="size-4" /> Recomendação para o seu {extra.vehicle_model}
+        </p>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-xl font-extrabold">{extra.description}</p>
+          <p className="tabular text-2xl font-extrabold">{money(extra.price_cents)}</p>
+        </div>
+        {extra.note && <p className="text-slate-600">{extra.note}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <Button size="lg" variant="secondary" className="whitespace-nowrap px-3" disabled={decide.isPending} onClick={() => decide.mutate(false)} icon={<X className="size-5" />}>
+            Agora não
+          </Button>
+          <Button size="lg" variant="success" className="whitespace-nowrap px-3" loading={decide.isPending} onClick={() => decide.mutate(true)} icon={<Check className="size-5" />}>
+            Aprovar
+          </Button>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function statusOf(o: PortalOrder) {
+  if (o.status === 'in_progress') return <Badge tone="progress">Em andamento</Badge>
+  if (o.status === 'ready') return <Badge tone="ready">Pronto para retirar</Badge>
+  if (o.payment_status === 'receivable') return <Badge tone="receivable">A pagar</Badge>
+  return <Badge tone="neutral">Concluída</Badge>
+}
+
+function OrderRow({ order: o, media, showCar }: { order: PortalOrder; media: (id: string) => string; showCar: boolean }) {
+  const [open, setOpen] = useState(o.status !== 'delivered')
+  const hasInspection = o.media.length > 0 || o.damage_points.length > 0
+  return (
+    <Card className="overflow-hidden">
+      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-3 p-4 text-left active:bg-slate-50">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-bold">{dateBR(o.created_at)}</span>
+            <span className="whitespace-nowrap">{statusOf(o)}</span>
+          </div>
+          <p className="mt-1 line-clamp-2 text-[15px] text-slate-600">{o.services.join(' + ')}</p>
+          {showCar && (
+            <p className="mt-0.5 text-sm text-muted">
+              {o.vehicle_model} · {o.plate}
+            </p>
+          )}
+        </div>
+        <span className="tabular pt-0.5 font-extrabold">{money(o.total_cents)}</span>
+        {hasInspection && <ChevronDown className={clsx('mt-0.5 size-5 shrink-0 text-slate-400 transition', open && 'rotate-180')} />}
+      </button>
+      {open && hasInspection && (
+        <div className="border-t border-line p-4">
+          <p className="mb-2 text-sm font-semibold text-slate-700">Inspeção na entrada</p>
+          {o.media.length > 0 && (
+            <div className="grid grid-cols-3 gap-2">
+              {o.media.map((m) => (
+                <a key={m.id} href={media(m.id)} target="_blank" rel="noreferrer" className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                  {m.kind === 'video' ? (
+                    <video src={media(m.id)} className="size-full object-cover" muted />
+                  ) : (
+                    <img src={media(m.id)} alt={m.angle ?? 'Foto'} loading="lazy" className="size-full object-cover" />
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 px-2 pt-4 pb-1 text-[11px] font-semibold text-white">
+                    {m.angle ?? 'Foto'}
+                  </span>
+                </a>
+              ))}
+            </div>
+          )}
+          {o.damage_points.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-start gap-4">
+              <div className="w-36">
+                <CarDiagram marks={o.damage_points} />
+              </div>
+              <ol className="flex flex-1 flex-col gap-1.5 text-sm">
+                {o.damage_points.map((d, i) => (
+                  <li key={d.id} className="flex gap-2">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-red-600 text-[11px] font-bold text-white">{i + 1}</span>
+                    {d.description}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function ProfileCard({ portal, slug, token, onDone }: { portal: Portal; slug: string; token: string; onDone: (p: Portal) => void }) {
+  const [editing, setEditing] = useState(false)
+  const p = portal.profile
+  return (
+    <Card className="p-6">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-lg font-bold">Seus dados</h2>
+        <button onClick={() => setEditing(true)} className="flex h-11 items-center gap-1.5 rounded-xl px-3 font-semibold text-brand-700 hover:bg-brand-50">
+          <Pencil className="size-4" /> Atualizar
+        </button>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[15px]">
+        <dt className="text-muted">Nome</dt>
+        <dd className="font-medium">{p.name}</dd>
+        <dt className="text-muted">WhatsApp</dt>
+        <dd className="font-medium">{phoneBR(p.whatsapp)}</dd>
+        <dt className="text-muted">E-mail</dt>
+        <dd className="truncate font-medium">{p.email}</dd>
+        <dt className="text-muted">Aniversário</dt>
+        <dd className="font-medium">{dateBR(p.birth_date)}</dd>
+        <dt className="text-muted">CPF</dt>
+        <dd className="font-medium">{p.cpf_masked}</dd>
+      </dl>
+      <ProfileSheet key={String(editing)} portal={portal} open={editing} onClose={() => setEditing(false)} slug={slug} token={token} onDone={onDone} />
+    </Card>
+  )
+}
+
+function ProfileSheet({
+  portal,
+  open,
+  onClose,
+  slug,
+  token,
+  onDone,
+}: {
+  portal: Portal
+  open: boolean
+  onClose: () => void
+  slug: string
+  token: string
+  onDone: (p: Portal) => void
+}) {
+  const toast = useToast()
+  const [form, setForm] = useState({ ...portal.profile, whatsapp: phoneBR(portal.profile.whatsapp) })
+  const save = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.PUT('/api/public/{slug}/links/{token}/profile', {
+          params: { path: { slug, token } },
+          body: {
+            name: form.name,
+            whatsapp: form.whatsapp,
+            email: form.email,
+            birth_date: form.birth_date,
+            accepts_marketing: form.accepts_marketing,
+          },
+        }),
+      ),
+    onSuccess: (data) => {
+      onDone(data)
+      onClose()
+      toast.success('Dados atualizados. Obrigado!')
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Atualizar seus dados"
+      footer={
+        <Button size="lg" block loading={save.isPending} onClick={() => save.mutate()}>
+          Salvar
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Nome completo" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" />
+        <Field label="WhatsApp" inputMode="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} autoComplete="tel" />
+        <Field label="E-mail" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
+        <Field label="Data de nascimento" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+        <label className="flex min-h-12 items-center gap-3 font-medium">
+          <input
+            type="checkbox"
+            className="size-6 accent-brand-600"
+            checked={form.accepts_marketing}
+            onChange={(e) => setForm({ ...form, accepts_marketing: e.target.checked })}
+          />
+          Quero receber promoções pelo WhatsApp
+        </label>
+        <p className="text-sm text-muted">O CPF só pode ser corrigido no lava-rápido.</p>
+      </div>
+    </Sheet>
+  )
+}

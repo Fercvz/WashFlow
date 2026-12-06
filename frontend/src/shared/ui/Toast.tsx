@@ -2,15 +2,18 @@ import clsx from 'clsx'
 import { CheckCircle2, CircleAlert, Undo2 } from 'lucide-react'
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 
+type ToastAction = { label: string; icon?: ReactNode; onClick: () => void }
+
 type Toast = {
   id: number
   kind: 'success' | 'error'
   text: string
   undo?: () => void
+  action?: ToastAction
 }
 
 type ToastApi = {
-  success: (text: string, undo?: () => void) => void
+  success: (text: string, undo?: () => void, action?: ToastAction) => void
   error: (text: string) => void
 }
 
@@ -27,13 +30,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (toast: Omit<Toast, 'id'>) => {
       const id = ++seq.current
       setToasts((all) => [...all.slice(-2), { ...toast, id }])
-      setTimeout(() => remove(id), toast.undo ? 7000 : toast.kind === 'error' ? 6000 : 3500)
+      setTimeout(() => remove(id), toast.action ? 12000 : toast.undo ? 7000 : toast.kind === 'error' ? 6000 : 3500)
     },
     [remove],
   )
 
   const api: ToastApi = {
-    success: (text, undo) => push({ kind: 'success', text, undo }),
+    success: (text, undo, action) => push({ kind: 'success', text, undo, action }),
     error: (text) => push({ kind: 'error', text }),
   }
 
@@ -52,6 +55,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             {t.kind === 'success' ? <CheckCircle2 className="size-6 shrink-0 text-emerald-400" /> : <CircleAlert className="size-6 shrink-0" />}
             <p className="flex-1 text-[15px] font-medium">{t.text}</p>
+            {t.action && (
+              <button
+                onClick={() => {
+                  t.action?.onClick()
+                  remove(t.id)
+                }}
+                className="flex h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 font-bold text-white hover:bg-emerald-600"
+              >
+                {t.action.icon} {t.action.label}
+              </button>
+            )}
             {t.undo && (
               <button
                 onClick={() => {

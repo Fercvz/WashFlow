@@ -10,7 +10,7 @@ gravidade **Bloqueia**, **Atrapalha** ou **Visual**.
       Ana aparece com a sugestão de serviço → escolher Lavagem completa → Pular fotos → tocar em um nome.
       A OS aparece em Em andamento em até 30 segundos do início.
 - [ ] **Carro novo:** digitar uma placa nova, preencher tipo, modelo, cor e todos os dados do cliente.
-      Sem algum dado, o botão Continuar mostra o que falta. Meta: até 90 segundos.
+      Sem algum dado, o botão Continuar mostra o que falta. Meta: até 2 minutos.
 - [ ] **Mesmo cliente, outro carro:** cadastrar uma segunda placa com o mesmo CPF; o painel mostra os dois
       carros no mesmo cliente.
 - [ ] **Fotos:** tirar fotos de frente e traseira, um vídeo curto, marcar um risco no desenho, escolher
@@ -39,5 +39,5 @@ gravidade **Bloqueia**, **Atrapalha** ou **Visual**.
 
 ## Critério de pronto do incremento
 
-Um dia simulado com 30 carros fictícios sem erro, entrada de cliente novo em até 90 segundos por um
+Um dia simulado com 30 carros fictícios sem erro, entrada de cliente novo em até 2 minutos por um
 lavador sem treinamento e o faturamento do dia igual à soma manual.

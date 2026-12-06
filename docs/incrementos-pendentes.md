@@ -153,8 +153,8 @@ Decisões tomadas na implementação:
 - A primeira mensalidade vence no dia em que a assinatura começa; as seguintes, no dia de vencimento
   escolhido (1 a 28). As mensalidades são geradas ao abrir a assinatura ou a lista de vencidas.
 - A forma `subscription` só vale quando **todos** os serviços da OS estão no plano e não há produtos;
-  o que não estiver coberto é cobrado numa OS separada. Assinatura atrasada ainda permite a lavagem
-  (o atendente vê o aviso e a mensalidade vencida); cancelada não.
+  o que não estiver coberto é cobrado numa OS separada. Com a mensalidade atrasada ou a assinatura
+  cancelada, a lavagem é cobrada normalmente até a mensalidade ser recebida.
 - O faturamento do período soma pagamentos de OS + mensalidades pagas + vendas de pacote. O ticket
   médio continua sendo só das OS pagas com dinheiro de verdade.
 - Promoção: vale a de maior desconto (nunca acumula), só sobre serviços. No agendamento vale o

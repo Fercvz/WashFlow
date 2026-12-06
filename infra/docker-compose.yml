@@ -32,6 +32,15 @@ services:
     depends_on:
       - api
 
+  # Túnel para testar no celular (link https://....trycloudflare.com, muda a cada vez).
+  # Só sobe com --profile celular (ou pelo iniciar-teste-celular.bat).
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://web:80
+    depends_on:
+      - web
+    profiles: ["celular"]
+
 volumes:
   db:
   storage:

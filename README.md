@@ -30,13 +30,22 @@ Abra **http://localhost:8080**. Logins de demonstração (senha `washflow123`):
 | `dono@demo.com` | Dono |
 | `atendente@demo.com` | Atendente |
 
-Para usar o tablet de verdade (câmera e instalação do app exigem HTTPS), crie um túnel seguro:
+### Testar no celular ou tablet (Windows, dois cliques)
 
-```bash
-cloudflared tunnel --url http://localhost:8080
-```
+1. Instale o [Docker Desktop](https://www.docker.com/products/docker-desktop/) e abra-o.
+2. Baixe este repositório (botão **Code → Download ZIP**) e descompacte.
+3. Dê dois cliques em **`iniciar-teste-celular.bat`**. Na primeira vez demora alguns minutos.
+4. Abra no celular o link `https://….trycloudflare.com` que aparecer. Ele já vai copiado,
+   é só colar no WhatsApp e mandar para você. Funciona no Wi-Fi ou no 4G.
+5. Ao terminar, dê dois cliques em **`parar-teste.bat`**. Os dados de teste ficam guardados.
 
-e abra no tablet o endereço `https://….trycloudflare.com` que aparecer.
+O link muda a cada vez que o teste é iniciado. Qualquer pessoa com o link consegue abrir a tela
+de login, por isso use só dados de teste e encerre ao terminar. Pelo túnel, cada arquivo enviado
+tem limite de 100 MB, então um vídeo muito longo pode falhar (no servidor de verdade não terá
+esse limite).
+
+Em outros sistemas: `docker compose -f infra/docker-compose.yml --profile celular up --build -d`
+e veja o link com `docker compose -f infra/docker-compose.yml --profile celular logs tunnel`.
 
 ### Opção 2 — Desenvolvimento (com recarga automática)
 

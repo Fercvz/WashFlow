@@ -1,0 +1,77 @@
+import clsx from 'clsx'
+import { CheckCircle2, CircleAlert, Undo2 } from 'lucide-react'
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+
+type Toast = {
+  id: number
+  kind: 'success' | 'error'
+  text: string
+  undo?: () => void
+}
+
+type ToastApi = {
+  success: (text: string, undo?: () => void) => void
+  error: (text: string) => void
+}
+
+const ToastContext = createContext<ToastApi | null>(null)
+
+/** Avisos rápidos. Com "Desfazer", o aviso fica alguns segundos para o toque de correção. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const seq = useRef(0)
+
+  const remove = useCallback((id: number) => setToasts((all) => all.filter((t) => t.id !== id)), [])
+
+  const push = useCallback(
+    (toast: Omit<Toast, 'id'>) => {
+      const id = ++seq.current
+      setToasts((all) => [...all.slice(-2), { ...toast, id }])
+      setTimeout(() => remove(id), toast.undo ? 7000 : toast.kind === 'error' ? 6000 : 3500)
+    },
+    [remove],
+  )
+
+  const api: ToastApi = {
+    success: (text, undo) => push({ kind: 'success', text, undo }),
+    error: (text) => push({ kind: 'error', text }),
+  }
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            role="status"
+            className={clsx(
+              'pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-float animate-up',
+              t.kind === 'success' ? 'bg-slate-900' : 'bg-red-600',
+            )}
+          >
+            {t.kind === 'success' ? <CheckCircle2 className="size-6 shrink-0 text-emerald-400" /> : <CircleAlert className="size-6 shrink-0" />}
+            <p className="flex-1 text-[15px] font-medium">{t.text}</p>
+            {t.undo && (
+              <button
+                onClick={() => {
+                  t.undo?.()
+                  remove(t.id)
+                }}
+                className="flex h-11 items-center gap-1.5 rounded-xl bg-white/15 px-4 font-bold hover:bg-white/25"
+              >
+                <Undo2 className="size-5" /> Desfazer
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  )
+}
+
+export function useToast(): ToastApi {
+  const ctx = useContext(ToastContext)
+  if (!ctx) throw new Error('ToastProvider ausente')
+  return ctx
+}

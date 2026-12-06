@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { isStaff, useMe } from '@/features/auth/useMe'
+import { OrderDetail } from '@/features/orders/OrderDetail'
+import { UploadIndicator, UploadProvider } from '@/features/orders/uploads'
+import { CustomerPage, CustomersPage } from '@/features/panel/CustomersPage'
+import { OrdersPage } from '@/features/panel/OrdersPage'
+import { PanelShell } from '@/features/panel/PanelShell'
+import { SettingsPage } from '@/features/panel/SettingsPage'
+import { TodayPage } from '@/features/panel/TodayPage'
+import { EntryWizard } from '@/features/tablet/entry/EntryWizard'
+import { TabletHome } from '@/features/tablet/TabletHome'
+import { TabletShell } from '@/features/tablet/TabletShell'
+import { PageLoader } from '@/shared/ui/primitives'
+import { homeFor } from './routes'
+
+function Guard({ staffOnly, children }: { staffOnly?: boolean; children: ReactNode }) {
+  const { data: me, isLoading } = useMe()
+  if (isLoading) return <PageLoader />
+  if (!me) return <Navigate to="/entrar" replace />
+  if (staffOnly && !isStaff(me)) return <Navigate to={homeFor(me)} replace />
+  return <>{children}</>
+}
+
+function Home() {
+  const { data: me, isLoading } = useMe()
+  if (isLoading) return <PageLoader />
+  return <Navigate to={me ? homeFor(me) : '/entrar'} replace />
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <UploadProvider>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route
+            path="/patio"
+            element={
+              <Guard>
+                <TabletShell />
+              </Guard>
+            }
+          >
+            <Route index element={<TabletHome />} />
+            <Route path="entrada" element={<EntryWizard />} />
+            <Route path="os/:id" element={<OrderDetail backTo="/patio" />} />
+          </Route>
+          <Route
+            path="/painel"
+            element={
+              <Guard staffOnly>
+                <PanelShell />
+              </Guard>
+            }
+          >
+            <Route index element={<TodayPage />} />
+            <Route path="ordens" element={<OrdersPage />} />
+            <Route path="os/:id" element={<OrderDetail backTo="/painel/ordens" />} />
+            <Route path="clientes" element={<CustomersPage />} />
+            <Route path="clientes/:id" element={<CustomerPage />} />
+            <Route path="ajustes" element={<SettingsPage />} />
+          </Route>
+          <Route path="*" element={<Home />} />
+        </Routes>
+        <UploadIndicator />
+      </UploadProvider>
+    </BrowserRouter>
+  )
+}

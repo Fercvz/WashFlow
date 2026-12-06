@@ -1,0 +1,416 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { Plus, RotateCcw } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { api, unwrap, type Product, type Service, type User, type VehicleType } from '@/api/client'
+import { isOwner, useMe } from '@/features/auth/useMe'
+import { keys, useCatalog, useEmployees } from '@/features/orders/api'
+import { centsToInput, money, parseMoney, phoneBR } from '@/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { Badge, Card, Field, PageLoader, TextArea } from '@/shared/ui/primitives'
+import { Sheet } from '@/shared/ui/Sheet'
+import { useToast } from '@/shared/ui/Toast'
+
+const TABS = [
+  { key: 'services', label: 'Serviços e preços', owner: true },
+  { key: 'products', label: 'Produtos', owner: true },
+  { key: 'types', label: 'Tipos de veículo', owner: true },
+  { key: 'employees', label: 'Funcionários', owner: false },
+  { key: 'messages', label: 'Mensagens', owner: true },
+  { key: 'shop', label: 'Estabelecimento', owner: true },
+  { key: 'users', label: 'Logins', owner: true },
+] as const
+type Tab = (typeof TABS)[number]['key']
+
+function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?: () => void) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: invalidate })
+      toast.success('Salvo.')
+      done?.()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+}
+
+function Row({ children, onClick, muted }: { children: ReactNode; onClick?: () => void; muted?: boolean }) {
+  return (
+    <button onClick={onClick} className={clsx('flex w-full flex-wrap items-center gap-4 px-5 py-4 text-left hover:bg-slate-50', muted && 'opacity-55')}>
+      {children}
+    </button>
+  )
+}
+
+export function SettingsPage() {
+  const { data: me } = useMe()
+  const owner = isOwner(me)
+  const tabs = TABS.filter((t) => owner || !t.owner)
+  const [tab, setTab] = useState<Tab>(tabs[0]!.key)
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+      <h1 className="text-3xl font-extrabold tracking-tight">Ajustes</h1>
+      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={clsx('h-10 shrink-0 rounded-xl px-4 text-sm font-semibold', tab === t.key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-6">
+        {tab === 'services' && <ServicesTab />}
+        {tab === 'products' && <ProductsTab />}
+        {tab === 'types' && <TypesTab />}
+        {tab === 'employees' && <EmployeesTab />}
+        {tab === 'messages' && <MessagesTab />}
+        {tab === 'shop' && <ShopTab />}
+        {tab === 'users' && <UsersTab />}
+      </div>
+    </div>
+  )
+}
+
+// ---- Serviços e preços -----------------------------------------------------------------
+
+function ServicesTab() {
+  const catalog = useCatalog()
+  const [editing, setEditing] = useState<Service | 'new' | null>(null)
+  if (!catalog.data) return <PageLoader />
+  const types = catalog.data.vehicle_types.filter((t) => t.active)
+  return (
+    <>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-muted">Cada serviço tem um preço por tipo de veículo. Campo vazio: não é oferecido para aquele tipo.</p>
+        <Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo serviço</Button>
+      </div>
+      <Card className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left">
+          <thead>
+            <tr className="border-b border-line text-sm text-slate-500">
+              <th className="px-5 py-3 font-semibold">Serviço</th>
+              {types.map((t) => (
+                <th key={t.id} className="px-3 py-3 text-right font-semibold">{t.name.split(' (')[0]}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {catalog.data.services.map((s) => (
+              <tr key={s.id} onClick={() => setEditing(s)} className={clsx('cursor-pointer hover:bg-slate-50', !s.active && 'opacity-50')}>
+                <td className="px-5 py-3.5">
+                  <p className="font-bold">{s.name}</p>
+                  <p className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</p>
+                </td>
+                {types.map((t) => (
+                  <td key={t.id} className="tabular px-3 py-3.5 text-right font-semibold">
+                    {s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">—</span>}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+      {editing && <ServiceSheet service={editing === 'new' ? null : editing} types={types} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+function ServiceSheet({ service, types, onClose }: { service: Service | null; types: VehicleType[]; onClose: () => void }) {
+  const [form, setForm] = useState({
+    name: service?.name ?? '',
+    category: service?.category ?? 'Lavagem',
+    estimated_minutes: service?.estimated_minutes ?? 30,
+    active: service?.active ?? true,
+    description: service?.description ?? '',
+  })
+  const [prices, setPrices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(types.map((t) => [t.id, service?.prices[t.id] != null ? centsToInput(service.prices[t.id]!) : ''])),
+  )
+  const body = () => ({
+    ...form,
+    sort_order: 0,
+    description: form.description || null,
+    prices: Object.entries(prices)
+      .map(([vehicle_type_id, v]) => ({ vehicle_type_id, price_cents: parseMoney(v) }))
+      .filter((p): p is { vehicle_type_id: string; price_cents: number } => p.price_cents != null),
+  })
+  const save = useSave(
+    () =>
+      service
+        ? unwrap(api.PUT('/api/services/{service_id}', { params: { path: { service_id: service.id } }, body: body() }))
+        : unwrap(api.POST('/api/services', { body: body() })),
+    keys.catalog as unknown as unknown[],
+    onClose,
+  )
+  return (
+    <Sheet open onClose={onClose} title={service ? 'Editar serviço' : 'Novo serviço'} footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>Salvar</Button>}>
+      <div className="flex flex-col gap-4">
+        <Field label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+          <Field label="Tempo (min)" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
+          <div className="grid grid-cols-2 gap-3">
+            {types.map((t) => (
+              <Field key={t.id} label={t.name} inputMode="decimal" placeholder="não oferecido" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-3">
+          <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+          Serviço ativo (aparece na entrada)
+        </label>
+      </div>
+    </Sheet>
+  )
+}
+
+// ---- Produtos e tipos ------------------------------------------------------------------
+
+function ProductsTab() {
+  const catalog = useCatalog()
+  const [editing, setEditing] = useState<Product | 'new' | null>(null)
+  if (!catalog.data) return <PageLoader />
+  return (
+    <>
+      <div className="mb-4 flex justify-end"><Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo produto</Button></div>
+      <Card className="divide-y divide-line">
+        {catalog.data.products.length === 0 && <p className="p-5 text-muted">Nenhum produto. Cadastre itens vendidos no balcão, como aromatizante.</p>}
+        {catalog.data.products.map((p) => (
+          <Row key={p.id} onClick={() => setEditing(p)} muted={!p.active}>
+            <span className="flex-1 font-bold">{p.name}</span>
+            <span className="tabular font-semibold">{money(p.price_cents)}</span>
+          </Row>
+        ))}
+      </Card>
+      {editing && <SimpleSheet
+        title={editing === 'new' ? 'Novo produto' : 'Editar produto'}
+        initial={{ name: editing === 'new' ? '' : editing.name, price: editing === 'new' ? '' : centsToInput(editing.price_cents), active: editing === 'new' ? true : editing.active }}
+        withPrice
+        onClose={() => setEditing(null)}
+        save={(v) => {
+          const body = { name: v.name, price_cents: parseMoney(v.price) ?? 0, active: v.active }
+          return editing === 'new'
+            ? unwrap(api.POST('/api/products', { body }))
+            : unwrap(api.PUT('/api/products/{product_id}', { params: { path: { product_id: editing.id } }, body }))
+        }}
+        invalidate={keys.catalog as unknown as unknown[]}
+      />}
+    </>
+  )
+}
+
+function TypesTab() {
+  const catalog = useCatalog()
+  const [editing, setEditing] = useState<VehicleType | 'new' | null>(null)
+  if (!catalog.data) return <PageLoader />
+  return (
+    <>
+      <div className="mb-4 flex justify-end"><Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo tipo</Button></div>
+      <Card className="divide-y divide-line">
+        {catalog.data.vehicle_types.map((t) => (
+          <Row key={t.id} onClick={() => setEditing(t)} muted={!t.active}>
+            <span className="flex-1 font-bold">{t.name}</span>
+            {!t.active && <Badge>inativo</Badge>}
+          </Row>
+        ))}
+      </Card>
+      {editing && <SimpleSheet
+        title={editing === 'new' ? 'Novo tipo de veículo' : 'Editar tipo'}
+        initial={{ name: editing === 'new' ? '' : editing.name, price: '', active: editing === 'new' ? true : editing.active }}
+        onClose={() => setEditing(null)}
+        save={(v) => {
+          const body = { name: v.name, active: v.active, sort_order: editing === 'new' ? 99 : editing.sort_order }
+          return editing === 'new'
+            ? unwrap(api.POST('/api/vehicle-types', { body }))
+            : unwrap(api.PUT('/api/vehicle-types/{type_id}', { params: { path: { type_id: editing.id } }, body }))
+        }}
+        invalidate={keys.catalog as unknown as unknown[]}
+      />}
+    </>
+  )
+}
+
+function EmployeesTab() {
+  const employees = useEmployees(true)
+  const [editing, setEditing] = useState<{ id: string; name: string; active: boolean } | 'new' | null>(null)
+  return (
+    <>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-muted">Os nomes ativos aparecem no tablet em “Quem atende”. Funcionário que saiu: desative.</p>
+        <Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo funcionário</Button>
+      </div>
+      <Card className="divide-y divide-line">
+        {employees.data?.map((e) => (
+          <Row key={e.id} onClick={() => setEditing(e)} muted={!e.active}>
+            <span className="grid size-10 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{e.name.slice(0, 1)}</span>
+            <span className="flex-1 font-bold">{e.name}</span>
+            <Badge tone={e.active ? 'ready' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>
+          </Row>
+        ))}
+      </Card>
+      {editing && <SimpleSheet
+        title={editing === 'new' ? 'Novo funcionário' : 'Editar funcionário'}
+        initial={{ name: editing === 'new' ? '' : editing.name, price: '', active: editing === 'new' ? true : editing.active }}
+        onClose={() => setEditing(null)}
+        save={(v) => {
+          const body = { name: v.name, active: v.active }
+          return editing === 'new'
+            ? unwrap(api.POST('/api/employees', { body }))
+            : unwrap(api.PUT('/api/employees/{employee_id}', { params: { path: { employee_id: editing.id } }, body }))
+        }}
+        invalidate={['employees']}
+      />}
+    </>
+  )
+}
+
+type Simple = { name: string; price: string; active: boolean }
+
+function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate }: {
+  title: string
+  initial: Simple
+  withPrice?: boolean
+  onClose: () => void
+  save: (v: Simple) => Promise<unknown>
+  invalidate: unknown[]
+}) {
+  const [v, setV] = useState(initial)
+  const m = useSave(save, invalidate, onClose)
+  return (
+    <Sheet open onClose={onClose} title={title} footer={<Button size="lg" block onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>Salvar</Button>}>
+      <div className="flex flex-col gap-4">
+        <Field label="Nome" autoFocus value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+        {withPrice && <Field label="Preço (R$)" inputMode="decimal" value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} />}
+        <label className="flex items-center gap-3">
+          <input type="checkbox" className="size-5 accent-brand-600" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />
+          Ativo
+        </label>
+      </div>
+    </Sheet>
+  )
+}
+
+// ---- Mensagens, estabelecimento e logins -----------------------------------------------
+
+function MessagesTab() {
+  const templates = useQuery({ queryKey: ['templates'], queryFn: () => unwrap(api.GET('/api/message-templates')) })
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const save = useSave(
+    ({ key, body }: { key: string; body: string }) => unwrap(api.PUT('/api/message-templates/{key}', { params: { path: { key } }, body: { body } })),
+    ['templates'],
+  )
+  if (!templates.data) return <PageLoader />
+  return (
+    <div className="flex flex-col gap-4">
+      {templates.data.map((t) => {
+        const body = drafts[t.key] ?? t.body
+        return (
+          <Card key={t.key} className="p-6">
+            <h3 className="text-lg font-bold">{t.label}</h3>
+            <p className="mt-1 text-sm text-muted">
+              Campos disponíveis: {t.placeholders.map((p) => `{${p}}`).join(' ')}. Uma linha com campo vazio some da mensagem.
+            </p>
+            <TextArea label="" className="mt-3" rows={5} value={body} onChange={(e) => setDrafts({ ...drafts, [t.key]: e.target.value })} />
+            <div className="mt-3 flex gap-2">
+              <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
+              <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
+            </div>
+          </Card>
+        )
+      })}
+    </div>
+  )
+}
+
+function ShopTab() {
+  const shop = useQuery({ queryKey: ['establishment'], queryFn: () => unwrap(api.GET('/api/establishment')) })
+  if (!shop.data) return <PageLoader />
+  return <ShopForm initial={shop.data} />
+}
+
+function ShopForm({ initial }: { initial: { name: string; whatsapp: string | null; cnpj: string | null; address: string | null; google_review_url: string | null } }) {
+  const [v, setV] = useState({
+    name: initial.name,
+    whatsapp: initial.whatsapp ? phoneBR(initial.whatsapp) : '',
+    cnpj: initial.cnpj ?? '',
+    address: initial.address ?? '',
+    google_review_url: initial.google_review_url ?? '',
+  })
+  const save = useSave(
+    () => unwrap(api.PUT('/api/establishment', { body: { ...v, whatsapp: v.whatsapp || null, cnpj: v.cnpj || null, address: v.address || null, google_review_url: v.google_review_url || null } })),
+    ['establishment'],
+  )
+  return (
+    <Card className="flex max-w-2xl flex-col gap-4 p-6">
+      <Field label="Nome do lava-rápido" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="WhatsApp do lava-rápido" value={v.whatsapp} onChange={(e) => setV({ ...v, whatsapp: e.target.value })} />
+        <Field label="CNPJ" value={v.cnpj} onChange={(e) => setV({ ...v, cnpj: e.target.value })} />
+      </div>
+      <Field label="Endereço" value={v.address} onChange={(e) => setV({ ...v, address: e.target.value })} />
+      <Field label="Link de avaliação no Google" hint="Usado na mensagem de agradecimento (próxima etapa)." value={v.google_review_url} onChange={(e) => setV({ ...v, google_review_url: e.target.value })} />
+      <Button onClick={() => save.mutate(undefined)} loading={save.isPending} className="self-start">Salvar</Button>
+    </Card>
+  )
+}
+
+function UsersTab() {
+  const users = useQuery({ queryKey: ['users'], queryFn: () => unwrap(api.GET('/api/users')) })
+  const [adding, setAdding] = useState(false)
+  const toggle = useSave(
+    (u: User) => unwrap(api.PUT('/api/users/{user_id}/active', { params: { path: { user_id: u.id } }, body: { active: !u.active } })),
+    ['users'],
+  )
+  const ROLE: Record<string, string> = { owner: 'Dono', attendant: 'Atendente', tablet: 'Tablet', admin: 'Admin' }
+  return (
+    <>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-muted">Desativar um login desconecta o aparelho na hora (ex.: tablet perdido).</p>
+        <Button onClick={() => setAdding(true)} icon={<Plus className="size-5" />}>Novo login</Button>
+      </div>
+      <Card className="divide-y divide-line">
+        {users.data?.map((u) => (
+          <div key={u.id} className={clsx('flex flex-wrap items-center gap-4 px-5 py-4', !u.active && 'opacity-55')}>
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">{u.name}</p>
+              <p className="text-sm text-muted">{u.email}</p>
+            </div>
+            <Badge tone="brand">{ROLE[u.role]}</Badge>
+            <Button variant={u.active ? 'danger' : 'secondary'} onClick={() => toggle.mutate(u)}>{u.active ? 'Desativar' : 'Reativar'}</Button>
+          </div>
+        ))}
+      </Card>
+      {adding && <NewUserSheet onClose={() => setAdding(false)} />}
+    </>
+  )
+}
+
+function NewUserSheet({ onClose }: { onClose: () => void }) {
+  const [v, setV] = useState({ name: '', email: '', password: '', role: 'tablet' as 'tablet' | 'attendant' | 'owner' })
+  const save = useSave(() => unwrap(api.POST('/api/users', { body: v })), ['users'], onClose)
+  return (
+    <Sheet open onClose={onClose} title="Novo login" footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={v.password.length < 8}>Criar login</Button>}>
+      <div className="flex flex-col gap-4">
+        <div className="flex gap-2">
+          {(['tablet', 'attendant', 'owner'] as const).map((r) => (
+            <button key={r} onClick={() => setV({ ...v, role: r })} className={clsx('h-11 flex-1 rounded-xl font-semibold', v.role === r ? 'bg-brand-600 text-white' : 'bg-slate-100')}>
+              {{ tablet: 'Tablet', attendant: 'Atendente', owner: 'Dono' }[r]}
+            </button>
+          ))}
+        </div>
+        <Field label="Nome" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+        <Field label="E-mail de login" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
+        <Field label="Senha (mínimo 8 caracteres)" type="password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} />
+      </div>
+    </Sheet>
+  )
+}

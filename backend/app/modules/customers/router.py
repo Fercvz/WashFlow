@@ -1,0 +1,89 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Query
+
+from app.core.audit import record
+from app.core.errors import NotFound
+from app.modules.auth.deps import Ctx, require
+from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES
+from app.modules.customers import service
+from app.modules.customers.models import Customer
+from app.modules.customers.schemas import (
+    CustomerDetail,
+    CustomerIn,
+    CustomerListItem,
+    CustomerOut,
+    VehicleCard,
+    VehicleIn,
+    VehicleOut,
+    VehicleUpdate,
+)
+
+router = APIRouter(prefix="/api", tags=["customers"])
+
+
+@router.get("/vehicles/lookup", response_model=list[VehicleCard])
+def lookup(
+    plate: str = Query(min_length=1, max_length=10), ctx: Ctx = Depends(require(*OPERATION_ROLES))
+) -> list[VehicleCard]:
+    """Busca por placa enquanto o atendente digita (a partir do 3º caractere)."""
+    return service.lookup(ctx.db, plate)
+
+
+@router.get("/customers", response_model=list[CustomerListItem])
+def list_customers(
+    q: str | None = Query(default=None, max_length=80),
+    limit: int = Query(default=50, le=200),
+    offset: int = Query(default=0, ge=0),
+    ctx: Ctx = Depends(require(*STAFF_ROLES)),
+) -> list[CustomerListItem]:
+    return service.list_customers(ctx.db, q, limit, offset)
+
+
+@router.get("/customers/{customer_id}", response_model=CustomerDetail)
+def get_customer(
+    customer_id: uuid.UUID, ctx: Ctx = Depends(require(*STAFF_ROLES))
+) -> CustomerDetail:
+    return service.detail(ctx.db, customer_id)
+
+
+@router.put("/customers/{customer_id}", response_model=CustomerOut)
+def update_customer(
+    customer_id: uuid.UUID, body: CustomerIn, ctx: Ctx = Depends(require(*STAFF_ROLES))
+) -> Customer:
+    customer = service.update_customer(ctx.db, customer_id, body)
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="customer.update",
+        entity="customer",
+        entity_id=customer.id,
+    )
+    return customer
+
+
+@router.post("/customers/{customer_id}/vehicles", response_model=VehicleOut, status_code=201)
+def add_vehicle(
+    customer_id: uuid.UUID, body: VehicleIn, ctx: Ctx = Depends(require(*STAFF_ROLES))
+) -> VehicleOut:
+    if ctx.db.get(Customer, customer_id) is None:
+        raise NotFound("Cliente")
+    return VehicleOut.model_validate(service.create_vehicle(ctx.db, customer_id, body))
+
+
+@router.put("/vehicles/{vehicle_id}", response_model=VehicleOut)
+def update_vehicle(
+    vehicle_id: uuid.UUID, body: VehicleUpdate, ctx: Ctx = Depends(require(*STAFF_ROLES))
+) -> VehicleOut:
+    vehicle = service.update_vehicle(ctx.db, vehicle_id, body)
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="vehicle.update",
+        entity="vehicle",
+        entity_id=vehicle.id,
+        customer_id=str(vehicle.customer_id),
+    )
+    return VehicleOut.model_validate(vehicle)

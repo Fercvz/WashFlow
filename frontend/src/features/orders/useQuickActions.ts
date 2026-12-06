@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import type { OrderCard, PaymentMethod } from '@/api/client'
+import { PAYMENT_LABELS } from '@/lib/format'
+import { useToast } from '@/shared/ui/Toast'
+import { openWhatsApp, useOrderActions } from './api'
+
+type Target = Pick<OrderCard, 'id' | 'number' | 'plate' | 'total_cents' | 'version'>
+
+/** Pronto e pago com um toque, e "Desfazer" no aviso em vez de "Tem certeza?". */
+export function useQuickActions() {
+  const actions = useOrderActions()
+  const toast = useToast()
+  const [paying, setPaying] = useState<Target | null>(null)
+
+  const markReady = async (o: Target) => {
+    try {
+      const res = await actions.ready.mutateAsync({ id: o.id, version: o.version })
+      openWhatsApp(res.whatsapp_url)
+      toast.success(`OS ${o.number} pronta. Toque em enviar no WhatsApp.`, () =>
+        actions.undoReady.mutate(
+          { id: o.id, version: res.order.version },
+          { onError: (e) => toast.error(e.message) },
+        ),
+      )
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+
+  const pay = async (method: PaymentMethod | 'later') => {
+    if (!paying) return
+    const o = paying
+    try {
+      const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method })
+      setPaying(null)
+      const label = method === 'later' ? 'ficou em A receber' : `paga no ${PAYMENT_LABELS[method]}`
+      toast.success(`OS ${o.number} ${label}.`, () =>
+        actions.undoPay.mutate({ id: o.id, version: order.version }, { onError: (e) => toast.error(e.message) }),
+      )
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+
+  return {
+    markReady,
+    readyBusy: actions.ready.isPending,
+    paying,
+    openPay: setPaying,
+    closePay: () => setPaying(null),
+    pay,
+    payBusy: actions.pay.isPending,
+  }
+}

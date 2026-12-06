@@ -1,0 +1,212 @@
+import clsx from 'clsx'
+import { BadgeCheck, CarFront, History, Lightbulb, TriangleAlert, User, X } from 'lucide-react'
+import { useEffect, useMemo } from 'react'
+import type { VehicleCard, VehicleType } from '@/api/client'
+import { useLookup } from '@/features/orders/api'
+import { timeAgo } from '@/lib/format'
+import { cleanPlate, formatPlate, isValidPlate, plateKey } from '@/lib/plate'
+import { Field, PlateBadge } from '@/shared/ui/primitives'
+import { PlateKeypad } from '../PlateKeypad'
+import { maskCpf, maskPhone, type Draft } from './draft'
+
+const COLORS = ['Branco', 'Prata', 'Preto', 'Cinza', 'Vermelho', 'Azul']
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={clsx(
+        'h-12 rounded-xl px-4 text-base font-semibold transition active:scale-[0.97]',
+        active ? 'bg-brand-600 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-line',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: boolean; onSelect: () => void }) {
+  const open = card.open_order_number != null
+  return (
+    <button
+      onClick={onSelect}
+      disabled={open}
+      className={clsx(
+        'flex w-full flex-col gap-3 rounded-2xl bg-white p-4 text-left ring-2 transition animate-pop',
+        selected ? 'ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
+        open && 'opacity-70',
+      )}
+    >
+      <div className="flex items-center gap-3">
+        <PlateBadge plate={card.vehicle.plate_display ?? card.vehicle.provisional_label} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-bold">
+            {card.vehicle.model} <span className="font-medium text-muted">· {card.vehicle.color}</span>
+          </p>
+          <p className="flex items-center gap-1.5 text-slate-600">
+            <User className="size-4" /> {card.customer_name} · final {card.whatsapp_end}
+          </p>
+        </div>
+        {selected && <BadgeCheck className="size-8 text-brand-600" />}
+      </div>
+      <div className="flex flex-wrap gap-2 text-sm font-semibold">
+        {open ? (
+          <span className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-amber-800">
+            <TriangleAlert className="size-4" /> Já está no pátio (OS {card.open_order_number})
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600">
+            <History className="size-4" /> {card.washes} lavagens
+            {card.last_visit ? ` · última ${timeAgo(card.last_visit)}` : ''}
+          </span>
+        )}
+        {card.suggestions.map((s) => (
+          <span key={s.service_id} className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-amber-800">
+            <Lightbulb className="size-4" /> {s.service_name}: última há {s.days_since} dias
+          </span>
+        ))}
+      </div>
+    </button>
+  )
+}
+
+export function StepPlate({
+  draft,
+  set,
+  types,
+}: {
+  draft: Draft
+  set: (fn: (d: Draft) => Draft) => void
+  types: VehicleType[]
+}) {
+  const plate = cleanPlate(draft.plate)
+  const lookup = useLookup(draft.noPlate ? '' : plate)
+  const matches = useMemo(() => lookup.data ?? [], [lookup.data])
+  const exact = isValidPlate(plate)
+    ? matches.find((m) => m.vehicle.plate_display && plateKey(m.vehicle.plate_display) === plateKey(plate))
+    : undefined
+  const isNew = draft.noPlate || (isValidPlate(plate) && !lookup.isFetching && !exact && lookup.isFetched)
+
+  // Placa completa e já conhecida: seleciona o carro sozinho.
+  useEffect(() => {
+    if (exact && draft.card?.vehicle.id !== exact.vehicle.id) set((d) => ({ ...d, card: exact }))
+    // Mudou a placa e o carro escolhido não aparece mais na busca: desmarca.
+    if (draft.card && lookup.isFetched && !lookup.isFetching && !matches.some((m) => m.vehicle.id === draft.card?.vehicle.id)) {
+      set((d) => ({ ...d, card: null }))
+    }
+  }, [exact, draft.card, matches, lookup.isFetched, lookup.isFetching, set])
+
+  const setVehicle = (p: Partial<Draft['vehicle']>) => set((d) => ({ ...d, vehicle: { ...d.vehicle, ...p } }))
+  const setCustomer = (p: Partial<Draft['customer']>) => set((d) => ({ ...d, customer: { ...d.customer, ...p } }))
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center justify-between rounded-3xl bg-white p-5 shadow-card">
+          <div>
+            <p className="text-sm font-semibold text-muted">Placa</p>
+            <p className={clsx('tabular font-mono text-5xl font-bold tracking-[0.18em]', !plate && 'text-slate-300')}>
+              {draft.noPlate ? 'SEM PLACA' : plate ? formatPlate(plate) : 'ABC1D23'}
+            </p>
+          </div>
+          {(plate || draft.noPlate) && (
+            <button
+              onClick={() => set((d) => ({ ...d, plate: '', noPlate: false, card: null }))}
+              className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500"
+              aria-label="Limpar placa"
+            >
+              <X className="size-6" />
+            </button>
+          )}
+        </div>
+        {!draft.noPlate && <PlateKeypad value={plate} onChange={(v) => set((d) => ({ ...d, plate: v }))} />}
+        <button
+          onClick={() => set((d) => ({ ...d, noPlate: !d.noPlate, plate: '', card: null }))}
+          className={clsx(
+            'flex h-12 items-center justify-center gap-2 rounded-xl text-base font-semibold',
+            draft.noPlate ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200' : 'text-slate-500',
+          )}
+        >
+          <CarFront className="size-5" /> {draft.noPlate ? 'Voltar a digitar a placa' : 'Carro sem placa (zero km)'}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {!draft.noPlate && plate.length < 3 && (
+          <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 p-8 text-center text-lg text-slate-400">
+            <CarFront className="size-10" />
+            Digite a placa. A partir da 3ª letra o sistema procura o carro.
+          </div>
+        )}
+        {!draft.noPlate &&
+          plate.length >= 3 &&
+          matches.map((m) => (
+            <KnownCar key={m.vehicle.id} card={m} selected={draft.card?.vehicle.id === m.vehicle.id} onSelect={() => set((d) => ({ ...d, card: m }))} />
+          ))}
+        {!draft.noPlate && !draft.card && matches.length > 0 && !exact && (
+          <p className="px-1 text-base font-medium text-muted">Toque no carro para escolher, ou termine de digitar a placa.</p>
+        )}
+        {!draft.noPlate && plate.length >= 3 && !isNew && matches.length === 0 && !lookup.isFetching && (
+          <p className="rounded-2xl bg-white p-5 text-lg text-muted shadow-sm">Nenhum carro com essa placa ainda. Termine de digitar.</p>
+        )}
+
+        {isNew && !draft.card && (
+          <div className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-card animate-pop">
+            <div>
+              <p className="text-xl font-extrabold">Carro novo</p>
+              <p className="text-muted">Preencha uma vez; da próxima vez é só digitar a placa.</p>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-semibold text-slate-700">Tipo do veículo</p>
+              <div className="flex flex-wrap gap-2">
+                {types.filter((t) => t.active).map((t) => (
+                  <Chip key={t.id} active={draft.vehicle.vehicle_type_id === t.id} onClick={() => setVehicle({ vehicle_type_id: t.id })}>
+                    {t.name}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Modelo" placeholder="Ex.: Onix" value={draft.vehicle.model} onChange={(e) => setVehicle({ model: e.target.value })} />
+              <Field label="Cor" placeholder="Ex.: Prata" value={draft.vehicle.color} onChange={(e) => setVehicle({ color: e.target.value })} />
+            </div>
+            <div className="-mt-2 flex flex-wrap gap-2">
+              {COLORS.map((c) => (
+                <Chip key={c} active={draft.vehicle.color === c} onClick={() => setVehicle({ color: c })}>
+                  {c}
+                </Chip>
+              ))}
+            </div>
+            <div className="border-t border-line pt-5">
+              <p className="mb-4 text-lg font-bold">Cliente</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Nome completo" className="sm:col-span-2" value={draft.customer.name} onChange={(e) => setCustomer({ name: e.target.value })} />
+                <Field
+                  label="WhatsApp"
+                  inputMode="tel"
+                  placeholder="(43) 99999-0000"
+                  value={draft.customer.whatsapp}
+                  onChange={(e) => setCustomer({ whatsapp: maskPhone(e.target.value) })}
+                />
+                <Field label="E-mail" type="email" inputMode="email" value={draft.customer.email} onChange={(e) => setCustomer({ email: e.target.value })} />
+                <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={draft.customer.cpf} onChange={(e) => setCustomer({ cpf: maskCpf(e.target.value) })} />
+                <Field label="Data de aniversário" type="date" value={draft.customer.birth_date} onChange={(e) => setCustomer({ birth_date: e.target.value })} />
+              </div>
+              <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
+                <input
+                  type="checkbox"
+                  className="size-6 accent-brand-600"
+                  checked={draft.customer.accepts_marketing}
+                  onChange={(e) => setCustomer({ accepts_marketing: e.target.checked })}
+                />
+                <span className="font-medium">Cliente aceita receber promoções pelo WhatsApp</span>
+              </label>
+              <p className="mt-3 text-sm text-muted">Se o CPF já estiver cadastrado, o carro entra no cadastro desse cliente.</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

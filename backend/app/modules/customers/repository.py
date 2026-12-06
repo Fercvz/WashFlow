@@ -1,0 +1,146 @@
+"""Único lugar do módulo de clientes que fala com o banco."""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Select, case, func, or_, select
+from sqlalchemy.orm import Session
+
+from app.modules.catalog.models import Service
+from app.modules.customers.models import Customer, Vehicle
+from app.modules.service_orders.models import (
+    ItemKind,
+    OrderStatus,
+    PaymentStatus,
+    ServiceOrder,
+    ServiceOrderItem,
+)
+
+_COUNTED = ServiceOrder.status != OrderStatus.CANCELLED
+
+
+def vehicles_by_plate_prefix(db: Session, prefixes: list[str], limit: int = 6) -> list[Vehicle]:
+    conds = [Vehicle.plate_key.like(f"{p}%") for p in prefixes if p]
+    if not conds:
+        return []
+    return list(
+        db.scalars(select(Vehicle).where(or_(*conds)).order_by(Vehicle.plate_key).limit(limit))
+    )
+
+
+def customer_by_cpf(db: Session, cpf: str) -> Customer | None:
+    return db.scalar(select(Customer).where(Customer.cpf == cpf).order_by(Customer.created_at))
+
+
+def vehicle_by_key(db: Session, key: str) -> Vehicle | None:
+    return db.scalar(select(Vehicle).where(Vehicle.plate_key == key))
+
+
+def stats_query() -> Select[tuple[uuid.UUID, int, int, datetime | None, int]]:
+    return (
+        select(
+            ServiceOrder.customer_id,
+            func.count(ServiceOrder.id),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            ServiceOrder.payment_status == PaymentStatus.PAID,
+                            ServiceOrder.total_cents,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.max(ServiceOrder.created_at),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            ServiceOrder.payment_status == PaymentStatus.RECEIVABLE,
+                            ServiceOrder.total_cents,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        )
+        .where(_COUNTED)
+        .group_by(ServiceOrder.customer_id)
+    )
+
+
+def stats_for(
+    db: Session, customer_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[int, int, datetime | None, int]]:
+    if not customer_ids:
+        return {}
+    stmt = stats_query().where(ServiceOrder.customer_id.in_(customer_ids))
+    rows: list[Any] = list(db.execute(stmt))
+    return {r[0]: (int(r[1]), int(r[2]), r[3], int(r[4])) for r in rows}
+
+
+def search_customers(db: Session, q: str | None, limit: int, offset: int) -> list[Customer]:
+    stmt = select(Customer).order_by(Customer.name).limit(limit).offset(offset)
+    if q:
+        like = f"%{q.strip()}%"
+        digits = "".join(c for c in q if c.isdigit())
+        conds = [Customer.name.ilike(like), Customer.email.ilike(like)]
+        if digits:
+            conds += [Customer.whatsapp.like(f"%{digits}%"), Customer.cpf.like(f"{digits}%")]
+        plate = "".join(c for c in q.upper() if c.isalnum())
+        if len(plate) >= 3:
+            conds.append(
+                Customer.id.in_(
+                    select(Vehicle.customer_id).where(Vehicle.plate_key.like(f"{plate}%"))
+                )
+            )
+        stmt = stmt.where(or_(*conds))
+    return list(db.scalars(stmt))
+
+
+def vehicles_of(db: Session, customer_ids: list[uuid.UUID]) -> list[Vehicle]:
+    if not customer_ids:
+        return []
+    return list(db.scalars(select(Vehicle).where(Vehicle.customer_id.in_(customer_ids))))
+
+
+def orders_of(db: Session, customer_id: uuid.UUID, limit: int = 50) -> list[ServiceOrder]:
+    return list(
+        db.scalars(
+            select(ServiceOrder)
+            .where(ServiceOrder.customer_id == customer_id)
+            .order_by(ServiceOrder.created_at.desc())
+            .limit(limit)
+        )
+    )
+
+
+def open_order_for_vehicle(db: Session, vehicle_id: uuid.UUID) -> ServiceOrder | None:
+    return db.scalar(
+        select(ServiceOrder).where(
+            ServiceOrder.vehicle_id == vehicle_id,
+            ServiceOrder.status.in_([OrderStatus.IN_PROGRESS, OrderStatus.READY]),
+        )
+    )
+
+
+def last_use_per_service(
+    db: Session, customer_id: uuid.UUID
+) -> list[tuple[uuid.UUID, str, datetime]]:
+    rows = db.execute(
+        select(Service.id, Service.name, func.max(ServiceOrder.created_at))
+        .join(ServiceOrderItem, ServiceOrderItem.service_id == Service.id)
+        .join(ServiceOrder, ServiceOrder.id == ServiceOrderItem.order_id)
+        .where(
+            ServiceOrder.customer_id == customer_id,
+            ServiceOrderItem.kind == ItemKind.SERVICE,
+            _COUNTED,
+            Service.active.is_(True),
+        )
+        .group_by(Service.id, Service.name)
+    ).all()
+    return [(r[0], r[1], r[2]) for r in rows]

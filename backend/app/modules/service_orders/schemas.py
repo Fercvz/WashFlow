@@ -1,0 +1,199 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from app.core.schemas import Schema
+from app.modules.customers.schemas import CustomerIn, VehicleIn
+from app.modules.service_orders.models import (
+    CancelStatus,
+    ItemKind,
+    OrderStatus,
+    PaymentMethod,
+    PaymentStatus,
+)
+
+
+class ItemIn(Schema):
+    kind: ItemKind
+    service_id: uuid.UUID | None = None
+    product_id: uuid.UUID | None = None
+    quantity: int = Field(default=1, ge=1, le=99)
+
+    @model_validator(mode="after")
+    def _ref(self) -> "ItemIn":
+        if self.kind == ItemKind.SERVICE and not self.service_id:
+            raise ValueError("Informe o serviço.")
+        if self.kind == ItemKind.PRODUCT and not self.product_id:
+            raise ValueError("Informe o produto.")
+        return self
+
+
+class OrderCreate(Schema):
+    """Entrada do carro. Ou um veículo já cadastrado, ou um novo (com cliente novo ou existente)."""
+
+    idempotency_key: str = Field(min_length=8, max_length=64)
+    vehicle_id: uuid.UUID | None = None
+    customer_id: uuid.UUID | None = None
+    customer: CustomerIn | None = None
+    vehicle: VehicleIn | None = None
+    items: list[ItemIn] = Field(min_length=1)
+    employee_id: uuid.UUID
+    notes: str | None = Field(default=None, max_length=1000)
+    belongings: str | None = Field(default=None, max_length=500)
+    key_tag: str | None = Field(default=None, max_length=20)
+
+    @model_validator(mode="after")
+    def _who(self) -> "OrderCreate":
+        if self.vehicle_id:
+            return self
+        if not self.vehicle:
+            raise ValueError("Informe o veículo.")
+        if not (self.customer_id or self.customer):
+            raise ValueError("Informe o cliente.")
+        return self
+
+
+class Versioned(Schema):
+    version: int
+    acting_employee_id: uuid.UUID | None = None  # quem está no tablet
+
+
+class ItemsUpdate(Versioned):
+    items: list[ItemIn] = Field(min_length=1)
+
+
+class DiscountUpdate(Versioned):
+    discount_cents: int = Field(ge=0)
+
+
+class DetailsUpdate(Versioned):
+    notes: str | None = Field(default=None, max_length=1000)
+    belongings: str | None = Field(default=None, max_length=500)
+    key_tag: str | None = Field(default=None, max_length=20)
+
+
+class PayIn(Versioned):
+    idempotency_key: str = Field(min_length=8, max_length=64)
+    method: PaymentMethod | Literal["later"]
+
+
+class SettleIn(Schema):
+    idempotency_key: str = Field(min_length=8, max_length=64)
+    method: PaymentMethod
+
+
+class CancelRequestIn(Schema):
+    reason: str = Field(min_length=3, max_length=500)
+    acting_employee_id: uuid.UUID | None = None
+
+
+class CancelIn(Schema):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class DecideIn(Schema):
+    approve: bool
+
+
+class ItemOut(Schema):
+    id: uuid.UUID
+    kind: ItemKind
+    service_id: uuid.UUID | None
+    product_id: uuid.UUID | None
+    description: str
+    unit_price_cents: int
+    quantity: int
+    total_cents: int
+
+
+class PaymentOut(Schema):
+    id: uuid.UUID
+    method: PaymentMethod
+    amount_cents: int
+    recorded_by: str
+    created_at: datetime
+
+
+class MediaOut(Schema):
+    id: uuid.UUID
+    kind: str
+    content_type: str
+    size_bytes: int
+    sha256: str
+    angle: str | None
+    uploaded_by: str
+    created_at: datetime
+
+
+class DamageOut(Schema):
+    id: uuid.UUID
+    x: float
+    y: float
+    description: str
+    created_by: str
+
+
+class CancelRequestOut(Schema):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    order_number: int
+    plate: str | None
+    vehicle_model: str
+    total_cents: int
+    reason: str
+    requested_by: str
+    status: CancelStatus
+    created_at: datetime
+
+
+class OrderCard(Schema):
+    id: uuid.UUID
+    version: int
+    number: int
+    plate: str | None
+    vehicle_model: str
+    vehicle_color: str
+    customer_name: str
+    employee_name: str
+    status: OrderStatus
+    payment_status: PaymentStatus
+    total_cents: int
+    services: list[str]
+    created_at: datetime
+    ready_at: datetime | None
+    delivered_at: datetime | None
+    cancel_pending: bool
+
+
+class OrderOut(OrderCard):
+    customer_id: uuid.UUID
+    vehicle_id: uuid.UUID
+    vehicle_type_id: uuid.UUID
+    customer_whatsapp: str
+    subtotal_cents: int
+    discount_cents: int
+    discount_by: str | None
+    notes: str | None
+    belongings: str | None
+    key_tag: str | None
+    retain_media: bool
+    paid_at: datetime | None
+    cancelled_at: datetime | None
+    cancel_reason: str | None
+    items: list[ItemOut]
+    payment: PaymentOut | None
+    media: list[MediaOut]
+    damage_points: list[DamageOut]
+
+
+class ReadyOut(Schema):
+    order: OrderOut
+    whatsapp_url: str
+    message: str
+
+
+class BoardOut(Schema):
+    in_progress: list[OrderCard]
+    ready: list[OrderCard]

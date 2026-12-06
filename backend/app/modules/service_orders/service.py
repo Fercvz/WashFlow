@@ -1,0 +1,565 @@
+"""Casos de uso da OS: entrada, pronto, pago, a receber, desconto e cancelamento."""
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.audit import record
+from app.core.errors import Conflict, DomainError, NotFound
+from app.modules.auth.deps import Ctx
+from app.modules.catalog.models import Product, Service, ServicePrice
+from app.modules.customers import repository as customers_repo
+from app.modules.customers import service as customers
+from app.modules.customers.models import Customer, Vehicle
+from app.modules.employees.models import Employee
+from app.modules.messaging.models import MessageTemplate
+from app.modules.messaging.rules import DEFAULT_TEMPLATES, READY, format_brl, render, whatsapp_link
+from app.modules.service_orders import repository as repo
+from app.modules.service_orders import rules
+from app.modules.service_orders.models import (
+    CancelRequest,
+    CancelStatus,
+    ItemKind,
+    OrderStatus,
+    Payment,
+    PaymentMethod,
+    PaymentStatus,
+    ServiceOrder,
+    ServiceOrderItem,
+)
+from app.modules.service_orders.schemas import (
+    BoardOut,
+    CancelRequestOut,
+    DamageOut,
+    ItemIn,
+    ItemOut,
+    MediaOut,
+    OrderCard,
+    OrderCreate,
+    OrderOut,
+    PaymentOut,
+    ReadyOut,
+)
+from app.modules.tenants.models import Tenant
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def actor_name(ctx: Ctx, acting_employee_id: uuid.UUID | None) -> str:
+    """No tablet, quem age é o funcionário escolhido; nos demais, o dono do login."""
+    if acting_employee_id:
+        employee = ctx.db.get(Employee, acting_employee_id)
+        if employee is not None:
+            return employee.name if ctx.is_staff else f"{employee.name} (tablet)"
+    return ctx.me.name
+
+
+# ---- Montagem das respostas ------------------------------------------------------------
+
+
+def _services_by_order(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+    out: dict[uuid.UUID, list[str]] = {}
+    for item in repo.items_of(db, order_ids):
+        if item.kind == ItemKind.SERVICE:
+            out.setdefault(item.order_id, []).append(item.description)
+    return out
+
+
+def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
+    ids = [o.id for o in orders]
+    names = _services_by_order(db, ids)
+    pending = repo.pending_cancel_order_ids(db, ids)
+    return [
+        OrderCard(
+            id=o.id,
+            version=o.version,
+            number=o.number,
+            plate=o.plate,
+            vehicle_model=o.vehicle_model,
+            vehicle_color=o.vehicle_color,
+            customer_name=o.customer_name,
+            employee_name=o.employee_name,
+            status=o.status,
+            payment_status=o.payment_status,
+            total_cents=o.total_cents,
+            services=names.get(o.id, []),
+            created_at=o.created_at,
+            ready_at=o.ready_at,
+            delivered_at=o.delivered_at,
+            cancel_pending=o.id in pending,
+        )
+        for o in orders
+    ]
+
+
+def to_out(db: Session, order: ServiceOrder) -> OrderOut:
+    card = cards(db, [order])[0]
+    payment = repo.active_payment(db, order.id)
+    return OrderOut(
+        **card.model_dump(),
+        customer_id=order.customer_id,
+        vehicle_id=order.vehicle_id,
+        vehicle_type_id=order.vehicle_type_id,
+        customer_whatsapp=order.customer_whatsapp,
+        subtotal_cents=order.subtotal_cents,
+        discount_cents=order.discount_cents,
+        discount_by=order.discount_by,
+        notes=order.notes,
+        belongings=order.belongings,
+        key_tag=order.key_tag,
+        retain_media=order.retain_media,
+        paid_at=order.paid_at,
+        cancelled_at=order.cancelled_at,
+        cancel_reason=order.cancel_reason,
+        items=[ItemOut.model_validate(i) for i in repo.items_of(db, [order.id])],
+        payment=PaymentOut.model_validate(payment) if payment else None,
+        media=[MediaOut.model_validate(m) for m in repo.media_of(db, order.id)],
+        damage_points=[DamageOut.model_validate(d) for d in repo.damage_of(db, order.id)],
+    )
+
+
+def get_order(db: Session, order_id: uuid.UUID, *, lock: bool = False) -> ServiceOrder:
+    order = repo.get_for_update(db, order_id) if lock else db.get(ServiceOrder, order_id)
+    if order is None:
+        raise NotFound("OS")
+    return order
+
+
+# ---- Itens e valores -------------------------------------------------------------------
+
+
+def _build_items(
+    db: Session, vehicle_type_id: uuid.UUID, items: list[ItemIn]
+) -> list[ServiceOrderItem]:
+    built: list[ServiceOrderItem] = []
+    for item in items:
+        if item.kind == ItemKind.SERVICE:
+            assert item.service_id is not None
+            service = db.get(Service, item.service_id)
+            if service is None or not service.active:
+                raise DomainError("invalid_service", "Serviço indisponível.")
+            price = db.scalar(
+                select(ServicePrice.price_cents).where(
+                    ServicePrice.service_id == service.id,
+                    ServicePrice.vehicle_type_id == vehicle_type_id,
+                )
+            )
+            if price is None:
+                raise DomainError(
+                    "service_not_offered",
+                    f"{service.name} não é oferecido para este tipo de veículo.",
+                )
+            built.append(
+                ServiceOrderItem(
+                    kind=ItemKind.SERVICE,
+                    service_id=service.id,
+                    description=service.name,
+                    unit_price_cents=price,
+                    quantity=1,
+                    total_cents=price,
+                )
+            )
+        else:
+            assert item.product_id is not None
+            product = db.get(Product, item.product_id)
+            if product is None or not product.active:
+                raise DomainError("invalid_product", "Produto indisponível.")
+            built.append(
+                ServiceOrderItem(
+                    kind=ItemKind.PRODUCT,
+                    product_id=product.id,
+                    description=product.name,
+                    unit_price_cents=product.price_cents,
+                    quantity=item.quantity,
+                    total_cents=product.price_cents * item.quantity,
+                )
+            )
+    return built
+
+
+def _apply_totals(order: ServiceOrder, items: list[ServiceOrderItem]) -> None:
+    order.subtotal_cents = rules.subtotal(
+        [rules.Line(i.unit_price_cents, i.quantity) for i in items]
+    )
+    if order.discount_cents > order.subtotal_cents:
+        order.discount_cents = order.subtotal_cents
+    order.total_cents = order.subtotal_cents - order.discount_cents
+
+
+# ---- Entrada ---------------------------------------------------------------------------
+
+
+def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
+    db = ctx.db
+    existing = repo.by_idempotency_key(db, data.idempotency_key)
+    if existing is not None:
+        return existing  # toque duplo ou reenvio: a mesma OS, nunca duas
+
+    employee = db.get(Employee, data.employee_id)
+    if employee is None or not employee.active:
+        raise DomainError("invalid_employee", "Escolha quem vai atender.")
+
+    if data.vehicle_id:
+        vehicle = db.get(Vehicle, data.vehicle_id)
+        if vehicle is None:
+            raise NotFound("Veículo")
+    else:
+        assert data.vehicle is not None
+        if data.customer_id:
+            if db.get(Customer, data.customer_id) is None:
+                raise NotFound("Cliente")
+            customer_id = data.customer_id
+        else:
+            assert data.customer is not None
+            customer_id = customers.find_or_create_customer(db, data.customer).id
+        vehicle = customers.create_vehicle(db, customer_id, data.vehicle)
+
+    if customers_repo.open_order_for_vehicle(db, vehicle.id) is not None:
+        raise Conflict("order_open", "Este carro já tem uma OS aberta.")
+
+    customer = db.get(Customer, vehicle.customer_id)
+    assert customer is not None
+    items = _build_items(db, vehicle.vehicle_type_id, data.items)
+
+    order = ServiceOrder(
+        number=repo.next_number(db),
+        idempotency_key=data.idempotency_key,
+        customer_id=customer.id,
+        vehicle_id=vehicle.id,
+        vehicle_type_id=vehicle.vehicle_type_id,
+        employee_id=employee.id,
+        customer_name=customer.name,
+        customer_whatsapp=customer.whatsapp,
+        plate=vehicle.plate_display or vehicle.provisional_label,
+        vehicle_model=vehicle.model,
+        vehicle_color=vehicle.color,
+        employee_name=employee.name,
+        status=OrderStatus.IN_PROGRESS,
+        payment_status=PaymentStatus.PENDING,
+        discount_cents=0,
+        notes=data.notes,
+        belongings=data.belongings,
+        key_tag=data.key_tag,
+        created_by_user_id=ctx.me.user_id,
+    )
+    _apply_totals(order, items)
+    db.add(order)
+    try:
+        with db.begin_nested():
+            db.flush()
+    except IntegrityError:
+        # Duas requisições com a mesma chave ao mesmo tempo: devolve a que entrou.
+        found = repo.by_idempotency_key(db, data.idempotency_key)
+        if found is None:
+            raise
+        return found
+    for item in items:
+        item.order_id = order.id
+        db.add(item)
+    db.flush()
+    return order
+
+
+def update_items(
+    ctx: Ctx, order_id: uuid.UUID, version: int, items_in: list[ItemIn]
+) -> ServiceOrder:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_editable(order.status)
+    items = _build_items(ctx.db, order.vehicle_type_id, items_in)
+    ctx.db.execute(delete(ServiceOrderItem).where(ServiceOrderItem.order_id == order.id))
+    for item in items:
+        item.order_id = order.id
+        ctx.db.add(item)
+    _apply_totals(order, items)
+    ctx.db.flush()
+    return order
+
+
+def set_discount(
+    ctx: Ctx, order_id: uuid.UUID, version: int, discount: int, actor: str
+) -> ServiceOrder:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_editable(order.status)
+    rules.check_discount(discount, order.subtotal_cents)
+    previous = order.discount_cents
+    order.discount_cents = discount
+    order.discount_by = actor if discount else None
+    order.total_cents = order.subtotal_cents - discount
+    record(
+        ctx.db,
+        actor=actor,
+        user_id=ctx.me.user_id,
+        action="order.discount",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        before_cents=previous,
+        after_cents=discount,
+    )
+    ctx.db.flush()
+    return order
+
+
+# ---- Pronto ----------------------------------------------------------------------------
+
+
+def ready_message(db: Session, order: ServiceOrder) -> tuple[str, str]:
+    tenant = db.get(Tenant, order.tenant_id)
+    assert tenant is not None
+    template = db.scalar(select(MessageTemplate.body).where(MessageTemplate.key == READY))
+    text = render(
+        template or DEFAULT_TEMPLATES[READY],
+        {
+            "nome": order.customer_name.split()[0],
+            "modelo": order.vehicle_model,
+            "placa": order.plate,
+            "lava-rápido": tenant.name,
+            "valor": format_brl(order.total_cents) if order.total_cents else None,
+            "link": None,  # o link pessoal do cliente entra no incremento 2
+        },
+    )
+    return text, whatsapp_link(order.customer_whatsapp, text)
+
+
+def mark_ready(ctx: Ctx, order_id: uuid.UUID, version: int) -> ReadyOut:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_can_mark_ready(order.status)
+    order.status = OrderStatus.READY
+    order.ready_at = _now()
+    ctx.db.flush()
+    text, url = ready_message(ctx.db, order)
+    return ReadyOut(order=to_out(ctx.db, order), whatsapp_url=url, message=text)
+
+
+def undo_ready(ctx: Ctx, order_id: uuid.UUID, version: int) -> ServiceOrder:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_can_undo_ready(order.status)
+    order.status = OrderStatus.IN_PROGRESS
+    order.ready_at = None
+    ctx.db.flush()
+    return order
+
+
+# ---- Pago, a receber e correções -------------------------------------------------------
+
+
+def pay(
+    ctx: Ctx, order_id: uuid.UUID, version: int, key: str, method: str, actor: str
+) -> ServiceOrder:
+    db = ctx.db
+    if repo.payment_by_key(db, key) is not None:
+        return get_order(db, order_id)  # mesmo toque reenviado
+    order = get_order(db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_can_pay(order.status, order.payment_status)
+    now = _now()
+    order.status = OrderStatus.DELIVERED
+    order.delivered_at = now
+    if method == "later":
+        order.payment_status = PaymentStatus.RECEIVABLE
+        record(
+            db,
+            actor=actor,
+            user_id=ctx.me.user_id,
+            action="order.pay_later",
+            entity="service_order",
+            entity_id=order.id,
+            number=order.number,
+            total_cents=order.total_cents,
+            idempotency_key=key,
+        )
+    else:
+        pm = PaymentMethod(method)
+        rules.check_payment_method(pm, order.total_cents)
+        db.add(
+            Payment(
+                order_id=order.id,
+                idempotency_key=key,
+                method=pm,
+                amount_cents=order.total_cents,
+                recorded_by=actor,
+            )
+        )
+        order.payment_status = PaymentStatus.PAID
+        order.paid_at = now
+    db.flush()
+    return order
+
+
+def undo_pay(ctx: Ctx, order_id: uuid.UUID, version: int, actor: str) -> ServiceOrder:
+    """Desfazer logo após marcar pago (tablet: até 2 minutos; dono e atendente: correção)."""
+    db = ctx.db
+    order = get_order(db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    if order.status != OrderStatus.DELIVERED:
+        raise Conflict("invalid_transition", "Esta OS não foi finalizada.")
+    assert order.delivered_at is not None
+    if (
+        not ctx.is_staff
+        and (_now() - order.delivered_at).total_seconds() > rules.UNDO_WINDOW_SECONDS
+    ):
+        raise Conflict(
+            "undo_expired", "O tempo para desfazer acabou. Peça ao dono ou ao atendente."
+        )
+    payment = repo.active_payment(db, order.id)
+    if payment is not None:
+        payment.voided_at = _now()
+        payment.voided_by = actor
+    record(
+        db,
+        actor=actor,
+        user_id=ctx.me.user_id,
+        action="order.undo_payment",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        previous=order.payment_status.value,
+        method=payment.method.value if payment else None,
+    )
+    order.status = OrderStatus.READY
+    order.payment_status = PaymentStatus.PENDING
+    order.delivered_at = None
+    order.paid_at = None
+    db.flush()
+    return order
+
+
+def settle(ctx: Ctx, order_id: uuid.UUID, key: str, method: str) -> ServiceOrder:
+    """Recebe uma OS que estava em A receber."""
+    db = ctx.db
+    if repo.payment_by_key(db, key) is not None:
+        return get_order(db, order_id)
+    order = get_order(db, order_id, lock=True)
+    rules.check_can_settle(order.status, order.payment_status)
+    pm = PaymentMethod(method)
+    rules.check_payment_method(pm, order.total_cents)
+    db.add(
+        Payment(
+            order_id=order.id,
+            idempotency_key=key,
+            method=pm,
+            amount_cents=order.total_cents,
+            recorded_by=ctx.me.name,
+        )
+    )
+    order.payment_status = PaymentStatus.PAID
+    order.paid_at = _now()
+    record(
+        db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="order.settle",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        method=pm.value,
+    )
+    db.flush()
+    return order
+
+
+# ---- Cancelamento ----------------------------------------------------------------------
+
+
+def request_cancel(ctx: Ctx, order_id: uuid.UUID, reason: str, actor: str) -> CancelRequest:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_can_cancel(order.status)
+    if repo.pending_cancel_for(ctx.db, order.id) is not None:
+        raise Conflict("cancel_pending", "Já existe um pedido de cancelamento para esta OS.")
+    req = CancelRequest(order_id=order.id, reason=reason.strip(), requested_by=actor)
+    ctx.db.add(req)
+    record(
+        ctx.db,
+        actor=actor,
+        user_id=ctx.me.user_id,
+        action="order.cancel_request",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        reason=reason,
+    )
+    ctx.db.flush()
+    return req
+
+
+def cancel(ctx: Ctx, order_id: uuid.UUID, reason: str) -> ServiceOrder:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_can_cancel(order.status)
+    order.status = OrderStatus.CANCELLED
+    order.cancelled_at = _now()
+    order.cancel_reason = reason.strip()
+    pending = repo.pending_cancel_for(ctx.db, order.id)
+    if pending is not None:
+        pending.status = CancelStatus.APPROVED
+        pending.decided_by = ctx.me.name
+        pending.decided_at = _now()
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="order.cancel",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        reason=reason,
+        total_cents=order.total_cents,
+    )
+    ctx.db.flush()
+    return order
+
+
+def decide_cancel(ctx: Ctx, request_id: uuid.UUID, approve: bool) -> CancelRequest:
+    req = ctx.db.get(CancelRequest, request_id)
+    if req is None:
+        raise NotFound("Pedido de cancelamento")
+    if req.status != CancelStatus.PENDING:
+        raise Conflict("already_decided", "Este pedido já foi respondido.")
+    if approve:
+        cancel(ctx, req.order_id, f"{req.reason} (pedido por {req.requested_by})")
+    else:
+        req.status = CancelStatus.REJECTED
+        req.decided_by = ctx.me.name
+        req.decided_at = _now()
+        record(
+            ctx.db,
+            actor=ctx.me.name,
+            user_id=ctx.me.user_id,
+            action="order.cancel_rejected",
+            entity="service_order",
+            entity_id=req.order_id,
+        )
+    ctx.db.flush()
+    return req
+
+
+def cancel_request_out(req: CancelRequest, order: ServiceOrder) -> CancelRequestOut:
+    return CancelRequestOut(
+        id=req.id,
+        order_id=order.id,
+        order_number=order.number,
+        plate=order.plate,
+        vehicle_model=order.vehicle_model,
+        total_cents=order.total_cents,
+        reason=req.reason,
+        requested_by=req.requested_by,
+        status=req.status,
+        created_at=req.created_at,
+    )
+
+
+def board(db: Session) -> BoardOut:
+    orders = repo.open_orders(db)
+    all_cards = cards(db, orders)
+    return BoardOut(
+        in_progress=[c for c in all_cards if c.status == OrderStatus.IN_PROGRESS],
+        ready=[c for c in all_cards if c.status == OrderStatus.READY],
+    )

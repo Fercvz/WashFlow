@@ -1,0 +1,181 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { Ban, Car, CircleCheckBig, Clock3, HandCoins, Receipt, Sparkles, TrendingUp, Wallet } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { api, unwrap } from '@/api/client'
+import { useMe } from '@/features/auth/useMe'
+import { keys } from '@/features/orders/api'
+import { money, PAYMENT_LABELS, timeAgo } from '@/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { Card, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
+import { useToast } from '@/shared/ui/Toast'
+
+function Kpi({ label, value, sub, icon, tone }: { label: string; value: string; sub?: string; icon: ReactNode; tone: string }) {
+  return (
+    <Card className="flex min-w-0 flex-col gap-2 p-4 sm:gap-3 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-500 sm:text-base">{label}</p>
+        <span className={clsx('grid size-9 shrink-0 place-items-center rounded-xl sm:size-10', tone)}>{icon}</span>
+      </div>
+      <p className="tabular truncate text-2xl font-extrabold tracking-tight sm:text-3xl">{value}</p>
+      {sub && <p className="text-sm text-muted">{sub}</p>}
+    </Card>
+  )
+}
+
+/** Primeira tela do dono: números do dia e o que precisa de ação agora. */
+export function TodayPage() {
+  const { data: me } = useMe()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const dash = useQuery({ queryKey: keys.dashboard, queryFn: () => unwrap(api.GET('/api/dashboard')), refetchInterval: 30_000 })
+  const cancels = useQuery({ queryKey: ['cancel-requests'], queryFn: () => unwrap(api.GET('/api/cancel-requests')), refetchInterval: 30_000 })
+  const receivables = useQuery({
+    queryKey: ['orders', 'receivable'],
+    queryFn: () => unwrap(api.GET('/api/orders', { params: { query: { payment_status: 'receivable', limit: 20 } } })),
+  })
+  const board = useQuery({ queryKey: keys.board, queryFn: () => unwrap(api.GET('/api/orders/board')), refetchInterval: 30_000 })
+  const decide = useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
+      unwrap(api.POST('/api/cancel-requests/{request_id}/decide', { params: { path: { request_id: id } }, body: { approve } })),
+    onSuccess: (_d, v) => {
+      toast.success(v.approve ? 'Cancelamento aprovado.' : 'Pedido recusado. A OS continua.')
+      qc.invalidateQueries({ queryKey: ['cancel-requests'] })
+      qc.invalidateQueries({ queryKey: keys.dashboard })
+      qc.invalidateQueries({ queryKey: keys.board })
+    },
+    onError: (e) => toast.error(e.message),
+  })
+
+  if (!dash.data) return <PageLoader />
+  const d = dash.data
+  const maxDay = Math.max(1, ...d.last_7_days.map((x) => x.revenue_cents))
+  const ready = board.data?.ready ?? []
+  const actionsCount = (cancels.data?.length ?? 0) + (receivables.data?.length ?? 0) + ready.length
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+      <div className="mb-6">
+        <p className="font-medium text-muted">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h1 className="text-3xl font-extrabold tracking-tight">Olá, {me?.name.split(' ')[0]}</h1>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Kpi label="Faturamento hoje" value={money(d.revenue_today_cents)} sub={`${money(d.revenue_month_cents)} no mês`} icon={<TrendingUp className="size-5" />} tone="bg-emerald-50 text-ready" />
+        <Kpi label="Lavagens hoje" value={String(d.washes_today)} sub={`${d.in_progress} em andamento · ${d.ready} prontas`} icon={<Sparkles className="size-5" />} tone="bg-brand-50 text-brand-600" />
+        <Kpi label="Ticket médio" value={money(d.average_ticket_cents)} sub="por carro pago hoje" icon={<Receipt className="size-5" />} tone="bg-violet-50 text-violet-600" />
+        <Kpi label="A receber" value={money(d.receivable_cents)} sub={`${d.receivable_count} OS`} icon={<Wallet className="size-5" />} tone="bg-orange-50 text-receivable" />
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+        <section>
+          <SectionTitle>Ações do dia {actionsCount > 0 && <span className="ml-1 text-brand-600">({actionsCount})</span>}</SectionTitle>
+          <div className="flex flex-col gap-3">
+            {actionsCount === 0 && (
+              <Card className="flex items-center gap-4 p-5">
+                <CircleCheckBig className="size-8 text-ready" />
+                <p className="font-semibold">Tudo em dia por aqui.</p>
+              </Card>
+            )}
+            {cancels.data?.map((c) => (
+              <Card key={c.id} className="flex flex-col gap-3 p-5 ring-2 ring-amber-200">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700">
+                    <Ban className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold">Pedido de cancelamento · OS {c.order_number}</p>
+                    <p className="text-sm text-muted">
+                      {c.requested_by} · {timeAgo(c.created_at)} · {money(c.total_cents)}
+                    </p>
+                  </div>
+                  <PlateBadge plate={c.plate} size="sm" />
+                </div>
+                <p className="rounded-xl bg-slate-50 px-4 py-2.5">“{c.reason}”</p>
+                <div className="flex gap-2">
+                  <Button variant="danger" className="flex-1" onClick={() => decide.mutate({ id: c.id, approve: true })} loading={decide.isPending}>
+                    Aprovar cancelamento
+                  </Button>
+                  <Button variant="secondary" className="flex-1" onClick={() => decide.mutate({ id: c.id, approve: false })}>
+                    Recusar
+                  </Button>
+                </div>
+              </Card>
+            ))}
+            {receivables.data?.map((o) => (
+              <Link key={o.id} to={`/painel/os/${o.id}`}>
+                <Card className="flex items-center gap-4 p-4 transition hover:ring-orange-200">
+                  <span className="grid size-10 place-items-center rounded-xl bg-orange-50 text-receivable">
+                    <HandCoins className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold">Receber de {o.customer_name}</p>
+                    <p className="text-sm text-muted">
+                      OS {o.number} · retirado {o.delivered_at ? timeAgo(o.delivered_at) : ''}
+                    </p>
+                  </div>
+                  <span className="tabular text-lg font-extrabold text-receivable">{money(o.total_cents)}</span>
+                </Card>
+              </Link>
+            ))}
+            {ready.map((o) => (
+              <Link key={o.id} to={`/painel/os/${o.id}`}>
+                <Card className="flex items-center gap-4 p-4">
+                  <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-ready">
+                    <Car className="size-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold">Pronto, aguardando {o.customer_name.split(' ')[0]}</p>
+                    <p className="flex items-center gap-1 text-sm text-muted">
+                      <Clock3 className="size-3.5" /> pronto {o.ready_at ? timeAgo(o.ready_at) : ''}
+                    </p>
+                  </div>
+                  <PlateBadge plate={o.plate} size="sm" />
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-6">
+          <div>
+            <SectionTitle>Últimos 7 dias</SectionTitle>
+            <Card className="p-5">
+              <div className="flex h-44 items-end gap-3">
+                {d.last_7_days.map((day, i) => {
+                  const today = i === d.last_7_days.length - 1
+                  const h = Math.max(4, Math.round((day.revenue_cents / maxDay) * 100))
+                  return (
+                    <div key={day.day} className="group flex h-full flex-1 flex-col items-center justify-end gap-2" title={`${money(day.revenue_cents)} · ${day.washes} lavagens`}>
+                      <span className="tabular text-[11px] font-semibold text-slate-500 opacity-0 transition group-hover:opacity-100">
+                        {Math.round(day.revenue_cents / 100)}
+                      </span>
+                      <div className={clsx('w-full rounded-t-lg transition-all', today ? 'bg-brand-600' : 'bg-brand-200')} style={{ height: `${h}%` }} />
+                      <span className={clsx('text-xs font-semibold', today ? 'text-brand-700' : 'text-slate-400')}>
+                        {new Date(day.day + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </Card>
+          </div>
+          <div>
+            <SectionTitle>Hoje por forma de pagamento</SectionTitle>
+            <Card className="divide-y divide-line">
+              {d.by_method_today.length === 0 && <p className="p-5 text-muted">Nenhum pagamento registrado hoje.</p>}
+              {d.by_method_today.map((m) => (
+                <div key={m.method} className="flex items-center justify-between px-5 py-3.5">
+                  <span className="font-semibold">{PAYMENT_LABELS[m.method] ?? m.method}</span>
+                  <span className="text-muted">{m.count}×</span>
+                  <span className="tabular font-bold">{money(m.amount_cents)}</span>
+                </div>
+              ))}
+            </Card>
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}

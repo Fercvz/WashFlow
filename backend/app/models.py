@@ -1,0 +1,45 @@
+"""Registro de todos os modelos, para o Alembic e para os testes enxergarem as tabelas."""
+
+from app.core.db import Base
+from app.modules.audit.models import AuditLog
+from app.modules.auth.models import User, UserSession
+from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType
+from app.modules.customers.models import Customer, Vehicle
+from app.modules.employees.models import Employee
+from app.modules.inspections.models import DamagePoint, InspectionMedia
+from app.modules.messaging.models import MessageTemplate
+from app.modules.service_orders.models import (
+    CancelRequest,
+    OrderCounter,
+    Payment,
+    ServiceOrder,
+    ServiceOrderItem,
+)
+from app.modules.tenants.models import Tenant
+
+# Tabelas que ficam FORA do RLS: login acontece antes de saber o lava-rápido.
+NON_TENANT_TABLES = {"tenants", "users", "user_sessions"}
+
+__all__ = [
+    "NON_TENANT_TABLES",
+    "AuditLog",
+    "Base",
+    "CancelRequest",
+    "Customer",
+    "DamagePoint",
+    "Employee",
+    "InspectionMedia",
+    "MessageTemplate",
+    "OrderCounter",
+    "Payment",
+    "Product",
+    "Service",
+    "ServiceOrder",
+    "ServiceOrderItem",
+    "ServicePrice",
+    "Tenant",
+    "User",
+    "UserSession",
+    "Vehicle",
+    "VehicleType",
+]

@@ -1,0 +1,84 @@
+"""Regras puras da OS: totais, desconto e mudanças de situação permitidas."""
+
+from dataclasses import dataclass
+
+from app.core.errors import Conflict, DomainError
+from app.modules.service_orders.models import OrderStatus, PaymentMethod, PaymentStatus
+
+# Formas de pagamento que movimentam dinheiro (as outras entram com valor zero).
+MONEY_METHODS = (PaymentMethod.CASH, PaymentMethod.PIX, PaymentMethod.DEBIT, PaymentMethod.CREDIT)
+ZERO_METHODS = (PaymentMethod.SUBSCRIPTION, PaymentMethod.LOYALTY, PaymentMethod.PACKAGE)
+
+UNDO_WINDOW_SECONDS = 120  # tempo em que o tablet pode desfazer pronto/pago
+
+
+@dataclass(frozen=True)
+class Line:
+    unit_price_cents: int
+    quantity: int
+
+    @property
+    def total(self) -> int:
+        return self.unit_price_cents * self.quantity
+
+
+def subtotal(lines: list[Line]) -> int:
+    return sum(line.total for line in lines)
+
+
+def check_discount(discount_cents: int, subtotal_cents: int) -> None:
+    if discount_cents < 0:
+        raise DomainError("invalid_discount", "O desconto não pode ser negativo.")
+    if discount_cents > subtotal_cents:
+        raise DomainError("invalid_discount", "O desconto não pode ser maior que o valor da OS.")
+
+
+def check_editable(status: OrderStatus) -> None:
+    if status not in (OrderStatus.IN_PROGRESS, OrderStatus.READY):
+        raise Conflict("not_editable", "Esta OS já foi encerrada e não pode ser alterada.")
+
+
+def check_can_mark_ready(status: OrderStatus) -> None:
+    if status != OrderStatus.IN_PROGRESS:
+        raise Conflict("invalid_transition", "Só uma OS em andamento pode ser marcada como pronta.")
+
+
+def check_can_undo_ready(status: OrderStatus) -> None:
+    if status != OrderStatus.READY:
+        raise Conflict("invalid_transition", "Esta OS não está pronta.")
+
+
+def check_can_pay(status: OrderStatus, payment_status: PaymentStatus) -> None:
+    if status != OrderStatus.READY or payment_status != PaymentStatus.PENDING:
+        raise Conflict("invalid_transition", "Só uma OS pronta e não paga pode ser finalizada.")
+
+
+def check_payment_method(method: PaymentMethod, total_cents: int) -> None:
+    if method in ZERO_METHODS:
+        raise DomainError(
+            "method_unavailable", "Esta forma de pagamento entra numa próxima etapa do sistema."
+        )
+    if total_cents == 0:
+        raise DomainError("zero_total", "OS sem valor: use uma forma de pagamento sem cobrança.")
+
+
+def check_can_settle(status: OrderStatus, payment_status: PaymentStatus) -> None:
+    if status != OrderStatus.DELIVERED or payment_status != PaymentStatus.RECEIVABLE:
+        raise Conflict("invalid_transition", "Esta OS não está em A receber.")
+
+
+def check_can_cancel(status: OrderStatus) -> None:
+    if status not in (OrderStatus.IN_PROGRESS, OrderStatus.READY):
+        raise Conflict(
+            "invalid_transition",
+            "Só OS em andamento ou prontas podem ser canceladas. "
+            "Para OS finalizadas, corrija o pagamento.",
+        )
+
+
+def check_version(current: int, sent: int) -> None:
+    if current != sent:
+        raise Conflict(
+            "stale_version",
+            "Esta OS foi alterada em outro aparelho. A tela foi atualizada; tente de novo.",
+        )

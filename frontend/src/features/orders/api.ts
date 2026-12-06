@@ -1,0 +1,142 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, newKey, unwrap, type ItemIn, type Order, type PaymentMethod, type S } from '@/api/client'
+
+export const keys = {
+  catalog: ['catalog'] as const,
+  employees: (all: boolean) => ['employees', all] as const,
+  board: ['board'] as const,
+  order: (id: string) => ['order', id] as const,
+  dashboard: ['dashboard'] as const,
+}
+
+export const useCatalog = () =>
+  useQuery({ queryKey: keys.catalog, queryFn: () => unwrap(api.GET('/api/catalog')), staleTime: 60_000 })
+
+export const useEmployees = (all = false) =>
+  useQuery({
+    queryKey: keys.employees(all),
+    queryFn: () => unwrap(api.GET('/api/employees', { params: { query: { active_only: !all } } })),
+    staleTime: 60_000,
+  })
+
+export const useBoard = () =>
+  useQuery({
+    queryKey: keys.board,
+    queryFn: () => unwrap(api.GET('/api/orders/board')),
+    refetchInterval: 15_000,
+  })
+
+export const useOrder = (id: string) =>
+  useQuery({
+    queryKey: keys.order(id),
+    queryFn: () => unwrap(api.GET('/api/orders/{order_id}', { params: { path: { order_id: id } } })),
+  })
+
+export const useLookup = (plate: string) =>
+  useQuery({
+    queryKey: ['lookup', plate],
+    queryFn: () => unwrap(api.GET('/api/vehicles/lookup', { params: { query: { plate } } })),
+    enabled: plate.length >= 3,
+    staleTime: 10_000,
+  })
+
+/** Toda ação sobre a OS atualiza a OS, a tela inicial e o painel. */
+function useOrderMutation<V>(fn: (vars: V) => Promise<Order>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (order) => {
+      qc.setQueryData(keys.order(order.id), order)
+      qc.invalidateQueries({ queryKey: keys.board })
+      qc.invalidateQueries({ queryKey: keys.dashboard })
+      qc.invalidateQueries({ queryKey: ['orders'] })
+    },
+    onError: (_e, vars) => {
+      // Conflito de versão: busca a OS atualizada.
+      const id = (vars as { id?: string })?.id
+      if (id) qc.invalidateQueries({ queryKey: keys.order(id) })
+    },
+  })
+}
+
+const path = (id: string) => ({ params: { path: { order_id: id } } })
+
+export function useOrderActions() {
+  const qc = useQueryClient()
+  return {
+    create: useOrderMutation((body: S['OrderCreate']) => unwrap(api.POST('/api/orders', { body }))),
+    ready: useMutation({
+      mutationFn: ({ id, version }: { id: string; version: number }) =>
+        unwrap(api.POST('/api/orders/{order_id}/ready', { ...path(id), body: { version } })),
+      onSuccess: (res) => {
+        qc.setQueryData(keys.order(res.order.id), res.order)
+        qc.invalidateQueries({ queryKey: keys.board })
+      },
+    }),
+    undoReady: useOrderMutation(({ id, version }: { id: string; version: number }) =>
+      unwrap(api.POST('/api/orders/{order_id}/ready/undo', { ...path(id), body: { version } })),
+    ),
+    pay: useOrderMutation(
+      ({ id, version, method, actor }: { id: string; version: number; method: PaymentMethod | 'later'; actor?: string | null }) =>
+        unwrap(
+          api.POST('/api/orders/{order_id}/pay', {
+            ...path(id),
+            body: { version, method, idempotency_key: newKey(), acting_employee_id: actor ?? null },
+          }),
+        ),
+    ),
+    undoPay: useOrderMutation(({ id, version }: { id: string; version: number }) =>
+      unwrap(api.POST('/api/orders/{order_id}/pay/undo', { ...path(id), body: { version } })),
+    ),
+    settle: useOrderMutation(({ id, method }: { id: string; method: PaymentMethod }) =>
+      unwrap(api.POST('/api/orders/{order_id}/settle', { ...path(id), body: { method, idempotency_key: newKey() } })),
+    ),
+    discount: useOrderMutation(
+      ({ id, version, cents, actor }: { id: string; version: number; cents: number; actor?: string | null }) =>
+        unwrap(
+          api.PUT('/api/orders/{order_id}/discount', {
+            ...path(id),
+            body: { version, discount_cents: cents, acting_employee_id: actor ?? null },
+          }),
+        ),
+    ),
+    items: useOrderMutation(({ id, version, items }: { id: string; version: number; items: ItemIn[] }) =>
+      unwrap(api.PUT('/api/orders/{order_id}/items', { ...path(id), body: { version, items } })),
+    ),
+    details: useOrderMutation(
+      ({ id, ...body }: { id: string; version: number; notes: string | null; belongings: string | null; key_tag: string | null }) =>
+        unwrap(api.PUT('/api/orders/{order_id}/details', { ...path(id), body })),
+    ),
+    cancel: useOrderMutation(({ id, reason }: { id: string; reason: string }) =>
+      unwrap(api.POST('/api/orders/{order_id}/cancel', { ...path(id), body: { reason } })),
+    ),
+    requestCancel: useMutation({
+      mutationFn: ({ id, reason, actor }: { id: string; reason: string; actor?: string | null }) =>
+        unwrap(api.POST('/api/orders/{order_id}/cancel-request', { ...path(id), body: { reason, acting_employee_id: actor ?? null } })),
+      onSuccess: (_d, v) => {
+        qc.invalidateQueries({ queryKey: keys.order(v.id) })
+        qc.invalidateQueries({ queryKey: keys.board })
+      },
+    }),
+    addDamage: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; x: number; y: number; description: string; acting_employee_id?: string | null }) =>
+        unwrap(api.POST('/api/orders/{order_id}/damage-points', { ...path(id), body })),
+      onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: keys.order(v.id) }),
+    }),
+    deleteDamage: useMutation({
+      mutationFn: ({ pointId }: { pointId: string; orderId: string }) =>
+        unwrap(api.DELETE('/api/damage-points/{point_id}', { params: { path: { point_id: pointId } } })),
+      onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: keys.order(v.orderId) }),
+    }),
+    deleteMedia: useMutation({
+      mutationFn: ({ mediaId }: { mediaId: string; orderId: string }) =>
+        unwrap(api.DELETE('/api/media/{media_id}', { params: { path: { media_id: mediaId } } })),
+      onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: keys.order(v.orderId) }),
+    }),
+  }
+}
+
+/** Abre o WhatsApp do aparelho com a mensagem pronta. */
+export function openWhatsApp(url: string) {
+  window.open(url, '_blank', 'noopener')
+}

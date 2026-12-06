@@ -1,0 +1,112 @@
+import uuid
+from datetime import date, datetime
+
+from pydantic import EmailStr, Field, model_validator
+
+from app.core.schemas import Schema
+
+
+class CustomerIn(Schema):
+    """Todos os dados são obrigatórios já na entrada (decisão do projeto)."""
+
+    name: str = Field(min_length=2, max_length=120)
+    whatsapp: str = Field(min_length=10, max_length=20)
+    email: EmailStr
+    cpf: str = Field(min_length=11, max_length=14)
+    birth_date: date
+    accepts_marketing: bool = False
+
+
+class VehicleIn(Schema):
+    plate: str | None = Field(default=None, max_length=8)
+    no_plate: bool = False
+    model: str = Field(min_length=1, max_length=60)
+    color: str = Field(min_length=1, max_length=30)
+    vehicle_type_id: uuid.UUID
+
+    @model_validator(mode="after")
+    def _plate_or_flag(self) -> "VehicleIn":
+        if not self.no_plate and not (self.plate and self.plate.strip()):
+            raise ValueError("Informe a placa ou marque 'sem placa'.")
+        return self
+
+
+class VehicleUpdate(Schema):
+    plate: str | None = Field(default=None, max_length=8)
+    model: str = Field(min_length=1, max_length=60)
+    color: str = Field(min_length=1, max_length=30)
+    vehicle_type_id: uuid.UUID
+    customer_id: uuid.UUID | None = None  # troca de dono
+
+
+class VehicleOut(Schema):
+    id: uuid.UUID
+    plate_display: str | None
+    provisional_label: str | None
+    model: str
+    color: str
+    vehicle_type_id: uuid.UUID
+    customer_id: uuid.UUID
+
+
+class CustomerOut(Schema):
+    id: uuid.UUID
+    name: str
+    whatsapp: str
+    email: str
+    cpf: str
+    birth_date: date
+    accepts_marketing: bool
+    created_at: datetime
+
+
+class CustomerStats(Schema):
+    washes: int
+    total_spent_cents: int
+    last_visit: datetime | None
+    receivable_cents: int
+
+
+class CustomerListItem(Schema):
+    id: uuid.UUID
+    name: str
+    whatsapp: str
+    vehicles: list[str]
+    stats: CustomerStats
+
+
+class Suggestion(Schema):
+    service_id: uuid.UUID
+    service_name: str
+    days_since: int
+
+
+class OrderSummary(Schema):
+    id: uuid.UUID
+    number: int
+    created_at: datetime
+    plate: str | None
+    vehicle_model: str
+    total_cents: int
+    status: str
+    payment_status: str
+
+
+class CustomerDetail(Schema):
+    customer: CustomerOut
+    vehicles: list[VehicleOut]
+    stats: CustomerStats
+    orders: list[OrderSummary]
+
+
+class VehicleCard(Schema):
+    """O que o tablet mostra ao digitar uma placa conhecida."""
+
+    vehicle: VehicleOut
+    customer_id: uuid.UUID
+    customer_name: str
+    whatsapp_end: str  # só os 4 últimos dígitos: o tablet não expõe a base
+    last_visit: datetime | None
+    washes: int
+    open_order_number: int | None
+    suggestions: list[Suggestion]

@@ -1,0 +1,18 @@
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, IdMixin, TimestampMixin
+
+
+class Tenant(IdMixin, TimestampMixin, Base):
+    """Um lava-rápido (estabelecimento). Cada um enxerga só os próprios dados."""
+
+    __tablename__ = "tenants"
+
+    name: Mapped[str] = mapped_column(String(120))
+    slug: Mapped[str] = mapped_column(String(60), unique=True)
+    whatsapp: Mapped[str | None] = mapped_column(String(20))
+    cnpj: Mapped[str | None] = mapped_column(String(18))  # texto: aceita o CNPJ alfanumérico
+    address: Mapped[str | None] = mapped_column(String(200))
+    timezone: Mapped[str] = mapped_column(String(40), default="America/Sao_Paulo")
+    google_review_url: Mapped[str | None] = mapped_column(String(300))

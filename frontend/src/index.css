@@ -1,0 +1,75 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Marca: azul água, com um ciano de destaque */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bcd7ff;
+  --color-brand-300: #8ebdff;
+  --color-brand-400: #5899fd;
+  --color-brand-500: #3176f8;
+  --color-brand-600: #1b59ed;
+  --color-brand-700: #1446d6;
+  --color-brand-800: #173aad;
+  --color-brand-900: #193688;
+
+  --color-aqua-400: #22d3ee;
+  --color-aqua-500: #06b6d4;
+
+  /* Cores com significado fixo em todo o app */
+  --color-progress: #1b59ed; /* em andamento */
+  --color-ready: #059669; /* pronto */
+  --color-receivable: #ea580c; /* a receber */
+
+  --color-surface: #f4f7fb;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
+  --shadow-float: 0 12px 40px rgb(15 23 42 / 0.18);
+
+  --animate-pop: pop 180ms ease-out;
+  --animate-up: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes pop {
+    from { transform: scale(0.96); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes up {
+    from { transform: translateY(16px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-surface text-ink antialiased;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Toques rápidos no tablet: sem atraso nem seleção acidental de texto */
+button,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+select {
+  @apply outline-none;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

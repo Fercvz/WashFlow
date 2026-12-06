@@ -1,0 +1,37 @@
+# Sistema completo no seu computador:  docker compose -f infra/docker-compose.yml up --build
+# Depois:  docker compose -f infra/docker-compose.yml exec api python -m app.cli seed-demo
+# Abra http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres_dev
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: ../backend
+    environment:
+      WASHFLOW_DATABASE_URL: postgresql+psycopg://washflow_app:app_dev@db:5432/washflow
+      WASHFLOW_DATABASE_OWNER_URL: postgresql+psycopg://washflow_owner:owner_dev@db:5432/washflow
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ../frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  db:
+  storage:

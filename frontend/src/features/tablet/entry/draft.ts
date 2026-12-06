@@ -1,0 +1,89 @@
+import type { VehicleCard } from '@/api/client'
+import type { DamageMark } from '@/features/orders/CarDiagram'
+import { isValidPlate } from '@/lib/plate'
+
+export type PhotoDraft = { blob: Blob; preview: string; angle: string; fileName: string; isVideo: boolean }
+
+export type Draft = {
+  plate: string
+  noPlate: boolean
+  card: VehicleCard | null
+  vehicle: { vehicle_type_id: string; model: string; color: string }
+  customer: {
+    name: string
+    whatsapp: string
+    email: string
+    cpf: string
+    birth_date: string
+    accepts_marketing: boolean
+  }
+  services: string[]
+  products: Record<string, number>
+  photos: PhotoDraft[]
+  damages: DamageMark[]
+  belongings: string
+  key_tag: string
+  notes: string
+}
+
+export const emptyDraft = (): Draft => ({
+  plate: '',
+  noPlate: false,
+  card: null,
+  vehicle: { vehicle_type_id: '', model: '', color: '' },
+  customer: { name: '', whatsapp: '', email: '', cpf: '', birth_date: '', accepts_marketing: true },
+  services: [],
+  products: {},
+  photos: [],
+  damages: [],
+  belongings: '',
+  key_tag: '',
+  notes: '',
+})
+
+const digits = (s: string) => s.replace(/\D/g, '')
+
+export function cpfValid(raw: string): boolean {
+  const cpf = digits(raw)
+  if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false
+  for (const size of [9, 10]) {
+    let total = 0
+    for (let i = 0; i < size; i++) total += Number(cpf[i]) * (size + 1 - i)
+    if (((total * 10) % 11) % 10 !== Number(cpf[size])) return false
+  }
+  return true
+}
+
+/** O que ainda falta para seguir do passo da placa (mensagens curtas para o tablet). */
+export function plateStepMissing(d: Draft): string[] {
+  if (d.card) return d.card.open_order_number ? ['Este carro já está no pátio'] : []
+  const miss: string[] = []
+  if (!d.noPlate && !isValidPlate(d.plate)) miss.push('placa')
+  if (!d.vehicle.vehicle_type_id) miss.push('tipo')
+  if (!d.vehicle.model.trim()) miss.push('modelo')
+  if (!d.vehicle.color.trim()) miss.push('cor')
+  const c = d.customer
+  if (c.name.trim().length < 2) miss.push('nome')
+  if (![10, 11, 12, 13].includes(digits(c.whatsapp).length)) miss.push('WhatsApp')
+  if (!/^\S+@\S+\.\S+$/.test(c.email.trim())) miss.push('e-mail')
+  if (!cpfValid(c.cpf)) miss.push('CPF')
+  if (!c.birth_date) miss.push('aniversário')
+  return miss
+}
+
+export const vehicleTypeOf = (d: Draft) => d.card?.vehicle.vehicle_type_id ?? d.vehicle.vehicle_type_id
+
+export function maskCpf(raw: string) {
+  const d = digits(raw).slice(0, 11)
+  return d
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2')
+}
+
+export function maskPhone(raw: string) {
+  const d = digits(raw).slice(0, 11)
+  if (d.length <= 2) return d
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`
+  return `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`
+}

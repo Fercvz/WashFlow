@@ -1,0 +1,196 @@
+import clsx from 'clsx'
+import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { newKey, type ItemIn } from '@/api/client'
+import { useCatalog, useEmployees, useOrderActions } from '@/features/orders/api'
+import { useUploads } from '@/features/orders/uploads'
+import { money } from '@/lib/format'
+import { Button } from '@/shared/ui/Button'
+import { PageLoader } from '@/shared/ui/primitives'
+import { useToast } from '@/shared/ui/Toast'
+import { emptyDraft, plateStepMissing, vehicleTypeOf, type Draft } from './draft'
+import { StepPhotos } from './StepPhotos'
+import { StepPlate } from './StepPlate'
+import { StepServices } from './StepServices'
+
+const STEPS = ['Placa', 'Serviços', 'Fotos', 'Quem atende']
+const COLORS = ['bg-sky-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-teal-500', 'bg-indigo-500']
+
+/** Entrada do carro em 4 telas. O último toque (quem atende) já salva a OS. */
+export function EntryWizard() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const catalog = useCatalog()
+  const employees = useEmployees()
+  const actions = useOrderActions()
+  const uploads = useUploads()
+  const [step, setStep] = useState(0)
+  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const key = useRef(newKey()) // a mesma chave em reenvios: nunca duas OS
+  const set = useCallback((fn: (d: Draft) => Draft) => setDraft(fn), [])
+
+  const typeId = vehicleTypeOf(draft)
+  const total = useMemo(() => {
+    if (!catalog.data) return 0
+    const services = draft.services.reduce(
+      (sum, id) => sum + (catalog.data.services.find((s) => s.id === id)?.prices[typeId] ?? 0),
+      0,
+    )
+    const products = Object.entries(draft.products).reduce(
+      (sum, [id, q]) => sum + (catalog.data.products.find((p) => p.id === id)?.price_cents ?? 0) * q,
+      0,
+    )
+    return services + products
+  }, [catalog.data, draft.services, draft.products, typeId])
+
+  if (catalog.isLoading || employees.isLoading || !catalog.data) return <PageLoader />
+
+  const missing = plateStepMissing(draft)
+  const canNext = step === 0 ? missing.length === 0 : step === 1 ? draft.services.length > 0 : true
+
+  const submit = async (employeeId: string) => {
+    const items: ItemIn[] = [
+      ...draft.services.map((id) => ({ kind: 'service' as const, service_id: id, quantity: 1 })),
+      ...Object.entries(draft.products)
+        .filter(([, q]) => q > 0)
+        .map(([id, q]) => ({ kind: 'product' as const, product_id: id, quantity: q })),
+    ]
+    const base = {
+      idempotency_key: key.current,
+      items,
+      employee_id: employeeId,
+      notes: draft.notes || null,
+      belongings: draft.belongings || null,
+      key_tag: draft.key_tag || null,
+    }
+    const body = draft.card
+      ? { ...base, vehicle_id: draft.card.vehicle.id }
+      : {
+          ...base,
+          customer: { ...draft.customer, whatsapp: draft.customer.whatsapp, birth_date: draft.customer.birth_date },
+          vehicle: {
+            plate: draft.noPlate ? null : draft.plate,
+            no_plate: draft.noPlate,
+            ...draft.vehicle,
+          },
+        }
+    try {
+      const order = await actions.create.mutateAsync(body)
+      if (draft.photos.length) {
+        uploads.enqueue(
+          order.id,
+          draft.photos.map((p) => ({ blob: p.blob, fileName: p.fileName, angle: p.angle, actor: employeeId, preview: p.preview })),
+        )
+      }
+      for (const d of draft.damages) {
+        await actions.addDamage.mutateAsync({ id: order.id, x: d.x, y: d.y, description: d.description, acting_employee_id: employeeId })
+      }
+      toast.success(`OS ${order.number} aberta: ${order.plate} · ${order.vehicle_model}.`)
+      navigate('/patio', { replace: true })
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+
+  return (
+    <div className="flex min-h-[calc(100vh-68px)] flex-col">
+      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-5 py-4 backdrop-blur lg:px-8">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-4">
+          <button
+            onClick={() => navigate('/patio')}
+            className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-line"
+            aria-label="Cancelar entrada"
+          >
+            <X className="size-6" />
+          </button>
+          <ol className="flex flex-1 items-center gap-2">
+            {STEPS.map((label, i) => (
+              <li key={label} className="flex flex-1 items-center gap-2">
+                <span
+                  className={clsx(
+                    'grid size-9 shrink-0 place-items-center rounded-full text-base font-bold transition',
+                    i < step ? 'bg-ready text-white' : i === step ? 'bg-brand-600 text-white ring-4 ring-brand-100' : 'bg-slate-200 text-slate-500',
+                  )}
+                >
+                  {i < step ? <Check className="size-5" strokeWidth={3} /> : i + 1}
+                </span>
+                <span className={clsx('hidden font-semibold md:block', i === step ? 'text-ink' : 'text-slate-400')}>{label}</span>
+                {i < STEPS.length - 1 && <span className={clsx('h-0.5 flex-1 rounded', i < step ? 'bg-ready' : 'bg-slate-200')} />}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-[1400px] flex-1 px-5 py-6 lg:px-8">
+        {step === 0 && <StepPlate draft={draft} set={set} types={catalog.data.vehicle_types} />}
+        {step === 1 && (
+          <StepServices
+            catalog={catalog.data}
+            vehicleTypeId={typeId}
+            card={draft.card}
+            selected={draft.services}
+            products={draft.products}
+            onToggle={(id) =>
+              set((d) => ({ ...d, services: d.services.includes(id) ? d.services.filter((s) => s !== id) : [...d.services, id] }))
+            }
+            onProduct={(id, qty) => set((d) => ({ ...d, products: { ...d.products, [id]: qty } }))}
+          />
+        )}
+        {step === 2 && <StepPhotos draft={draft} set={set} />}
+        {step === 3 && (
+          <div className="mx-auto max-w-3xl">
+            <h2 className="text-center text-3xl font-extrabold">Quem vai atender?</h2>
+            <p className="mt-2 text-center text-lg text-muted">Toque no seu nome para abrir a OS.</p>
+            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {(employees.data ?? []).map((e, i) => (
+                <button
+                  key={e.id}
+                  onClick={() => submit(e.id)}
+                  disabled={actions.create.isPending}
+                  className="flex h-36 flex-col items-center justify-center gap-3 rounded-3xl bg-white text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50"
+                >
+                  <span className={clsx('grid size-16 place-items-center rounded-full text-2xl text-white', COLORS[i % COLORS.length])}>
+                    {e.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  {e.name}
+                </button>
+              ))}
+            </div>
+            {!employees.data?.length && (
+              <p className="mt-8 rounded-2xl bg-amber-50 p-5 text-center text-lg text-amber-800">
+                Nenhum funcionário cadastrado. Peça ao dono para cadastrar em Ajustes › Funcionários.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="sticky bottom-0 z-20 border-t border-line bg-white/95 px-5 py-4 backdrop-blur lg:px-8">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-4">
+          {step > 0 && (
+            <Button variant="secondary" size="lg" onClick={() => setStep(step - 1)} icon={<ArrowLeft className="size-5" />}>
+              Voltar
+            </Button>
+          )}
+          <div className="flex-1 text-center">
+            {step === 0 && missing.length > 0 && (draft.plate.length >= 7 || draft.noPlate) && (
+              <p className="font-medium text-muted">Falta: {missing.join(', ')}</p>
+            )}
+            {step >= 1 && (
+              <p className="text-lg">
+                Total <span className="tabular ml-2 text-3xl font-extrabold">{money(total)}</span>
+              </p>
+            )}
+          </div>
+          {step < 3 && (
+            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className="flex-row-reverse">
+              {step === 2 ? (draft.photos.length || draft.damages.length ? 'Continuar' : 'Pular fotos') : 'Continuar'}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

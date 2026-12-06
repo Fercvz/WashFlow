@@ -15,7 +15,7 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 | 2 · No lava-rápido | Servidores, link do cliente, serviço extra, uso real | **Código pronto; falta pôr no ar** |
 | 3 · Agendamento | Pedido com aceite, avisos, lembretes | **Código pronto** (falta uso real) |
 | 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | **Código pronto** (falta uso real) |
-| 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | Pendente |
+| 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | **Código pronto** (falta uso real) |
 | 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | Pendente |
 
 ## Como cada história é entregue
@@ -202,6 +202,25 @@ promoção juntos) e cartela de fidelidade correta para 10 clientes conferidos �
 ## Incremento 5 — Inteligência e campanhas
 
 **Objetivo:** transformar os dados acumulados em decisões e vendas.
+
+**Situação:** código pronto e testado (`tests/test_insights.py` e regras em `tests/test_rules.py`).
+Telas: **Números** no painel do dono (Indicadores e Campanhas) e as Ações do dia em **Hoje**.
+Roteiro de teste no aparelho: [roteiro-de-teste-incremento-5.md](roteiro-de-teste-incremento-5.md).
+Decisões tomadas na implementação:
+- Período padrão: últimos 30 dias, comparado com os 30 dias anteriores; atalhos de 7 dias, este mês
+  e mês passado, ou datas à mão (até 1 ano).
+- "Voltou" = nova visita em até 60 dias depois da primeira visita do período; quem ainda não teve
+  60 dias para voltar (e não voltou) fica fora da conta. Inativo = sem visita há mais de 60 dias.
+- O retorno da campanha conta quem teve visita em até 30 dias depois da mensagem enviada.
+- A lista de quem recebe a campanha é fixada ao criar; só entra quem aceitou promoções. O envio é
+  um a um: o toque abre o WhatsApp e marca como enviado (tocar de novo não muda a hora).
+- Ações do dia novas: pedidos de horário, mensalidades atrasadas, lembrete de retorno (passou do
+  intervalo de costume do cliente + 3 dias, ou 30 dias para quem veio uma vez; até 90 dias),
+  prêmio perto (falta 1 lavagem) e candidato a plano (3 lavagens em 60 dias, sem assinatura,
+  só quando existe plano ativo). Depois do contato a sugestão some por 14 dias (`contact_logs`).
+  Lembrete de retorno e oferta de plano só para quem aceitou promoções.
+- Indicadores e campanhas são do dono; o atendente vê as Ações do dia e pode enviar campanhas já
+  criadas.
 
 ### Histórias
 

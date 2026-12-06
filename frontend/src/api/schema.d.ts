@@ -1709,10 +1709,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Indicators
+         * @description Padrão: os últimos 30 dias, comparados com os 30 dias anteriores.
+         */
+        get: operations["indicators_api_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actions */
+        get: operations["actions_api_insights_actions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/actions/contacted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contacted
+         * @description O atendente mandou a mensagem: a sugestão some por 14 dias.
+         */
+        post: operations["contacted_api_insights_actions_contacted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_campaigns_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Campaigns */
+        get: operations["list_campaigns_api_campaigns_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_campaigns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Campaign */
+        get: operations["get_campaign_api_campaigns__campaign_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/recipients/{recipient_id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Sent */
+        post: operations["mark_sent_api_campaigns__campaign_id__recipients__recipient_id__sent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActionItem */
+        ActionItem: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Detail */
+            detail: string;
+            /** Whatsapp Url */
+            whatsapp_url: string;
+        };
+        /** ActionsOut */
+        ActionsOut: {
+            /** Return Reminders */
+            return_reminders: components["schemas"]["ActionItem"][];
+            /** Near Reward */
+            near_reward: components["schemas"]["ActionItem"][];
+            /** Subscription Candidates */
+            subscription_candidates: components["schemas"]["ActionItem"][];
+        };
         /** ActiveIn */
         ActiveIn: {
             /** Active */
@@ -1841,6 +1992,29 @@ export interface components {
          * @enum {string}
          */
         AppointmentStatus: "requested" | "confirmed" | "rejected" | "expired" | "cancelled" | "arrived" | "no_show";
+        /** AudienceMember */
+        AudienceMember: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Name */
+            name: string;
+            /** Washes */
+            washes: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Last Visit */
+            last_visit: string | null;
+        };
+        /** AudienceOut */
+        AudienceOut: {
+            /** Count */
+            count: number;
+            /** Sample */
+            sample: components["schemas"]["AudienceMember"][];
+        };
         /**
          * BenefitsOut
          * @description O que o cliente tem para usar: aparece na entrada e no pagamento.
@@ -1879,6 +2053,83 @@ export interface components {
             /** Token */
             token: string;
             appointment: components["schemas"]["PublicAppointmentOut"];
+        };
+        /** CampaignDetail */
+        CampaignDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Message */
+            message: string;
+            filters: components["schemas"]["CampaignFilterIO"];
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Recipients */
+            recipients: number;
+            /** Sent */
+            sent: number;
+            /** Returned */
+            returned: number;
+            /** People */
+            people: components["schemas"]["RecipientOut"][];
+        };
+        /** CampaignFilterIO */
+        CampaignFilterIO: {
+            /** Min Washes */
+            min_washes?: number | null;
+            /** Min Spent Cents */
+            min_spent_cents?: number | null;
+            /** Visited From */
+            visited_from?: string | null;
+            /** Visited To */
+            visited_to?: string | null;
+            /** Inactive Days */
+            inactive_days?: number | null;
+            /** Birthday Within Days */
+            birthday_within_days?: number | null;
+        };
+        /** CampaignIn */
+        CampaignIn: {
+            /** Name */
+            name: string;
+            /** Message */
+            message: string;
+            filters: components["schemas"]["CampaignFilterIO"];
+        };
+        /** CampaignOut */
+        CampaignOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Message */
+            message: string;
+            filters: components["schemas"]["CampaignFilterIO"];
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Recipients */
+            recipients: number;
+            /** Sent */
+            sent: number;
+            /** Returned */
+            returned: number;
         };
         /** CancelIn */
         CancelIn: {
@@ -2014,6 +2265,16 @@ export interface components {
             /** Due Day */
             due_day: number;
         };
+        /** ContactIn */
+        ContactIn: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Kind */
+            kind: string;
+        };
         /** CustomerDetail */
         CustomerDetail: {
             customer: components["schemas"]["CustomerOut"];
@@ -2142,6 +2403,20 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** CustomerRank */
+        CustomerRank: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Name */
+            name: string;
+            /** Washes */
+            washes: number;
+            /** Spent Cents */
+            spent_cents: number;
         };
         /** CustomerStats */
         CustomerStats: {
@@ -2415,6 +2690,43 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InsightsOut */
+        InsightsOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Previous Start
+             * Format: date
+             */
+            previous_start: string;
+            /**
+             * Previous End
+             * Format: date
+             */
+            previous_end: string;
+            current: components["schemas"]["Numbers"];
+            previous: components["schemas"]["Numbers"];
+            /** Top Services */
+            top_services: components["schemas"]["ServiceRank"][];
+            /** By Vehicle Type */
+            by_vehicle_type: components["schemas"]["TypeTotal"][];
+            /** Heatmap */
+            heatmap: number[][];
+            /** Top Customers */
+            top_customers: components["schemas"]["CustomerRank"][];
+            /** Inactive Customers */
+            inactive_customers: number;
+            /** Active Subscriptions */
+            active_subscriptions: number;
+        };
         /** ItemIn */
         ItemIn: {
             kind: components["schemas"]["ItemKind"];
@@ -2570,6 +2882,49 @@ export interface components {
             amount_cents: number;
             /** Count */
             count: number;
+        };
+        /** Numbers */
+        Numbers: {
+            /** Revenue Cents */
+            revenue_cents: number;
+            /** Order Revenue Cents */
+            order_revenue_cents: number;
+            /** Recurring Revenue Cents */
+            recurring_revenue_cents: number;
+            /** Washes */
+            washes: number;
+            /** Average Ticket Cents */
+            average_ticket_cents: number;
+            /** New Customers */
+            new_customers: number;
+            /** Returning Customers */
+            returning_customers: number;
+            /** Return Rate Pct */
+            return_rate_pct: number | null;
+            /** Average Interval Days */
+            average_interval_days: number | null;
+            /** Average Service Minutes */
+            average_service_minutes: number | null;
+            /** Discounts Cents */
+            discounts_cents: number;
+            /** Extras Count */
+            extras_count: number;
+            /** Extras Cents */
+            extras_cents: number;
+            /** Appointments */
+            appointments: number;
+            /** No Shows */
+            no_shows: number;
+            /** Subscription Washes */
+            subscription_washes: number;
+            /** Package Washes */
+            package_washes: number;
+            /** Loyalty Rewards */
+            loyalty_rewards: number;
+            /** Campaign Messages */
+            campaign_messages: number;
+            /** Campaign Returns */
+            campaign_returns: number;
         };
         /** Ok */
         Ok: {
@@ -3311,6 +3666,29 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** RecipientOut */
+        RecipientOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Name */
+            name: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Sent By */
+            sent_by: string | null;
+            /** Returned */
+            returned: boolean;
+            /** Whatsapp Url */
+            whatsapp_url: string;
+        };
         /** ReferralRewardOut */
         ReferralRewardOut: {
             /**
@@ -3411,6 +3789,20 @@ export interface components {
             prices: {
                 [key: string]: number;
             };
+        };
+        /** ServiceRank */
+        ServiceRank: {
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+            /** Amount Cents */
+            amount_cents: number;
         };
         /** SettingsIO */
         SettingsIO: {
@@ -3606,6 +3998,15 @@ export interface components {
             whatsapp: string | null;
             /** Timezone */
             timezone: string;
+        };
+        /** TypeTotal */
+        TypeTotal: {
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Count */
+            count: number;
         };
         /** UnsubscribeIn */
         UnsubscribeIn: {
@@ -7191,6 +7592,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    indicators_api_insights_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actions_api_insights_actions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionsOut"];
+                };
+            };
+        };
+    };
+    contacted_api_insights_actions_contacted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_campaigns_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignFilterIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_campaigns_api_campaigns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"][];
+                };
+            };
+        };
+    };
+    create_api_campaigns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaign_api_campaigns__campaign_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_sent_api_campaigns__campaign_id__recipients__recipient_id__sent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                recipient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

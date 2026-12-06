@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, unwrap } from '@/api/client'
 import { useMe } from '@/features/auth/useMe'
+import { DailyActions, useDailyActionCount } from '@/features/insights/DailyActions'
 import { keys } from '@/features/orders/api'
 import { money, PAYMENT_LABELS, timeAgo } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -35,6 +36,7 @@ export function TodayPage() {
     queryKey: ['orders', 'receivable'],
     queryFn: () => unwrap(api.GET('/api/orders', { params: { query: { payment_status: 'receivable', limit: 20 } } })),
   })
+  const extraActions = useDailyActionCount()
   const board = useQuery({ queryKey: keys.board, queryFn: () => unwrap(api.GET('/api/orders/board')), refetchInterval: 30_000 })
   const decide = useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
@@ -52,7 +54,7 @@ export function TodayPage() {
   const d = dash.data
   const maxDay = Math.max(1, ...d.last_7_days.map((x) => x.revenue_cents))
   const ready = board.data?.ready ?? []
-  const actionsCount = (cancels.data?.length ?? 0) + (receivables.data?.length ?? 0) + ready.length
+  const actionsCount = (cancels.data?.length ?? 0) + (receivables.data?.length ?? 0) + ready.length + extraActions
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
@@ -103,6 +105,7 @@ export function TodayPage() {
                 </div>
               </Card>
             ))}
+            <DailyActions />
             {receivables.data?.map((o) => (
               <Link key={o.id} to={`/painel/os/${o.id}`}>
                 <Card className="flex items-center gap-4 p-4 transition hover:ring-orange-200">

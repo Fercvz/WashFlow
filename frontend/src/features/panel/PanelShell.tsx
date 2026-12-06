@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { CalendarDays, ClipboardList, Crown, Home, LogOut, MonitorSmartphone, Settings, Users } from 'lucide-react'
+import { BarChart3, CalendarDays, ClipboardList, Crown, Home, LogOut, MonitorSmartphone, Settings, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { useLogout, useMe } from '@/features/auth/useMe'
+import { isOwner, useLogout, useMe } from '@/features/auth/useMe'
 import { Logo } from '@/shared/ui/primitives'
 import { PushButton } from '@/features/notifications/PushButton'
 
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/painel/ordens', label: 'Ordens', icon: ClipboardList },
   { to: '/painel/clientes', label: 'Clientes', icon: Users },
   { to: '/painel/clube', label: 'Clube', icon: Crown },
+  { to: '/painel/numeros', label: 'Números', icon: BarChart3, ownerOnly: true },
   { to: '/painel/ajustes', label: 'Ajustes', icon: Settings },
 ]
 
@@ -18,6 +19,8 @@ const NAV = [
 export function PanelShell() {
   const { data: me } = useMe()
   const logout = useLogout()
+  // Indicadores e campanhas são do dono.
+  const nav = NAV.filter((n) => !n.ownerOnly || isOwner(me))
   return (
     <div className="min-h-full lg:grid lg:grid-cols-[260px_1fr]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-white px-4 py-6 lg:flex">
@@ -26,7 +29,7 @@ export function PanelShell() {
           <p className="mt-3 truncate text-sm font-semibold text-slate-500">{me?.tenant.name}</p>
         </div>
         <nav className="mt-8 flex flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -75,14 +78,16 @@ export function PanelShell() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+      <nav
+        style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}
+        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              clsx('flex h-16 flex-col items-center justify-center gap-1 text-xs font-semibold', isActive ? 'text-brand-600' : 'text-slate-500')
+              clsx('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold sm:text-xs', isActive ? 'text-brand-600' : 'text-slate-500')
             }
           >
             <Icon className="size-6" /> {label}

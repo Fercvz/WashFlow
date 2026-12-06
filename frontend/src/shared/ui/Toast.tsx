@@ -10,10 +10,12 @@ type Toast = {
   text: string
   undo?: () => void
   action?: ToastAction
+  /** Avisos com a mesma etiqueta (ex.: a mesma OS) se substituem: só vale o último "Desfazer". */
+  tag?: string
 }
 
 type ToastApi = {
-  success: (text: string, undo?: () => void, action?: ToastAction) => void
+  success: (text: string, undo?: () => void, action?: ToastAction, tag?: string) => void
   error: (text: string) => void
 }
 
@@ -29,14 +31,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (toast: Omit<Toast, 'id'>) => {
       const id = ++seq.current
-      setToasts((all) => [...all.slice(-2), { ...toast, id }])
+      setToasts((all) => [...all.filter((t) => !toast.tag || t.tag !== toast.tag).slice(-2), { ...toast, id }])
       setTimeout(() => remove(id), toast.action ? 12000 : toast.undo ? 7000 : toast.kind === 'error' ? 6000 : 3500)
     },
     [remove],
   )
 
   const api: ToastApi = {
-    success: (text, undo, action) => push({ kind: 'success', text, undo, action }),
+    success: (text, undo, action, tag) => push({ kind: 'success', text, undo, action, tag }),
     error: (text) => push({ kind: 'error', text }),
   }
 

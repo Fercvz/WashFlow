@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import select
 
+import app.models  # noqa: F401  (registra todas as tabelas antes de gravar)
 from app.core import totp
 from app.core.db import SessionLocal, set_tenant
 from app.core.security import hash_password

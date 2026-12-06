@@ -3,6 +3,7 @@ import { Gift, Package, Repeat } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { newKey, type S } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
+import { isoDate } from '@/features/insights/api'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Badge, Card, Field, SectionTitle } from '@/shared/ui/primitives'
@@ -149,7 +150,7 @@ function SubscribeSheet({ open, vehicles, onClose }: { open: boolean; vehicles: 
   const { data: me } = useMe()
   const actions = useRecurringActions()
   const toast = useToast()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = isoDate(new Date())
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? '')
   const [planId, setPlanId] = useState('')
   const [start, setStart] = useState(today)

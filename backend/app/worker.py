@@ -13,6 +13,7 @@ from types import FrameType
 
 from sqlalchemy import select
 
+import app.models  # noqa: F401  (registra todas as tabelas antes de gravar)
 from app.core.db import SessionLocal, set_tenant
 from app.core.monitoring import init_sentry
 from app.modules.notifications import repository as repo

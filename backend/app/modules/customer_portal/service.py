@@ -24,6 +24,7 @@ from app.modules.customer_portal.schemas import (
 from app.modules.customers import repository as customers_repo
 from app.modules.customers import rules as customer_rules
 from app.modules.customers.models import Customer
+from app.modules.recurring import service as recurring
 from app.modules.service_orders import repository as orders_repo
 from app.modules.service_orders.models import ItemKind, OrderStatus, PaymentStatus
 from app.modules.service_orders.schemas import DamageOut
@@ -110,6 +111,8 @@ def view(db: Session, tenant: Tenant, customer: Customer) -> PortalOut:
         for o in orders
     ]
     delivered = [o for o in orders if o.status == OrderStatus.DELIVERED]
+    card = recurring.loyalty_card(db, customer.id)
+    referral = recurring.loyalty_of(db).referral_discount_cents
     return PortalOut(
         shop=PortalShop(
             name=tenant.name,
@@ -149,6 +152,9 @@ def view(db: Session, tenant: Tenant, customer: Customer) -> PortalOut:
         orders=portal_orders,
         washes=len(delivered),
         spent_cents=sum(o.total_cents for o in delivered if o.payment_status == PaymentStatus.PAID),
+        loyalty=card if card.enabled else None,
+        referral_code=recurring.referral_code(db, customer.id) if referral > 0 else None,
+        referral_discount_cents=referral,
     )
 
 

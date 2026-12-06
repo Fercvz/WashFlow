@@ -23,6 +23,7 @@ from app.modules.messaging.rules import (
     whatsapp_link,
 )
 from app.modules.notifications import service as notifications
+from app.modules.recurring import service as recurring
 from app.modules.scheduling import repository as repo
 from app.modules.scheduling import rules
 from app.modules.scheduling.models import (
@@ -278,6 +279,8 @@ def book(
         )
         expires_at = min(expires_at, starts)
 
+    subtotal = sum(i.price_cents for i in items)
+    promo = recurring.promotion_discount(db, tenant.id, starts, subtotal)
     appt = Appointment(
         id=uuid.uuid4(),
         idempotency_key=data.idempotency_key,
@@ -295,7 +298,9 @@ def book(
         plate=plate_display,
         vehicle_model=(data.vehicle_model or "").strip() or (vehicle.model if vehicle else None),
         notes=(data.notes or "").strip() or None,
-        total_cents=sum(i.price_cents for i in items),
+        total_cents=subtotal - (promo[1] if promo else 0),
+        discount_cents=promo[1] if promo else 0,
+        discount_label=promo[0] if promo else None,
         created_by=actor,
         decided_by=None if online else actor,
         decided_at=None if online else now,
@@ -492,6 +497,8 @@ def public_view(db: Session, tenant: Tenant, appt: Appointment) -> PublicAppoint
         plate=appt.plate,
         services=[AppointmentItemOut.model_validate(i) for i in repo.items_of(db, [appt.id])],
         total_cents=appt.total_cents,
+        discount_cents=appt.discount_cents,
+        discount_label=appt.discount_label,
         reject_reason=appt.reject_reason,
         suggestion=appt.suggestion,
         can_cancel=can_cancel,

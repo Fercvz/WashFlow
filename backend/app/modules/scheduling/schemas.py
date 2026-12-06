@@ -74,6 +74,8 @@ class AppointmentOut(Schema):
     vehicle_model: str | None
     notes: str | None
     total_cents: int
+    discount_cents: int
+    discount_label: str | None
     items: list[AppointmentItemOut]
     created_at: datetime
     created_by: str
@@ -162,6 +164,8 @@ class PublicAppointmentOut(Schema):
     plate: str | None
     services: list[AppointmentItemOut]
     total_cents: int
+    discount_cents: int
+    discount_label: str | None
     reject_reason: str | None
     suggestion: str | None
     can_cancel: bool

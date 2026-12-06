@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, case, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog.models import Service
@@ -12,6 +12,7 @@ from app.modules.customers.models import Customer, Vehicle
 from app.modules.service_orders.models import (
     ItemKind,
     OrderStatus,
+    Payment,
     PaymentStatus,
     ServiceOrder,
     ServiceOrderItem,
@@ -47,7 +48,8 @@ def stats_query() -> Select[tuple[uuid.UUID, int, int, datetime | None, int]]:
                     case(
                         (
                             ServiceOrder.payment_status == PaymentStatus.PAID,
-                            ServiceOrder.total_cents,
+                            # O que foi recebido: lavagem de assinatura/pacote/fidelidade = 0.
+                            func.coalesce(Payment.amount_cents, ServiceOrder.total_cents),
                         ),
                         else_=0,
                     )
@@ -68,6 +70,7 @@ def stats_query() -> Select[tuple[uuid.UUID, int, int, datetime | None, int]]:
                 0,
             ),
         )
+        .outerjoin(Payment, and_(Payment.order_id == ServiceOrder.id, Payment.voided_at.is_(None)))
         .where(_COUNTED)
         .group_by(ServiceOrder.customer_id)
     )

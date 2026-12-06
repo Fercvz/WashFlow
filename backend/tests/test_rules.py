@@ -99,8 +99,10 @@ def test_transitions() -> None:
         o.check_can_pay(OrderStatus.IN_PROGRESS, PaymentStatus.PENDING)
     with pytest.raises(DomainError):
         o.check_can_cancel(OrderStatus.DELIVERED)
+    # Formas sem cobrança são conferidas pela receita recorrente (incremento 4).
+    o.check_payment_method(PaymentMethod.SUBSCRIPTION, 7000)
     with pytest.raises(DomainError):
-        o.check_payment_method(PaymentMethod.SUBSCRIPTION, 7000)
+        o.check_payment_method(PaymentMethod.PIX, 0)
 
 
 # ---- Incremento 2 ----------------------------------------------------------------------
@@ -275,3 +277,71 @@ def test_hours_validation() -> None:
     ):
         with pytest.raises(DomainError):
             ag.check_hours(bad)
+
+
+# ---- Receita recorrente (incremento 4) --------------------------------------------------
+
+
+def test_subscription_due_dates_and_cycle() -> None:
+    from app.modules.recurring import rules as r
+
+    start = date(2026, 1, 15)
+    assert r.due_dates(start, 10, date(2026, 3, 20)) == [
+        date(2026, 1, 15),
+        date(2026, 2, 10),
+        date(2026, 3, 10),
+    ]
+    assert r.cycle_bounds(start, 10, date(2026, 1, 20)) == (date(2026, 1, 15), date(2026, 2, 10))
+    assert r.cycle_bounds(start, 10, date(2026, 2, 20)) == (date(2026, 2, 10), date(2026, 3, 10))
+    assert r.cycle_bounds(date(2026, 12, 5), 5, date(2026, 12, 31)) == (
+        date(2026, 12, 5),
+        date(2027, 1, 5),
+    )
+
+
+def test_subscription_late_only_the_day_after_due() -> None:
+    from app.modules.recurring import rules as r
+
+    active = r.SubscriptionStatus.ACTIVE
+    due = [date(2026, 3, 10)]
+    assert r.subscription_state(active, due, date(2026, 3, 10)) == r.SubscriptionState.OK
+    assert r.subscription_state(active, due, date(2026, 3, 11)) == r.SubscriptionState.OVERDUE
+    with pytest.raises(DomainError):
+        r.check_subscription_use(r.SubscriptionState.OVERDUE, 0, None)
+    with pytest.raises(DomainError):
+        r.check_subscription_use(r.SubscriptionState.OK, 4, 4)
+    r.check_subscription_use(r.SubscriptionState.OK, 99, None)  # ilimitado
+
+
+def test_covered_only_when_every_item_is_included() -> None:
+    from app.modules.recurring import rules as r
+
+    r.check_covered(["a"], False, {"a", "b"}, "plano")
+    for services, products in ((["a", "c"], False), (["a"], True), ([], False)):
+        with pytest.raises(DomainError):
+            r.check_covered(services, products, {"a", "b"}, "plano")
+
+
+def test_stamps_only_for_paid_or_package_washes() -> None:
+    from app.modules.recurring import rules as r
+
+    counted = {"wash"}
+    assert r.earns_stamp(True, None, {"wash"}, counted)
+    assert r.earns_stamp(True, "package", {"wash"}, counted)
+    assert not r.earns_stamp(True, "subscription", {"wash"}, counted)
+    assert not r.earns_stamp(True, "loyalty", {"wash"}, counted)
+    assert not r.earns_stamp(True, None, {"polish"}, counted)
+    assert not r.earns_stamp(False, None, {"wash"}, counted)
+
+
+def test_best_promotion_by_weekday_and_time() -> None:
+    from app.modules.recurring import rules as r
+
+    tuesday_morning = r.Promo("1", "Terça", 0b10, time(8), time(12), 20)
+    weekdays = r.Promo("2", "Semana", 0b11111, time(8), time(18), 10)
+    tue_9 = datetime(2026, 12, 8, 9, tzinfo=SP)
+    assert r.best_promotion([tuesday_morning, weekdays], tue_9, 7000) == (tuesday_morning, 1400)
+    tue_14 = datetime(2026, 12, 8, 14, tzinfo=SP)
+    assert r.best_promotion([tuesday_morning, weekdays], tue_14, 7000) == (weekdays, 700)
+    sunday = datetime(2026, 12, 13, 9, tzinfo=SP)
+    assert r.best_promotion([tuesday_morning, weekdays], sunday, 7000) is None

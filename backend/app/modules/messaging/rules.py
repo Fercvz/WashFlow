@@ -9,6 +9,7 @@ THANKS = "thanks"
 APPT_CONFIRMED = "appointment_confirmed"
 APPT_REJECTED = "appointment_rejected"
 APPT_REMINDER = "appointment_reminder"
+SUBSCRIPTION_DUE = "subscription_due"
 
 DEFAULT_TEMPLATES: dict[str, str] = {
     READY: (
@@ -43,6 +44,11 @@ DEFAULT_TEMPLATES: dict[str, str] = {
         "Serviços: {serviços}.\n"
         "Se não puder vir, avise por aqui: {link}"
     ),
+    SUBSCRIPTION_DUE: (
+        "Olá, {nome}! A mensalidade do plano {plano} ({valor}), com vencimento em {vencimento}, "
+        "ainda está em aberto.\n"
+        "Pode pagar por Pix ou na próxima visita ao {lava-rápido}. Qualquer dúvida, é só chamar!"
+    ),
 }
 
 TEMPLATE_LABELS: dict[str, str] = {
@@ -52,6 +58,7 @@ TEMPLATE_LABELS: dict[str, str] = {
     APPT_CONFIRMED: "Agendamento confirmado",
     APPT_REJECTED: "Agendamento recusado",
     APPT_REMINDER: "Lembrete do agendamento",
+    SUBSCRIPTION_DUE: "Cobrança da mensalidade",
 }
 
 PLACEHOLDERS: dict[str, list[str]] = {
@@ -61,6 +68,7 @@ PLACEHOLDERS: dict[str, list[str]] = {
     APPT_CONFIRMED: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
     APPT_REJECTED: ["nome", "data", "hora", "motivo", "sugestão", "agendar"],
     APPT_REMINDER: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
+    SUBSCRIPTION_DUE: ["nome", "plano", "valor", "vencimento", "lava-rápido"],
 }
 
 _TOKEN = re.compile(r"\{([a-zà-ú\- ]+)\}")

@@ -105,7 +105,9 @@ class Appointment(IdMixin, TenantMixin, TimestampMixin, Base):
     plate: Mapped[str | None] = mapped_column(String(8))
     vehicle_model: Mapped[str | None] = mapped_column(String(60))
     notes: Mapped[str | None] = mapped_column(Text)
-    total_cents: Mapped[int] = mapped_column(Integer, default=0)
+    total_cents: Mapped[int] = mapped_column(Integer, default=0)  # já com a promoção
+    discount_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    discount_label: Mapped[str | None] = mapped_column(String(120))
 
     created_by: Mapped[str] = mapped_column(String(120))
     decided_by: Mapped[str | None] = mapped_column(String(120))

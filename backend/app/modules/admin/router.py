@@ -20,6 +20,8 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 # Poucas tentativas por IP: senha + código de 6 dígitos não se adivinham na força.
 _attempts = RateLimiter(10, 600)
+# E por e-mail: trocar de IP não dá mais tentativas na mesma conta.
+_failed_accounts = RateLimiter(5, 900)
 
 
 def _cookie() -> str:
@@ -90,11 +92,16 @@ def login(
     body: AdminLoginIn, request: Request, response: Response, db: Session = Depends(get_session)
 ) -> AdminOut:
     ip = client_ip(request)
-    if not _attempts.allow(ip):
+    account = body.email.strip().lower()
+    if _failed_accounts.blocked(account) or not _attempts.allow(ip):
         raise DomainError("too_many_requests", "Muitas tentativas. Aguarde alguns minutos.", 429)
-    token = service.login(
-        db, body.email, body.password, body.code, request.headers.get("user-agent")
-    )
+    try:
+        token = service.login(
+            db, body.email, body.password, body.code, request.headers.get("user-agent")
+        )
+    except DomainError:
+        _failed_accounts.hit(account)
+        raise
     settings = get_settings()
     response.set_cookie(
         _cookie(),
@@ -160,3 +167,4 @@ def create_tenant(body: ShopIn, ctx: AdminCtx = Depends(require_admin)) -> ShopC
 
 def reset_limits() -> None:
     _attempts._hits.clear()
+    _failed_accounts._hits.clear()

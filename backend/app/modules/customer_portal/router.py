@@ -16,6 +16,7 @@ from app.modules.customer_portal.schemas import (
     PortalProfileIn,
 )
 from app.modules.customers.models import Customer
+from app.modules.inspections.rules import MEDIA_HEADERS
 from app.modules.inspections.storage import get_storage
 from app.modules.service_orders import service as orders
 from app.modules.tenants.models import Tenant
@@ -57,7 +58,7 @@ def portal_media(media_id: uuid.UUID, p: PortalCtx = Depends(portal)) -> Respons
     return Response(
         get_storage().get(key),
         media_type=content_type,
-        headers={**_PRIVATE, "Cache-Control": "private, max-age=86400"},
+        headers={**_PRIVATE, **MEDIA_HEADERS, "Cache-Control": "private, max-age=86400"},
     )
 
 

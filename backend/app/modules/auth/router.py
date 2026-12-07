@@ -75,10 +75,13 @@ def _me(ctx: Ctx) -> MeOut:
 
 # Senhas erradas: 20 por IP a cada 10 minutos (uma equipe inteira errando ainda passa).
 _failed_logins = RateLimiter(20, 600)
+# E por login: quem troca de IP para tentar senhas no mesmo e-mail também para.
+_failed_accounts = RateLimiter(10, 900)
 
 
 def reset_login_limits() -> None:
     _failed_logins._hits.clear()
+    _failed_accounts._hits.clear()
 
 
 @router.post("/auth/login", response_model=MeOut)
@@ -86,7 +89,8 @@ def login(
     body: LoginIn, request: Request, response: Response, db: Session = Depends(get_session)
 ) -> MeOut:
     ip = client_ip(request)
-    if _failed_logins.blocked(ip):
+    account = str(body.email).strip().lower()
+    if _failed_logins.blocked(ip) or _failed_accounts.blocked(account):
         raise DomainError("too_many_requests", "Muitas tentativas. Aguarde alguns minutos.", 429)
     try:
         token, user = service.login(
@@ -95,6 +99,7 @@ def login(
     except DomainError as exc:
         if exc.code == "invalid_login":
             _failed_logins.hit(ip)
+            _failed_accounts.hit(account)
         raise
     settings = get_settings()
     days = settings.session_days_tablet if user.role == Role.TABLET else settings.session_days_staff

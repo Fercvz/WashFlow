@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import Conflict, DomainError, NotFound, Unauthorized
-from app.core.security import hash_password, new_token, token_digest, verify_password
+from app.core.security import check_password, hash_password, new_token, token_digest
 from app.modules.auth.models import Role, User, UserSession
 
 MIN_PASSWORD = 8
@@ -28,7 +28,8 @@ def _session_days(role: Role) -> int:
 
 def login(db: Session, email: str, password: str, user_agent: str | None) -> tuple[str, User]:
     user = db.scalar(select(User).where(User.email == email.strip().lower()))
-    if user is None or not user.active or not verify_password(user.password_hash, password):
+    valid = check_password(user.password_hash if user else None, password)
+    if user is None or not user.active or not valid:
         raise DomainError("invalid_login", "E-mail ou senha incorretos.", 401)
     if user.tenant_id is None:
         raise DomainError("no_tenant", "Este login não pertence a um lava-rápido.", 403)
@@ -110,13 +111,15 @@ def set_user_active(
     user.active = active
     if not active:
         # Desativar desconecta na hora (ex.: tablet perdido).
-        for sess in db.scalars(
-            select(UserSession).where(
-                UserSession.user_id == user.id, UserSession.revoked_at.is_(None)
-            )
-        ):
-            sess.revoked_at = datetime.now(UTC)
+        revoke_sessions(db, user.id)
     return user
+
+
+def revoke_sessions(db: Session, user_id: uuid.UUID) -> None:
+    for sess in db.scalars(
+        select(UserSession).where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+    ):
+        sess.revoked_at = datetime.now(UTC)
 
 
 def reset_password(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, password: str) -> None:
@@ -128,3 +131,5 @@ def reset_password(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, passwo
     if user is None:
         raise NotFound("Login")
     user.password_hash = hash_password(password)
+    # Senha trocada (ex.: alguém descobriu a antiga): quem estava conectado sai na hora.
+    revoke_sessions(db, user.id)

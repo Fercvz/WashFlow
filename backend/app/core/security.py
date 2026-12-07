@@ -24,6 +24,16 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+_DUMMY_HASH = _hasher.hash("washflow-login-inexistente")
+
+
+def check_password(password_hash: str | None, password: str) -> bool:
+    """Confere a senha; sem login (hash None), confere uma falsa para levar o mesmo tempo
+    e não revelar quais e-mails têm acesso."""
+    ok = verify_password(password_hash or _DUMMY_HASH, password)
+    return ok and password_hash is not None
+
+
 def new_token() -> str:
     """Token aleatório longo, impossível de adivinhar."""
     return secrets.token_urlsafe(32)

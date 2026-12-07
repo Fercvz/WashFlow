@@ -14,12 +14,12 @@ from app.core.audit import record
 from app.core.db import set_tenant
 from app.core.errors import Conflict, DomainError, Unauthorized
 from app.core.security import (
+    check_password,
     decrypt,
     encrypt,
     hash_password,
     new_token,
     token_digest,
-    verify_password,
 )
 from app.modules.auth.models import Role, User, UserSession
 from app.modules.customers.rules import normalize_whatsapp
@@ -76,13 +76,14 @@ def login(db: Session, email: str, password: str, code: str, user_agent: str | N
     """Senha e código do autenticador. A mensagem de erro é a mesma para qualquer falha."""
     fail = DomainError("invalid_login", "E-mail, senha ou código incorretos.", 401)
     user = db.scalar(select(User).where(User.email == email.strip().lower()).with_for_update())
+    valid = check_password(user.password_hash if user else None, password)
     if (
         user is None
         or user.role != Role.ADMIN
         or user.tenant_id is not None
         or not user.active
         or not user.totp_secret
-        or not verify_password(user.password_hash, password)
+        or not valid
     ):
         raise fail
     step = totp.verify(decrypt(user.totp_secret), code, time.time(), user.totp_last_step)

@@ -2,13 +2,12 @@ import clsx from 'clsx'
 import { KeyRound, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CarDiagram } from '@/features/orders/CarDiagram'
-import { ANGLES, BELONGINGS, CaptureButton, DamageSheet } from '@/features/orders/inspection'
+import { BELONGINGS, CaptureButton, DamageSheet } from '@/features/orders/inspection'
 import type { Draft } from './draft'
 
 /** Inspeção de entrada: tudo opcional. Fotos por ângulo, vídeo, desenho de danos, pertences e chave. */
 export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) => Draft) => void }) {
   const [pending, setPending] = useState<{ x: number; y: number } | null>(null)
-  const anglesDone = new Set(draft.photos.map((p) => p.angle))
   const toggleBelonging = (b: string) =>
     set((d) => {
       const list = d.belongings ? d.belongings.split(', ').filter(Boolean) : []
@@ -20,16 +19,15 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-6">
         <section>
-          <h3 className="mb-3 text-lg font-bold">Fotos do carro</h3>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {ANGLES.map((a) => (
-              <CaptureButton
-                key={a}
-                label={a}
-                done={anglesDone.has(a)}
-                onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))}
-              />
-            ))}
+          <h3 className="text-lg font-bold">Fotos do carro</h3>
+          <p className="mb-3 text-muted">Quantas quiser: frente, traseira, laterais e interior.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <CaptureButton
+              label={draft.photos.some((p) => !p.isVideo) ? 'Mais fotos' : 'Adicionar fotos'}
+              multiple
+              done={draft.photos.some((p) => !p.isVideo)}
+              onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))}
+            />
             <CaptureButton label="Vídeo (60 s)" video onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))} />
           </div>
           {draft.photos.length > 0 && (
@@ -41,9 +39,11 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
                   ) : (
                     <img src={p.preview} alt={p.angle} className="size-full object-cover" />
                   )}
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 px-2 pt-4 pb-1 text-xs font-semibold text-white">
-                    {p.angle}
-                  </span>
+                  {p.isVideo && (
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 px-2 pt-4 pb-1 text-xs font-semibold text-white">
+                      Vídeo
+                    </span>
+                  )}
                   <button
                     onClick={() => set((d) => ({ ...d, photos: d.photos.filter((_, j) => j !== i) }))}
                     className="absolute top-1.5 right-1.5 grid size-9 place-items-center rounded-full bg-black/55 text-white"
@@ -87,6 +87,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
               placeholder="Nº"
               className="h-14 rounded-xl px-4 text-2xl font-bold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
             />
+            <span className="text-sm text-muted">Número da etiqueta presa na chave do cliente.</span>
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-semibold text-slate-700">Observações</span>

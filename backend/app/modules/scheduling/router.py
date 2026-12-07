@@ -10,7 +10,7 @@ from app.core.schemas import Ok
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import OPERATION_ROLES, Role
 from app.modules.catalog import repository as catalog
-from app.modules.customer_portal.deps import ShopCtx, bad_token, public_shop
+from app.modules.customer_portal.deps import ShopCtx, bad_token, count_booking, public_shop
 from app.modules.messaging.rules import APPT_CONFIRMED, APPT_REMINDER
 from app.modules.scheduling import repository as repo
 from app.modules.scheduling import service
@@ -244,6 +244,7 @@ def public_book(
     body: PublicAppointmentIn, response: Response, p: ShopCtx = Depends(public_shop)
 ) -> BookedOut:
     response.headers.update(_PRIVATE)
+    count_booking(p.ip)
     appt = service.book(
         p.db,
         p.tenant,

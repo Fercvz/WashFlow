@@ -28,8 +28,8 @@ function Row({ icon, tone, title, sub, action }: { icon: ReactNode; tone: string
     <Card className="flex items-center gap-4 p-4">
       <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-bold">{title}</p>
-        <p className="truncate text-sm text-muted">{sub}</p>
+        <p className="font-bold break-words">{title}</p>
+        <p className="text-sm text-muted break-words">{sub}</p>
       </div>
       {action}
     </Card>

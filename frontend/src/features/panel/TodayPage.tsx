@@ -58,9 +58,11 @@ export function TodayPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <div className="mb-6">
-        <p className="font-medium text-muted">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <h1 className="text-3xl font-extrabold tracking-tight">Olá, {me?.name.split(' ')[0]}</h1>
+        <p className="pb-1 font-medium text-muted first-letter:uppercase">
+          {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -71,7 +73,7 @@ export function TodayPage() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <section>
+        <section className="min-w-0">
           <SectionTitle>Ações do dia {actionsCount > 0 && <span className="ml-1 text-brand-600">({actionsCount})</span>}</SectionTitle>
           <div className="flex flex-col gap-3">
             {actionsCount === 0 && (
@@ -141,18 +143,19 @@ export function TodayPage() {
           </div>
         </section>
 
-        <section className="flex flex-col gap-6">
+        <section className="flex min-w-0 flex-col gap-6">
           <div>
             <SectionTitle>Últimos 7 dias</SectionTitle>
             <Card className="p-5">
-              <div className="flex h-44 items-end gap-3">
+              <div className="flex h-52 items-end gap-1.5 sm:gap-3">
                 {d.last_7_days.map((day, i) => {
                   const today = i === d.last_7_days.length - 1
                   const h = Math.max(4, Math.round((day.revenue_cents / maxDay) * 100))
                   return (
                     <div key={day.day} className="group flex h-full flex-1 flex-col items-center justify-end gap-2" title={`${money(day.revenue_cents)} · ${day.washes} lavagens`}>
-                      <span className="tabular text-[11px] font-semibold text-slate-500 opacity-0 transition group-hover:opacity-100">
-                        {Math.round(day.revenue_cents / 100)}
+                      <span className={clsx('tabular flex flex-col items-center text-[10px] leading-tight font-bold sm:text-xs', today ? 'text-brand-700' : 'text-slate-600')}>
+                        <span>R$</span>
+                        <span>{money(day.revenue_cents).replace(/^R\$\s?/, '')}</span>
                       </span>
                       <div className={clsx('w-full rounded-t-lg transition-all', today ? 'bg-brand-600' : 'bg-brand-200')} style={{ height: `${h}%` }} />
                       <span className={clsx('text-xs font-semibold', today ? 'text-brand-700' : 'text-slate-400')}>
@@ -162,6 +165,32 @@ export function TodayPage() {
                   )
                 })}
               </div>
+            </Card>
+          </div>
+          <div>
+            <SectionTitle>Serviços feitos hoje</SectionTitle>
+            <Card className="divide-y divide-line">
+              {d.services_today.length === 0 && <p className="p-5 text-muted">Nenhum serviço hoje ainda.</p>}
+              {d.services_today.map((s) => (
+                <div key={s.name} className="flex items-center gap-3 px-5 py-3.5">
+                  <span className="min-w-0 flex-1 font-semibold">{s.name}</span>
+                  <span className="text-muted">{s.count}×</span>
+                  <span className="tabular w-28 text-right font-bold">{money(s.amount_cents)}</span>
+                </div>
+              ))}
+            </Card>
+          </div>
+          <div>
+            <SectionTitle>Carros por tipo hoje</SectionTitle>
+            <Card className="flex flex-wrap gap-2 p-4">
+              {d.vehicle_types_today.length === 0 && <p className="p-1 text-muted">Nenhum carro hoje ainda.</p>}
+              {d.vehicle_types_today.map((t) => (
+                <span key={t.name} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-line">
+                  <Car className="size-4 text-slate-500" />
+                  <span className="font-semibold">{t.name}</span>
+                  <span className="tabular rounded-full bg-brand-600 px-2 text-sm font-bold text-white">{t.count}</span>
+                </span>
+              ))}
             </Card>
           </div>
           <div>

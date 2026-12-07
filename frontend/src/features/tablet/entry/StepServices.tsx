@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Check, Clock3, Lightbulb, Minus, Plus } from 'lucide-react'
 import type { Catalog, VehicleCard } from '@/api/client'
 import { money } from '@/lib/format'
+import { isSingleChoice } from './draft'
 
 /** Serviços já com o preço do tipo do veículo. Serviços não oferecidos para o tipo não aparecem. */
 export function StepServices({
@@ -31,11 +32,14 @@ export function StepServices({
   return (
     <div className="flex flex-col gap-8">
       <p className="text-lg text-muted">
-        Preços para <strong className="text-ink">{typeName}</strong>. Toque para escolher um ou mais serviços.
+        Preços para <strong className="text-ink">{typeName}</strong>. Escolha uma lavagem e, se quiser, um acabamento e outros serviços.
       </p>
       {categories.map((cat) => (
         <section key={cat}>
-          <h3 className="mb-3 text-sm font-bold tracking-wide text-slate-500 uppercase">{cat}</h3>
+          <h3 className="mb-3 text-sm font-bold tracking-wide text-slate-500 uppercase">
+            {cat}
+            {isSingleChoice(cat) && <span className="ml-2 font-semibold tracking-normal normal-case text-slate-400">· escolha uma</span>}
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {offered
               .filter((s) => s.category === cat)

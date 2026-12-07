@@ -11,7 +11,7 @@ import { cleanPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
 import { PageLoader } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
-import { emptyDraft, maskPhone, plateStepMissing, vehicleTypeOf, type Draft } from './draft'
+import { emptyDraft, maskPhone, plateStepMissing, toggleService, vehicleTypeOf, type Draft } from './draft'
 import { StepPhotos } from './StepPhotos'
 import { StepPlate } from './StepPlate'
 import { StepServices } from './StepServices'
@@ -158,9 +158,7 @@ export function EntryWizard() {
             card={draft.card}
             selected={draft.services}
             products={draft.products}
-            onToggle={(id) =>
-              set((d) => ({ ...d, services: d.services.includes(id) ? d.services.filter((s) => s !== id) : [...d.services, id] }))
-            }
+            onToggle={(id) => set((d) => ({ ...d, services: toggleService(d.services, id, catalog.data.services) }))}
             onProduct={(id, qty) => set((d) => ({ ...d, products: { ...d.products, [id]: qty } }))}
           />
         )}

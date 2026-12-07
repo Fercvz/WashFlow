@@ -213,16 +213,28 @@ def test_admin_login_is_rate_limited() -> None:
         client.post(
             "/api/admin/login", json={"email": email, "password": "x", "code": "000000"}
         ).status_code
-        for _ in range(11)
+        for _ in range(6)
     ]
-    assert codes[:10] == [401] * 10 and codes[10] == 429
+    # A conta trava depois de 5 erros; o limite por IP (10) segura quem troca de e-mail.
+    assert codes[:5] == [401] * 5 and codes[5] == 429
+    other = [
+        client.post(
+            "/api/admin/login", json={"email": f"x{i}@t.com", "password": "x", "code": "000000"}
+        ).status_code
+        for i in range(6)
+    ]
+    assert other[:5] == [401] * 5 and other[5] == 429
 
 
 def test_shop_login_is_rate_limited_after_wrong_passwords(shop: Shop) -> None:
     client = TestClient(app)
     wrong = {"email": shop.owner_email, "password": "errada-123"}
-    codes = [client.post("/api/auth/login", json=wrong).status_code for _ in range(21)]
-    assert codes[:20] == [401] * 20 and codes[20] == 429
+    codes = [client.post("/api/auth/login", json=wrong).status_code for _ in range(11)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429  # a conta trava
+    # E o IP trava em 20 erros, mesmo trocando de e-mail.
+    guesses = [{"email": f"x{i}@t.com", "password": "errada-123"} for i in range(11)]
+    codes = [client.post("/api/auth/login", json=g).status_code for g in guesses]
+    assert codes[:10] == [401] * 10 and codes[10] == 429
     # Bloqueado até para a senha certa, por alguns minutos.
     right = {"email": shop.owner_email, "password": PASSWORD}
     assert client.post("/api/auth/login", json=right).status_code == 429

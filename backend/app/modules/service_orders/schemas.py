@@ -189,6 +189,12 @@ class MessageOut(Schema):
     whatsapp_url: str
 
 
+class CardLine(Schema):
+    description: str
+    quantity: int
+    total_cents: int
+
+
 class OrderCard(Schema):
     id: uuid.UUID
     version: int
@@ -202,6 +208,8 @@ class OrderCard(Schema):
     payment_status: PaymentStatus
     total_cents: int
     services: list[str]
+    lines: list[CardLine]  # serviços e produtos com o valor cobrado (card do pátio)
+    discount_cents: int
     created_at: datetime
     ready_at: datetime | None
     delivered_at: datetime | None
@@ -215,7 +223,6 @@ class OrderOut(OrderCard):
     vehicle_type_id: uuid.UUID
     customer_whatsapp: str
     subtotal_cents: int
-    discount_cents: int
     discount_by: str | None
     notes: str | None
     belongings: str | None
@@ -247,3 +254,4 @@ class ExtraProposedOut(Schema):
 class BoardOut(Schema):
     in_progress: list[OrderCard]
     ready: list[OrderCard]
+    delivered: list[OrderCard]  # retirados hoje (fuso do lava-rápido)

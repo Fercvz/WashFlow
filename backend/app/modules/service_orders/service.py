@@ -1,7 +1,8 @@
 """Casos de uso da OS: entrada, pronto, pago, a receber, desconto e cancelamento."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -41,6 +42,7 @@ from app.modules.service_orders.models import (
 from app.modules.service_orders.schemas import (
     BoardOut,
     CancelRequestOut,
+    CardLine,
     DamageOut,
     ExtraIn,
     ExtraOut,
@@ -60,6 +62,12 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _start_of_today(db: Session, tenant_id: uuid.UUID) -> datetime:
+    """Meia-noite de hoje no fuso do lava-rápido."""
+    tz = ZoneInfo(_tenant(db, tenant_id).timezone)
+    return datetime.combine(datetime.now(tz).date(), time.min, tzinfo=tz)
+
+
 def actor_name(ctx: Ctx, acting_employee_id: uuid.UUID | None) -> str:
     """No tablet, quem age é o funcionário escolhido; nos demais, o dono do login."""
     if acting_employee_id:
@@ -72,17 +80,18 @@ def actor_name(ctx: Ctx, acting_employee_id: uuid.UUID | None) -> str:
 # ---- Montagem das respostas ------------------------------------------------------------
 
 
-def _services_by_order(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
-    out: dict[uuid.UUID, list[str]] = {}
+def _items_by_order(
+    db: Session, order_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[ServiceOrderItem]]:
+    out: dict[uuid.UUID, list[ServiceOrderItem]] = {}
     for item in repo.items_of(db, order_ids):
-        if item.kind == ItemKind.SERVICE:
-            out.setdefault(item.order_id, []).append(item.description)
+        out.setdefault(item.order_id, []).append(item)
     return out
 
 
 def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
     ids = [o.id for o in orders]
-    names = _services_by_order(db, ids)
+    items = _items_by_order(db, ids)
     pending = repo.pending_cancel_order_ids(db, ids)
     extras = repo.latest_extra_status(db, ids)
     return [
@@ -98,7 +107,12 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
             status=o.status,
             payment_status=o.payment_status,
             total_cents=o.total_cents,
-            services=names.get(o.id, []),
+            services=[i.description for i in items.get(o.id, []) if i.kind == ItemKind.SERVICE],
+            lines=[
+                CardLine(description=i.description, quantity=i.quantity, total_cents=i.total_cents)
+                for i in items.get(o.id, [])
+            ],
+            discount_cents=o.discount_cents,
             created_at=o.created_at,
             ready_at=o.ready_at,
             delivered_at=o.delivered_at,
@@ -119,7 +133,6 @@ def to_out(db: Session, order: ServiceOrder) -> OrderOut:
         vehicle_type_id=order.vehicle_type_id,
         customer_whatsapp=order.customer_whatsapp,
         subtotal_cents=order.subtotal_cents,
-        discount_cents=order.discount_cents,
         discount_by=order.discount_by,
         notes=order.notes,
         belongings=order.belongings,
@@ -707,12 +720,13 @@ def cancel_request_out(req: CancelRequest, order: ServiceOrder) -> CancelRequest
     )
 
 
-def board(db: Session) -> BoardOut:
+def board(db: Session, tenant_id: uuid.UUID) -> BoardOut:
     orders = repo.open_orders(db)
     all_cards = cards(db, orders)
     return BoardOut(
         in_progress=[c for c in all_cards if c.status == OrderStatus.IN_PROGRESS],
         ready=[c for c in all_cards if c.status == OrderStatus.READY],
+        delivered=cards(db, repo.delivered_since(db, _start_of_today(db, tenant_id))),
     )
 
 

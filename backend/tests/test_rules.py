@@ -464,3 +464,18 @@ def test_totp_matches_rfc_6238() -> None:
     assert totp.provisioning_uri(secret, "a@b.com").startswith(
         "otpauth://totp/WashFlow%3Aa%40b.com?secret="
     )
+
+
+def test_uploaded_file_must_match_its_declared_type() -> None:
+    from app.modules.inspections.rules import content_matches
+
+    assert content_matches("image/jpeg", b"\xff\xd8\xff\xe0" + b"\x00" * 10)
+    assert content_matches("image/png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 10)
+    assert content_matches("image/webp", b"RIFF\x00\x00\x00\x00WEBPVP8 ")
+    assert content_matches("video/mp4", b"\x00\x00\x00\x18ftypmp42")
+    assert content_matches("video/quicktime", b"\x00\x00\x00\x14ftypqt  ")
+    assert content_matches("video/webm", b"\x1a\x45\xdf\xa3\x00")
+    assert not content_matches("image/png", b"<html><script>alert(1)</script>")
+    assert not content_matches("image/jpeg", b"<svg onload=alert(1)>")
+    assert not content_matches("video/mp4", b"MZ\x90\x00\x03\x00\x00\x00")
+    assert not content_matches("text/html", b"<html>")

@@ -7,9 +7,9 @@ import { timeAgo } from '@/lib/format'
 import { cleanPlate, formatPlate, isValidPlate, plateKey } from '@/lib/plate'
 import { Field, PlateBadge } from '@/shared/ui/primitives'
 import { PlateKeypad } from '../PlateKeypad'
+import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { maskCpf, maskPhone, type Draft } from './draft'
-
-const COLORS = ['Branco', 'Prata', 'Preto', 'Cinza', 'Vermelho', 'Azul']
+import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -168,15 +168,22 @@ export function StepPlate({
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Modelo" placeholder="Ex.: Onix" value={draft.vehicle.model} onChange={(e) => setVehicle({ model: e.target.value })} />
-              <Field label="Cor" placeholder="Ex.: Prata" value={draft.vehicle.color} onChange={(e) => setVehicle({ color: e.target.value })} />
-            </div>
-            <div className="-mt-2 flex flex-wrap gap-2">
-              {COLORS.map((c) => (
-                <Chip key={c} active={draft.vehicle.color === c} onClick={() => setVehicle({ color: c })}>
-                  {c}
-                </Chip>
-              ))}
+              <SearchSelect
+                label="Marca e modelo"
+                placeholder="Busque: Kwid, Onix, HB20…"
+                value={draft.vehicle.model}
+                options={VEHICLE_MODELS}
+                search={searchOptions}
+                onChange={(model) => setVehicle({ model })}
+              />
+              <SearchSelect
+                label="Cor"
+                placeholder="Busque a cor"
+                value={draft.vehicle.color}
+                options={VEHICLE_COLORS}
+                search={searchOptions}
+                onChange={(color) => setVehicle({ color })}
+              />
             </div>
             <div className="border-t border-line pt-5">
               <p className="mb-4 text-lg font-bold">Cliente</p>

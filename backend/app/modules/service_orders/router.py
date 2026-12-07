@@ -45,7 +45,7 @@ class RetainIn(Schema):
 @router.get("/orders/board", response_model=BoardOut)
 def board(ctx: Ctx = Depends(op)) -> BoardOut:
     """Tela inicial do tablet: carros em andamento e prontos."""
-    return service.board(ctx.db)
+    return service.board(ctx.db, ctx.tenant_id)
 
 
 @router.get("/orders", response_model=list[OrderCard])
@@ -55,6 +55,7 @@ def list_orders(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     plate: str | None = Query(default=None, max_length=10),
+    q: str | None = Query(default=None, max_length=60),
     limit: int = Query(default=50, le=200),
     offset: int = Query(default=0, ge=0),
     ctx: Ctx = Depends(staff),
@@ -66,6 +67,7 @@ def list_orders(
         date_from=date_from,
         date_to=date_to,
         plate=plate,
+        q=q,
         limit=limit,
         offset=offset,
     )

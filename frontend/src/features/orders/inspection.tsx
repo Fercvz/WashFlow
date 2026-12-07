@@ -6,7 +6,6 @@ import { Button } from '@/shared/ui/Button'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 
-export const ANGLES = ['Frente', 'Traseira', 'Lateral esquerda', 'Lateral direita', 'Interior']
 export const DAMAGE_TYPES = ['Risco', 'Amassado', 'Trinca', 'Pintura queimada', 'Arranhão no para-choque', 'Roda raspada']
 export const BELONGINGS = ['Óculos', 'Celular', 'Documentos', 'Carteira', 'Cadeirinha', 'Som/eletrônico']
 
@@ -19,24 +18,33 @@ export function CaptureButton({
   done,
   onCaptured,
   compact,
+  multiple,
 }: {
   label: string
   video?: boolean
   done?: boolean
   onCaptured: (c: Captured) => void
   compact?: boolean
+  /** Fotos: aceita várias de uma vez (galeria). */
+  multiple?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   const toast = useToast()
   const [busy, setBusy] = useState(false)
 
   const onChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const files = [...(e.target.files ?? [])]
     e.target.value = ''
+    const file = files[0]
     if (!file) return
     setBusy(true)
     try {
-      if (video) {
+      if (!video && multiple) {
+        for (const f of files) {
+          const blob = await compressImage(f)
+          onCaptured({ blob, preview: URL.createObjectURL(blob), angle: 'Foto', fileName: 'foto.jpg', isVideo: false })
+        }
+      } else if (video) {
         const secs = await videoDuration(file)
         if (secs > MAX_VIDEO_SECONDS + 1) {
           toast.error(`O vídeo tem ${Math.round(secs)} segundos. O limite é ${MAX_VIDEO_SECONDS}.`)
@@ -59,6 +67,7 @@ export function CaptureButton({
         type="file"
         accept={video ? 'video/*' : 'image/*'}
         capture="environment"
+        multiple={!video && multiple}
         className="hidden"
         onChange={onChange}
       />

@@ -43,6 +43,12 @@ export const cpfBR = (d: string) =>
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
 
+/** Nome e sobrenome ("Ana Paula Souza" → "Ana Souza"), para a equipe achar o cliente no pátio. */
+export const shortName = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  return parts.length <= 2 ? parts.join(' ') : `${parts[0]} ${parts[parts.length - 1]}`
+}
+
 export const PAYMENT_LABELS: Record<string, string> = {
   pix: 'Pix',
   debit: 'Débito',

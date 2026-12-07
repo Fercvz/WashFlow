@@ -74,6 +74,7 @@ class CustomerListItem(Schema):
     whatsapp: str
     vehicles: list[str]
     stats: CustomerStats
+    created_at: datetime  # cliente desde
 
 
 class Suggestion(Schema):

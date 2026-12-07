@@ -167,6 +167,7 @@ def list_customers(db: Session, q: str | None, limit: int, offset: int) -> list[
             whatsapp=c.whatsapp,
             vehicles=vehicles.get(c.id, []),
             stats=_stats(stats.get(c.id)),
+            created_at=c.created_at,
         )
         for c in customers
     ]

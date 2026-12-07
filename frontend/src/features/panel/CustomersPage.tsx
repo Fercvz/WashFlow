@@ -1,29 +1,94 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, Mail, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Mail, Phone, Plus, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, unwrap, type CustomerDetail } from '@/api/client'
+import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
 import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
 import { PrivacyCard } from '@/features/privacy/PrivacyCard'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
-import { cpfBR, dateBR, dateTime, money, phoneBR, timeAgo } from '@/lib/format'
+import { cpfBR, dateBR, dateTime, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
+import { DataTable, type Column } from '@/shared/ui/DataTable'
+import type { Filters } from '@/shared/ui/tableFilters'
 import { useToast } from '@/shared/ui/Toast'
 import { CustomerLinkCard } from './CustomerLinkCard'
 import { AddVehicleSheet, NewCustomerSheet } from './CustomerForms'
 
+type CustomerRow = CustomerListItem
+
+const CUSTOMER_LIMIT = 1000
+
+const customerColumns: Column<CustomerRow>[] = [
+  {
+    key: 'name',
+    title: 'Nome',
+    value: (c) => c.name,
+    filter: { kind: 'text' },
+    minWidth: 150,
+    render: (c) => (
+      <span className="flex items-center gap-3 font-bold">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm text-brand-700">{c.name.slice(0, 1)}</span>
+        {c.name}
+      </span>
+    ),
+  },
+  { key: 'whatsapp', title: 'WhatsApp', value: (c) => c.whatsapp, filter: { kind: 'text' }, minWidth: 124, render: (c) => <span className="whitespace-nowrap">{phoneBR(c.whatsapp)}</span> },
+  { key: 'vehicles', title: 'Carros', value: (c) => c.vehicles.join(', '), filter: { kind: 'text', placeholder: 'Placa ou modelo' }, minWidth: 130, render: (c) => <span className="text-slate-700">{c.vehicles.join(', ') || '—'}</span> },
+  { key: 'washes', title: 'Lavagens', value: (c) => c.stats.washes, filter: { kind: 'numberRange' }, align: 'right', minWidth: 64 },
+  {
+    key: 'spent',
+    title: 'Total gasto',
+    value: (c) => c.stats.total_spent_cents / 100,
+    filter: { kind: 'numberRange' },
+    align: 'right',
+    minWidth: 96,
+    render: (c) => <span className="tabular font-bold whitespace-nowrap">{money(c.stats.total_spent_cents)}</span>,
+  },
+  {
+    key: 'last_visit',
+    title: 'Última visita',
+    value: (c) => c.stats.last_visit,
+    filter: { kind: 'dateRange' },
+    minWidth: 124,
+    render: (c) => (c.stats.last_visit ? <span className="whitespace-nowrap">{dateBR(c.stats.last_visit)}</span> : '—'),
+  },
+  {
+    key: 'since',
+    title: 'Cliente desde',
+    value: (c) => c.created_at,
+    filter: { kind: 'dateRange' },
+    minWidth: 124,
+    render: (c) => <span className="whitespace-nowrap">{dateBR(c.created_at)}</span>,
+  },
+  {
+    key: 'receivable',
+    title: 'A receber',
+    value: (c) => (c.stats.receivable_cents > 0 ? 'deve' : 'em_dia'),
+    filter: {
+      kind: 'select',
+      options: [
+        { value: 'deve', label: 'Deve' },
+        { value: 'em_dia', label: 'Em dia' },
+      ],
+    },
+    minWidth: 96,
+    render: (c) => (c.stats.receivable_cents > 0 ? <Badge tone="receivable">{money(c.stats.receivable_cents)}</Badge> : <span className="text-muted">Em dia</span>),
+  },
+]
+
 export function CustomersPage() {
-  const [q, setQ] = useState('')
+  const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
+  const [filters, setFilters] = useState<Filters>({})
   const list = useQuery({
-    queryKey: ['customers', q],
-    queryFn: () => unwrap(api.GET('/api/customers', { params: { query: { q: q || undefined, limit: 100 } } })),
+    queryKey: ['customers', 'table'],
+    queryFn: () => unwrap(api.GET('/api/customers', { params: { query: { limit: CUSTOMER_LIMIT } } })),
   })
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight">Clientes</h1>
         <Button onClick={() => setCreating(true)} icon={<UserPlus className="size-5" />}>
@@ -31,36 +96,23 @@ export function CustomersPage() {
         </Button>
       </div>
       <NewCustomerSheet open={creating} onClose={() => setCreating(false)} />
-      <label className="mt-5 flex h-12 items-center gap-2 rounded-xl bg-white px-4 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500 sm:max-w-md">
-        <Search className="size-5 text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, telefone, CPF ou placa" className="w-full" />
-      </label>
       <div className="mt-5">
         {list.isLoading ? (
           <PageLoader />
         ) : !list.data?.length ? (
-          <EmptyState icon={<Users className="size-7" />} title="Nenhum cliente encontrado" text="Cadastre em Novo cliente ou na entrada do carro, pelo tablet." />
+          <EmptyState icon={<Users className="size-7" />} title="Nenhum cliente cadastrado" text="Cadastre em Novo cliente ou na entrada do carro, pelo tablet." />
         ) : (
-          <Card className="divide-y divide-line">
-            {list.data.map((c) => (
-              <Link key={c.id} to={`/painel/clientes/${c.id}`} className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-slate-50">
-                <span className="grid size-11 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{c.name.slice(0, 1)}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{c.name}</p>
-                  <p className="truncate text-sm text-muted">
-                    {phoneBR(c.whatsapp)} · {c.vehicles.join(', ')}
-                  </p>
-                </div>
-                <div className="text-right text-sm">
-                  <p className="tabular font-bold">{money(c.stats.total_spent_cents)}</p>
-                  <p className="text-muted">
-                    {c.stats.washes} lavagens{c.stats.last_visit ? ` · ${timeAgo(c.stats.last_visit)}` : ''}
-                  </p>
-                </div>
-                {c.stats.receivable_cents > 0 && <Badge tone="receivable">Deve {money(c.stats.receivable_cents)}</Badge>}
-              </Link>
-            ))}
-          </Card>
+          <DataTable
+            rows={list.data}
+            columns={customerColumns}
+            rowKey={(c) => c.id}
+            filters={filters}
+            onFiltersChange={setFilters}
+            onRowClick={(c) => navigate(`/painel/clientes/${c.id}`)}
+            initialSort={{ key: 'name', dir: 'asc' }}
+            empty={<EmptyState icon={<Users className="size-7" />} title="Nenhum cliente com esses filtros" />}
+            footer={list.data.length >= CUSTOMER_LIMIT ? `Mostrando os ${CUSTOMER_LIMIT} primeiros clientes.` : undefined}
+          />
         )}
       </div>
     </div>

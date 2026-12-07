@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 from app.core.schemas import Schema
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import STAFF_ROLES
+from app.modules.catalog.models import VehicleType
 from app.modules.recurring import repository as recurring
+from app.modules.service_orders import repository as orders
 from app.modules.service_orders.models import (
     CancelRequest,
     CancelStatus,
@@ -36,6 +38,17 @@ class DayTotal(Schema):
     washes: int
 
 
+class ServiceTotal(Schema):
+    name: str
+    count: int
+    amount_cents: int
+
+
+class TypeCount(Schema):
+    name: str
+    count: int
+
+
 class DashboardOut(Schema):
     today: date
     revenue_today_cents: int
@@ -49,6 +62,8 @@ class DashboardOut(Schema):
     pending_cancel_requests: int
     by_method_today: list[MethodTotal]
     last_7_days: list[DayTotal]
+    services_today: list[ServiceTotal]
+    vehicle_types_today: list[TypeCount]
 
 
 def _bounds(day: date, tz: ZoneInfo) -> tuple[datetime, datetime]:
@@ -133,6 +148,9 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
         revenue = _revenue(db, s, e)[0] + recurring.other_revenue(db, s, e)
         days.append(DayTotal(day=d, revenue_cents=revenue, washes=_washes(db, s, e)))
 
+    type_names = {t.id: t.name for t in db.scalars(select(VehicleType))}
+    by_type = sorted(orders.type_totals(db, start, end), key=lambda r: -r[1])
+
     return DashboardOut(
         today=today,
         revenue_today_cents=revenue_today,
@@ -156,4 +174,11 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
             + recurring.other_revenue_by_method(db, start, end)
         ),
         last_7_days=days,
+        services_today=[
+            ServiceTotal(name=n, count=c, amount_cents=a)
+            for n, c, a in orders.service_totals(db, start, end)
+        ],
+        vehicle_types_today=[
+            TypeCount(name=type_names.get(t, "Outro"), count=n) for t, n in by_type
+        ],
     )

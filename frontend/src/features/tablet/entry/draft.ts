@@ -89,3 +89,26 @@ export function maskPhone(raw: string) {
   if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`
   return `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`
 }
+
+/** Categorias em que o carro leva um serviço só (uma lavagem, um acabamento). */
+const SINGLE_CHOICE = ['lavagem', 'acabamento']
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toLowerCase()
+
+export const isSingleChoice = (category: string) => SINGLE_CHOICE.includes(norm(category))
+
+/**
+ * Marca ou desmarca um serviço. Em "Lavagem" e "Acabamento", escolher um troca o que estava
+ * marcado na mesma categoria; nas outras categorias dá para somar vários.
+ */
+export function toggleService(selected: string[], id: string, services: { id: string; category: string }[]): string[] {
+  if (selected.includes(id)) return selected.filter((s) => s !== id)
+  const category = services.find((s) => s.id === id)?.category ?? ''
+  if (!isSingleChoice(category)) return [...selected, id]
+  const sameCategory = new Set(services.filter((s) => norm(s.category) === norm(category)).map((s) => s.id))
+  return [...selected.filter((s) => !sameCategory.has(s)), id]
+}

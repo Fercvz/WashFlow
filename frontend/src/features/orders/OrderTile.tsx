@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { Check, CircleCheckBig, Clock3, HandCoins, Sparkles, TriangleAlert, User } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, CircleCheckBig, Clock3, GripVertical, HandCoins, Sparkles, TriangleAlert, User } from 'lucide-react'
+import { useEffect, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
-import { firstName, money, timeAgo } from '@/lib/format'
+import { clock, money, shortName, timeAgo } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { PlateBadge } from '@/shared/ui/primitives'
 
@@ -16,51 +16,98 @@ function useNow() {
   return now
 }
 
-/** Cartão de um carro no pátio: placa grande e o botão da próxima ação. */
+/** Serviços e produtos, um por linha com o valor, e o total com o risco de conta em cima. */
+function Bill({ order }: { order: OrderCard }) {
+  return (
+    <div className="flex flex-col gap-1 text-[15px]">
+      {order.lines.map((l, i) => (
+        <div key={i} className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 text-slate-700">
+            {l.quantity > 1 && <span className="font-semibold">{l.quantity}× </span>}
+            {l.description}
+          </span>
+          <span className="tabular shrink-0 text-slate-700">{money(l.total_cents)}</span>
+        </div>
+      ))}
+      {order.discount_cents > 0 && (
+        <div className="flex items-baseline justify-between gap-3 text-emerald-700">
+          <span>Desconto</span>
+          <span className="tabular">− {money(order.discount_cents)}</span>
+        </div>
+      )}
+      <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t-2 border-slate-800 pt-1.5">
+        <span className="font-bold">Total</span>
+        <span className="tabular text-xl font-extrabold">{money(order.total_cents)}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Cartão de um carro no pátio: placa, cliente, a conta e o botão da próxima ação. */
 export function OrderTile({
   order,
   onReady,
   onPay,
   busy,
   to,
+  onDragStart,
+  dragging,
 }: {
   order: OrderCard
   onReady?: () => void
   onPay?: () => void
   busy?: boolean
   to: string
+  /** Segurar e arrastar pela alça leva o carro para outra coluna. */
+  onDragStart?: (e: PointerEvent<HTMLElement>) => void
+  dragging?: boolean
 }) {
   const now = useNow()
   const ready = order.status === 'ready'
+  const delivered = order.status === 'delivered'
   const since = ready && order.ready_at ? order.ready_at : order.created_at
   return (
     <div
       className={clsx(
         'group flex flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 transition animate-pop',
         ready ? 'ring-emerald-200' : 'ring-slate-900/[0.05]',
+        dragging && 'opacity-40',
       )}
     >
-      <Link to={to} className="flex flex-1 flex-col gap-3 p-5 active:bg-slate-50">
-        <div className="flex items-start justify-between gap-3">
-          <PlateBadge plate={order.plate} />
-          <span className="tabular text-xl font-extrabold">{money(order.total_cents)}</span>
-        </div>
-        <div>
-          <p className="text-lg font-bold">
-            {order.vehicle_model} <span className="font-medium text-muted">· {order.vehicle_color}</span>
-          </p>
-          <p className="mt-0.5 line-clamp-1 text-[15px] text-slate-600">{order.services.join(' + ')}</p>
-        </div>
-        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-muted">
-          <span className="flex items-center gap-1.5">
-            <User className="size-4" /> {firstName(order.customer_name)}
-          </span>
-          <span className={clsx('flex items-center gap-1.5', ready && 'text-ready')}>
-            <Clock3 className="size-4" /> {ready ? 'pronto ' : 'entrou '}
-            {timeAgo(since, now)}
-          </span>
-          <span className="text-slate-400">OS {order.number}</span>
-        </div>
+      <div className="flex items-start gap-2 px-5 pt-5">
+        <Link to={to} className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <PlateBadge plate={order.plate} />
+            <p className="min-w-0 text-lg leading-tight font-bold">
+              {order.vehicle_model} <span className="font-medium text-muted">· {order.vehicle_color}</span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-muted">
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-slate-700">
+              <User className="size-4" /> {shortName(order.customer_name)}
+            </span>
+            <span className={clsx('flex items-center gap-1.5', ready && 'text-ready')}>
+              <Clock3 className="size-4" />
+              {delivered && order.delivered_at
+                ? `retirado às ${clock(order.delivered_at)}`
+                : `${ready ? 'pronto' : 'entrou'} ${timeAgo(since, now)}`}
+            </span>
+            <span className="text-slate-400">OS {order.number}</span>
+          </div>
+        </Link>
+        {onDragStart && (
+          <button
+            type="button"
+            onPointerDown={onDragStart}
+            className="-mt-1 -mr-2 grid h-14 w-10 shrink-0 cursor-grab touch-none place-items-center rounded-xl text-slate-400 hover:bg-slate-50 active:cursor-grabbing"
+            aria-label="Arrastar para outra coluna"
+          >
+            <GripVertical className="size-6" />
+          </button>
+        )}
+      </div>
+      <Link to={to} className="flex flex-1 flex-col gap-3 px-5 pt-3 pb-4 active:bg-slate-50">
+        <Bill order={order} />
         {order.extra_status === 'pending' && (
           <span className="flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
             <Sparkles className="size-4" /> Serviço extra aguardando o cliente
@@ -77,8 +124,25 @@ export function OrderTile({
           </span>
         )}
       </Link>
-      <div className="px-4 pb-4">
-        {ready ? (
+      <div className="mt-auto px-4 pb-4">
+        {delivered ? (
+          <p
+            className={clsx(
+              'flex h-12 items-center justify-center gap-2 rounded-xl text-base font-bold',
+              order.payment_status === 'receivable' ? 'bg-orange-50 text-receivable' : 'bg-emerald-50 text-emerald-700',
+            )}
+          >
+            {order.payment_status === 'receivable' ? (
+              <>
+                <HandCoins className="size-5" /> A receber
+              </>
+            ) : (
+              <>
+                <Check className="size-5" /> Pago
+              </>
+            )}
+          </p>
+        ) : ready ? (
           <Button size="lg" block onClick={onPay} disabled={busy} icon={<HandCoins className="size-6" />}>
             Pago e retirado
           </Button>

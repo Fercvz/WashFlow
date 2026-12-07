@@ -40,6 +40,21 @@ def list_customers(
     return service.list_customers(ctx.db, q, limit, offset)
 
 
+@router.post("/customers", response_model=CustomerOut, status_code=201)
+def create_customer(body: CustomerIn, ctx: Ctx = Depends(require(*STAFF_ROLES))) -> Customer:
+    """Cadastro pelo painel, sem precisar abrir uma OS. O carro entra depois, na ficha."""
+    customer = service.register_customer(ctx.db, body)
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="customer.create",
+        entity="customer",
+        entity_id=customer.id,
+    )
+    return customer
+
+
 @router.get("/customers/{customer_id}", response_model=CustomerDetail)
 def get_customer(
     customer_id: uuid.UUID, ctx: Ctx = Depends(require(*STAFF_ROLES))

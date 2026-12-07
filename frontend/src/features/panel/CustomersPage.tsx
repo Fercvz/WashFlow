@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, Mail, Phone, Search, Users } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Mail, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail } from '@/api/client'
@@ -13,16 +13,24 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
 import { CustomerLinkCard } from './CustomerLinkCard'
+import { AddVehicleSheet, NewCustomerSheet } from './CustomerForms'
 
 export function CustomersPage() {
   const [q, setQ] = useState('')
+  const [creating, setCreating] = useState(false)
   const list = useQuery({
     queryKey: ['customers', q],
     queryFn: () => unwrap(api.GET('/api/customers', { params: { query: { q: q || undefined, limit: 100 } } })),
   })
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Clientes</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-extrabold tracking-tight">Clientes</h1>
+        <Button onClick={() => setCreating(true)} icon={<UserPlus className="size-5" />}>
+          Novo cliente
+        </Button>
+      </div>
+      <NewCustomerSheet open={creating} onClose={() => setCreating(false)} />
       <label className="mt-5 flex h-12 items-center gap-2 rounded-xl bg-white px-4 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500 sm:max-w-md">
         <Search className="size-5 text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome, telefone, CPF ou placa" className="w-full" />
@@ -31,7 +39,7 @@ export function CustomersPage() {
         {list.isLoading ? (
           <PageLoader />
         ) : !list.data?.length ? (
-          <EmptyState icon={<Users className="size-7" />} title="Nenhum cliente encontrado" text="Os clientes são cadastrados na entrada do carro, pelo tablet." />
+          <EmptyState icon={<Users className="size-7" />} title="Nenhum cliente encontrado" text="Cadastre em Novo cliente ou na entrada do carro, pelo tablet." />
         ) : (
           <Card className="divide-y divide-line">
             {list.data.map((c) => (
@@ -67,6 +75,7 @@ export function CustomerPage() {
     queryFn: () => unwrap(api.GET('/api/customers/{customer_id}', { params: { path: { customer_id: id } } })),
   })
   const [editing, setEditing] = useState(false)
+  const [addingCar, setAddingCar] = useState(false)
   const { data: me } = useMe()
   if (!detail.data) return <PageLoader />
   const { customer: c, vehicles, stats, orders } = detail.data
@@ -100,23 +109,34 @@ export function CustomerPage() {
               </>
             )}
           </Card>
+          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
           <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
+          {owner && <PrivacyCard customerId={c.id} name={c.name} erasedAt={c.erased_at} />}
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
           <div className="grid grid-cols-3 gap-3">
             {[
               ['Gasto total', money(stats.total_spent_cents)],
               ['Lavagens', String(stats.washes)],
               ['A receber', money(stats.receivable_cents)],
             ].map(([l, v]) => (
-              <Card key={l} className="min-w-0 p-3 sm:p-4">
+              <Card key={l} className="min-w-0 p-3 sm:p-5">
                 <p className="text-sm text-muted">{l}</p>
-                <p className="tabular truncate text-lg font-extrabold sm:text-xl" title={v}>{v}</p>
+                <p className="tabular truncate text-lg font-extrabold sm:text-2xl" title={v}>{v}</p>
               </Card>
             ))}
           </div>
-          {owner && <PrivacyCard customerId={c.id} name={c.name} erasedAt={c.erased_at} />}
           <div>
-            <SectionTitle>Veículos</SectionTitle>
+            <div className="flex items-center justify-between gap-3">
+              <SectionTitle>Veículos</SectionTitle>
+              {!c.erased_at && (
+                <Button variant="ghost" className="-mt-3" onClick={() => setAddingCar(true)} icon={<Plus className="size-5" />}>
+                  Incluir carro
+                </Button>
+              )}
+            </div>
             <Card className="divide-y divide-line">
+              {vehicles.length === 0 && <p className="p-5 text-muted">Nenhum carro cadastrado.</p>}
               {vehicles.map((v) => (
                 <div key={v.id} className="flex items-center gap-4 px-5 py-4">
                   <PlateBadge plate={v.plate_display ?? v.provisional_label} size="sm" />
@@ -125,25 +145,23 @@ export function CustomerPage() {
                 </div>
               ))}
             </Card>
+            <AddVehicleSheet customerId={c.id} open={addingCar} onClose={() => setAddingCar(false)} />
           </div>
-        </div>
-        <div className="flex flex-col gap-6">
-          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
           <div>
-          <SectionTitle>Histórico</SectionTitle>
-          <Card className="divide-y divide-line">
-            {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
-            {orders.map((o) => (
-              <Link key={o.id} to={`/painel/os/${o.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">OS {o.number} · {o.vehicle_model}</p>
-                  <p className="text-sm text-muted">{dateTime(o.created_at)}</p>
-                </div>
-                <StatusBadge order={{ status: o.status as 'delivered', payment_status: o.payment_status as 'paid' }} />
-                <span className="tabular w-24 text-right font-bold">{money(o.total_cents)}</span>
-              </Link>
-            ))}
-          </Card>
+            <SectionTitle>Histórico</SectionTitle>
+            <Card className="divide-y divide-line">
+              {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
+              {orders.map((o) => (
+                <Link key={o.id} to={`/painel/os/${o.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">OS {o.number} · {o.vehicle_model}</p>
+                    <p className="text-sm text-muted">{dateTime(o.created_at)}</p>
+                  </div>
+                  <StatusBadge order={{ status: o.status as 'delivered', payment_status: o.payment_status as 'paid' }} />
+                  <span className="tabular w-24 text-right font-bold">{money(o.total_cents)}</span>
+                </Link>
+              ))}
+            </Card>
           </div>
         </div>
       </div>

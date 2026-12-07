@@ -10,7 +10,8 @@ export const keys = {
 }
 
 export const useCatalog = () =>
-  useQuery({ queryKey: keys.catalog, queryFn: () => unwrap(api.GET('/api/catalog')), staleTime: 60_000 })
+  // Sempre busca de novo ao abrir a tela: serviço ou preço que o dono acabou de mudar já aparece no tablet.
+  useQuery({ queryKey: keys.catalog, queryFn: () => unwrap(api.GET('/api/catalog')), staleTime: 0 })
 
 export const useEmployees = (all = false) =>
   useQuery({

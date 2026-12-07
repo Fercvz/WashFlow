@@ -48,6 +48,16 @@ export function useQuickActions() {
     }
   }
 
+  /** Arrastou de Prontos de volta para Em andamento. */
+  const backToProgress = (o: Target) =>
+    actions.undoReady.mutate(
+      { id: o.id, version: o.version },
+      {
+        onSuccess: () => toast.success(`OS ${o.number} voltou para Em andamento.`, undefined, undefined, `order:${o.id}`),
+        onError: (e) => toast.error(e.message),
+      },
+    )
+
   const thank = (orderId: string) =>
     messages
       .thanks(orderId)
@@ -57,6 +67,7 @@ export function useQuickActions() {
   return {
     thank,
     markReady,
+    backToProgress,
     readyBusy: actions.ready.isPending,
     paying,
     openPay: setPaying,

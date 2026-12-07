@@ -95,7 +95,7 @@ function ServicesTab() {
             <tr className="border-b border-line text-sm text-slate-500">
               <th className="px-5 py-3 font-semibold">Serviço</th>
               {types.map((t) => (
-                <th key={t.id} className="px-3 py-3 text-right font-semibold">{t.name.split(' (')[0]}</th>
+                <th key={t.id} className="px-3 py-3 text-center font-semibold">{t.name.split(' (')[0]}</th>
               ))}
             </tr>
           </thead>
@@ -107,7 +107,7 @@ function ServicesTab() {
                   <p className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</p>
                 </td>
                 {types.map((t) => (
-                  <td key={t.id} className="tabular px-3 py-3.5 text-right font-semibold">
+                  <td key={t.id} className="tabular px-3 py-3.5 text-center font-semibold">
                     {s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">—</span>}
                   </td>
                 ))}

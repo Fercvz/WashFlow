@@ -23,6 +23,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
 import { isStaff, useMe } from '@/features/auth/useMe'
 import { StepServices } from '@/features/tablet/entry/StepServices'
+import { toggleService } from '@/features/tablet/entry/draft'
 import { centsToInput, dateTime, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Badge, Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
@@ -383,7 +384,7 @@ function ServicesSheet({ order, open, onClose }: { order: Order; open: boolean; 
         card={null}
         selected={services}
         products={products}
-        onToggle={(id) => setServices((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
+        onToggle={(id) => setServices((s) => toggleService(s, id, catalog.data.services))}
         onProduct={(id, q) => setProducts((p) => ({ ...p, [id]: q }))}
       />
     </Sheet>

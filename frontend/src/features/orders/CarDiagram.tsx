@@ -2,6 +2,26 @@ import type { MouseEvent } from 'react'
 
 export type DamageMark = { x: number; y: number; description: string; id?: string }
 
+const W = 240
+const H = 420
+
+/**
+ * Ponto do toque no desenho (0 a 1). O desenho mantém a proporção dentro da área, então sobra
+ * espaço dos lados: a conta usa a área real do desenho, não a da caixa inteira.
+ */
+export function tapPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
+  const rect = svg.getBoundingClientRect()
+  const scale = Math.min(rect.width / W, rect.height / H)
+  const left = rect.left + (rect.width - W * scale) / 2
+  const top = rect.top + (rect.height - H * scale) / 2
+  return pointIn(clientX - left, clientY - top, W * scale, H * scale)
+}
+
+export const pointIn = (dx: number, dy: number, width: number, height: number) => ({
+  x: Math.min(1, Math.max(0, dx / width)),
+  y: Math.min(1, Math.max(0, dy / height)),
+})
+
 /** Desenho do carro visto de cima. Um toque marca o ponto do dano (coordenadas de 0 a 1). */
 export function CarDiagram({
   marks,
@@ -14,10 +34,8 @@ export function CarDiagram({
 }) {
   const handle = (e: MouseEvent<SVGSVGElement>) => {
     if (!onTap) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = (e.clientX - rect.left) / rect.width
-    const y = (e.clientY - rect.top) / rect.height
-    onTap(Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y)))
+    const { x, y } = tapPoint(e.currentTarget, e.clientX, e.clientY)
+    onTap(x, y)
   }
   return (
     <svg

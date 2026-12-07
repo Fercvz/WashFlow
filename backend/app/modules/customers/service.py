@@ -52,6 +52,13 @@ def find_or_create_customer(db: Session, data: CustomerIn) -> Customer:
     return existing if existing is not None else create_customer(db, data)
 
 
+def register_customer(db: Session, data: CustomerIn) -> Customer:
+    """Cadastro avulso: o CPF não pode repetir (o mesmo cliente não fica em duas fichas)."""
+    if repo.customer_by_cpf(db, rules.normalize_cpf(data.cpf)) is not None:
+        raise Conflict("cpf_exists", "Já existe um cliente com este CPF. Busque pelo nome.")
+    return create_customer(db, data)
+
+
 def create_customer(db: Session, data: CustomerIn) -> Customer:
     customer = Customer()
     apply_customer(customer, data)

@@ -329,7 +329,11 @@ export interface paths {
         /** List Customers */
         get: operations["list_customers_api_customers_get"];
         put?: never;
-        post?: never;
+        /**
+         * Create Customer
+         * @description Cadastro pelo painel, sem precisar abrir uma OS. O carro entra depois, na ficha.
+         */
+        post: operations["create_customer_api_customers_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2154,6 +2158,8 @@ export interface components {
             in_progress: components["schemas"]["OrderCard"][];
             /** Ready */
             ready: components["schemas"]["OrderCard"][];
+            /** Delivered */
+            delivered: components["schemas"]["OrderCard"][];
         };
         /** Body_upload_media_api_orders__order_id__media_post */
         Body_upload_media_api_orders__order_id__media_post: {
@@ -2298,6 +2304,15 @@ export interface components {
          * @enum {string}
          */
         CancelStatus: "pending" | "approved" | "rejected";
+        /** CardLine */
+        CardLine: {
+            /** Description */
+            description: string;
+            /** Quantity */
+            quantity: number;
+            /** Total Cents */
+            total_cents: number;
+        };
         /** CatalogOut */
         CatalogOut: {
             /** Vehicle Types */
@@ -2606,6 +2621,10 @@ export interface components {
             by_method_today: components["schemas"]["MethodTotal"][];
             /** Last 7 Days */
             last_7_days: components["schemas"]["DayTotal"][];
+            /** Services Today */
+            services_today: components["schemas"]["ServiceTotal"][];
+            /** Vehicle Types Today */
+            vehicle_types_today: components["schemas"]["TypeCount"][];
         };
         /** DayHoursIO */
         DayHoursIO: {
@@ -3087,6 +3106,10 @@ export interface components {
             total_cents: number;
             /** Services */
             services: string[];
+            /** Lines */
+            lines: components["schemas"]["CardLine"][];
+            /** Discount Cents */
+            discount_cents: number;
             /**
              * Created At
              * Format: date-time
@@ -3158,6 +3181,10 @@ export interface components {
             total_cents: number;
             /** Services */
             services: string[];
+            /** Lines */
+            lines: components["schemas"]["CardLine"][];
+            /** Discount Cents */
+            discount_cents: number;
             /**
              * Created At
              * Format: date-time
@@ -3189,8 +3216,6 @@ export interface components {
             customer_whatsapp: string;
             /** Subtotal Cents */
             subtotal_cents: number;
-            /** Discount Cents */
-            discount_cents: number;
             /** Discount By */
             discount_by: string | null;
             /** Notes */
@@ -3930,6 +3955,15 @@ export interface components {
             /** Amount Cents */
             amount_cents: number;
         };
+        /** ServiceTotal */
+        ServiceTotal: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+            /** Amount Cents */
+            amount_cents: number;
+        };
         /** SettingsIO */
         SettingsIO: {
             /**
@@ -4188,6 +4222,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** TypeCount */
+        TypeCount: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
         };
         /** TypeTotal */
         TypeTotal: {
@@ -5046,6 +5087,39 @@ export interface operations {
             };
         };
     };
+    create_customer_api_customers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_customer_api_customers__customer_id__get: {
         parameters: {
             query?: never;
@@ -5210,6 +5284,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 plate?: string | null;
+                q?: string | null;
                 limit?: number;
                 offset?: number;
             };

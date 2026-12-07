@@ -8,8 +8,6 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { useCampaign, useCampaignActions, useCampaigns, type CampaignFilter } from './api'
 
-const DEFAULT_MESSAGE = 'Olá, {nome}! Estamos com saudade do seu carro aqui no {lava-rápido}. Esta semana tem condição especial para você. Quer agendar?'
-
 /** Lista de campanhas, criação pelos filtros e envio um a um pelo WhatsApp. */
 export function CampaignsTab({ inactiveDays }: { inactiveDays: number | null }) {
   const list = useCampaigns()
@@ -53,25 +51,83 @@ export function CampaignsTab({ inactiveDays }: { inactiveDays: number | null }) 
 
 const intOrNull = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.floor(Number(v.replace(/\D/g, '')) || 0)))
 
+export const AUDIENCES = [
+  {
+    key: 'all',
+    label: 'Todos os clientes',
+    name: 'Novidade para todos',
+    message: 'Olá, {nome}! Tem novidade no {lava-rápido}: esta semana preparamos uma condição especial para você. Quer agendar?',
+  },
+  {
+    key: 'inactive',
+    label: 'Sem visita há pelo menos',
+    name: 'Volta, sumido',
+    message: 'Olá, {nome}! Faz tempo que seu carro não vem ao {lava-rápido} e estamos com saudade. Esta semana tem condição especial para você. Quer agendar?',
+  },
+  {
+    key: 'birthday',
+    label: 'Aniversário',
+    name: 'Aniversariantes',
+    message: 'Olá, {nome}! O {lava-rápido} deseja um feliz aniversário! De presente, sua próxima lavagem tem um desconto especial. Quer agendar?',
+  },
+  {
+    key: 'washes',
+    label: 'Lavagens, no mínimo',
+    name: 'Clientes fiéis',
+    message: 'Olá, {nome}! Obrigado por ser cliente fiel do {lava-rápido}. Preparamos uma condição especial só para você. Quer agendar?',
+  },
+  {
+    key: 'spent',
+    label: 'Gasto total, no mínimo',
+    name: 'Melhores clientes',
+    message: 'Olá, {nome}! Você está entre os nossos melhores clientes no {lava-rápido} e tem um presente esperando na próxima visita. Quer agendar?',
+  },
+  {
+    key: 'visit',
+    label: 'Última visita entre datas',
+    name: 'Visitaram no período',
+    message: 'Olá, {nome}! Obrigado pela visita ao {lava-rápido}. Que tal deixar o carro brilhando de novo? Esta semana tem condição especial. Quer agendar?',
+  },
+] as const
+export type Audience = (typeof AUDIENCES)[number]['key']
+export type AudienceValues = { days: string; birthday: string; washes: string; spent: string; from: string; to: string }
+
+/** Só o filtro do público escolhido vale; os outros ficam vazios. */
+export function audienceFilters(kind: Audience, v: AudienceValues): CampaignFilter {
+  return {
+    min_washes: kind === 'washes' ? intOrNull(v.washes) : null,
+    min_spent_cents: kind === 'spent' && v.spent.trim() ? parseMoney(v.spent) : null,
+    inactive_days: kind === 'inactive' ? intOrNull(v.days) : null,
+    birthday_within_days: kind === 'birthday' ? intOrNull(v.birthday) : null,
+    visited_from: kind === 'visit' ? v.from || null : null,
+    visited_to: kind === 'visit' ? v.to || null : null,
+  }
+}
+
+const audienceOf = (k: Audience) => AUDIENCES.find((a) => a.key === k)!
+
 function NewCampaign({ open, inactiveDays, onClose, onCreated }: { open: boolean; inactiveDays: number | null; onClose: () => void; onCreated: (id: string) => void }) {
   const actions = useCampaignActions()
   const toast = useToast()
+  const [kind, setKind] = useState<Audience>(inactiveDays ? 'inactive' : 'all')
   const [name, setName] = useState('')
-  const [message, setMessage] = useState(DEFAULT_MESSAGE)
-  const [minWashes, setMinWashes] = useState('')
-  const [minSpent, setMinSpent] = useState('')
-  const [inactive, setInactive] = useState(inactiveDays ? String(inactiveDays) : '')
-  const [birthday, setBirthday] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const filters: CampaignFilter = {
-    min_washes: intOrNull(minWashes),
-    min_spent_cents: minSpent.trim() ? parseMoney(minSpent) : null,
-    inactive_days: intOrNull(inactive),
-    birthday_within_days: intOrNull(birthday),
-    visited_from: from || null,
-    visited_to: to || null,
+  const [message, setMessage] = useState<string>(audienceOf(inactiveDays ? 'inactive' : 'all').message)
+  const [values, setValues] = useState<AudienceValues>({
+    days: inactiveDays ? String(inactiveDays) : '60',
+    birthday: '7',
+    washes: '5',
+    spent: '300,00',
+    from: '',
+    to: '',
+  })
+  const setV = (p: Partial<AudienceValues>) => setValues((v) => ({ ...v, ...p }))
+  // Trocar o público troca o texto, a não ser que o dono já tenha escrito o dele.
+  const pickKind = (k: Audience) => {
+    const edited = !AUDIENCES.some((a) => a.message === message)
+    setKind(k)
+    if (!edited) setMessage(audienceOf(k).message)
   }
+  const filters = audienceFilters(kind, values)
   const key = JSON.stringify(filters)
   const preview = actions.preview
   // Mostra quantos recebem enquanto o dono ajusta os filtros.
@@ -84,7 +140,7 @@ function NewCampaign({ open, inactiveDays, onClose, onCreated }: { open: boolean
 
   const create = () =>
     actions.create.mutate(
-      { name: name.trim() || 'Campanha', message, filters },
+      { name: name.trim() || audienceOf(kind).name, message, filters },
       {
         onSuccess: (c) => {
           toast.success(`Campanha criada para ${c.recipients} ${c.recipients === 1 ? 'cliente' : 'clientes'}.`)
@@ -108,16 +164,38 @@ function NewCampaign({ open, inactiveDays, onClose, onCreated }: { open: boolean
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Nome da campanha" placeholder="Ex.: Volta, sumido" value={name} onChange={(e) => setName(e.target.value)} />
-        <p className="font-bold">Quem recebe</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Sem visita há pelo menos (dias)" inputMode="numeric" placeholder="Ex.: 60" value={inactive} onChange={(e) => setInactive(e.target.value)} />
-          <Field label="Aniversário nos próximos (dias)" inputMode="numeric" placeholder="Ex.: 7" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
-          <Field label="Lavagens, no mínimo" inputMode="numeric" placeholder="Ex.: 5" value={minWashes} onChange={(e) => setMinWashes(e.target.value)} />
-          <Field label="Gasto total, no mínimo (R$)" inputMode="decimal" placeholder="Ex.: 300,00" value={minSpent} onChange={(e) => setMinSpent(e.target.value)} />
-          <Field label="Última visita de" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Field label="Última visita até" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-slate-700">Para quem é a campanha?</span>
+          <select
+            value={kind}
+            onChange={(e) => pickKind(e.target.value as Audience)}
+            className="h-12 rounded-xl bg-white px-4 text-base font-semibold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+          >
+            {AUDIENCES.map((a) => (
+              <option key={a.key} value={a.key}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {kind === 'inactive' && (
+          <Field label="Sem visita há pelo menos (dias)" inputMode="numeric" placeholder="Ex.: 60" value={values.days} onChange={(e) => setV({ days: e.target.value })} />
+        )}
+        {kind === 'birthday' && (
+          <Field label="Aniversário nos próximos (dias)" inputMode="numeric" placeholder="Ex.: 7" value={values.birthday} onChange={(e) => setV({ birthday: e.target.value })} />
+        )}
+        {kind === 'washes' && (
+          <Field label="Lavagens, no mínimo" inputMode="numeric" placeholder="Ex.: 5" value={values.washes} onChange={(e) => setV({ washes: e.target.value })} />
+        )}
+        {kind === 'spent' && (
+          <Field label="Gasto total, no mínimo (R$)" inputMode="decimal" placeholder="Ex.: 300,00" value={values.spent} onChange={(e) => setV({ spent: e.target.value })} />
+        )}
+        {kind === 'visit' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Última visita de" type="date" value={values.from} onChange={(e) => setV({ from: e.target.value })} />
+            <Field label="Última visita até" type="date" value={values.to} onChange={(e) => setV({ to: e.target.value })} />
+          </div>
+        )}
         <Card className="flex items-center gap-3 bg-brand-50 p-4 text-brand-800 shadow-none">
           <Users className="size-6" />
           <p className="font-semibold">
@@ -143,6 +221,7 @@ function NewCampaign({ open, inactiveDays, onClose, onCreated }: { open: boolean
           />
           <span className="text-sm text-muted">Use {'{nome}'} para o primeiro nome e {'{lava-rápido}'} para o nome do seu lava-rápido.</span>
         </label>
+        <Field label="Nome da campanha (opcional)" placeholder={audienceOf(kind).name} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
     </Sheet>
   )

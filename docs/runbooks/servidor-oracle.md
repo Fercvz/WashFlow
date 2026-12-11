@@ -20,6 +20,12 @@ e publicação automática pelo GitHub.
 | Sentry (opcional) | Avisar quando der erro | Grátis |
 | Resend (opcional) | Enviar e-mails | Grátis até 3 mil/mês |
 
+> **Sem CNPJ ou sem vaga na Oracle?** Desde novembro de 2026 o cadastro grátis da Oracle no
+> Brasil só aceita empresa (CNPJ), e a Ampere em São Paulo vive sem vaga. Qualquer servidor
+> Ubuntu 24.04 com 4 GB serve (ex.: Hostinger KVM 1, cerca de R$ 30/mês no plano de 24 meses,
+> localização São Paulo, sem painel). Pule a parte 1, entre com `ssh root@IP` e rode o
+> `setup.sh` sem `sudo`. Na parte 5, `DEPLOY_USER` é `root`.
+
 ## 1. Conta e servidor na Oracle
 
 1. Crie a conta em <https://www.oracle.com/cloud/free/>. **Região: Brazil East (São Paulo)**.

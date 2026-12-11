@@ -1,6 +1,7 @@
 import hashlib
 import uuid
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import Field
@@ -13,6 +14,7 @@ from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import OPERATION_ROLES
 from app.modules.inspections.models import DamagePoint, InspectionMedia, MediaKind
 from app.modules.inspections.report import build_pdf
+from app.modules.inspections.rules import MEDIA_HEADERS, content_matches, report_filename
 from app.modules.inspections.storage import get_storage
 from app.modules.service_orders import repository as orders_repo
 from app.modules.service_orders import rules as order_rules
@@ -65,6 +67,10 @@ async def upload_media(
         )
     if not data:
         raise DomainError("empty_file", "O arquivo chegou vazio. Tente de novo.")
+    if not content_matches(content_type, data):
+        raise DomainError(
+            "invalid_file", "Este arquivo não é uma foto ou vídeo válido. Tire a foto de novo."
+        )
     media_id = uuid.uuid4()
     key = f"{ctx.tenant_id}/{order.id}/{media_id}.{_EXT[content_type]}"
     get_storage().put(key, data)
@@ -92,7 +98,7 @@ def get_media(media_id: uuid.UUID, ctx: Ctx = Depends(op)) -> Response:
     return Response(
         get_storage().get(media.storage_key),
         media_type=media.content_type,
-        headers={"Cache-Control": "private, max-age=86400"},
+        headers={**MEDIA_HEADERS, "Cache-Control": "private, max-age=86400"},
     )
 
 
@@ -167,8 +173,10 @@ def report(order_id: uuid.UUID, ctx: Ctx = Depends(op)) -> Response:
         orders_repo.damage_of(ctx.db, order.id),
         get_storage(),
     )
+    entered = order.created_at.astimezone(ZoneInfo(tenant.timezone)).date()
+    name = report_filename(order.plate, order.number, entered)
     return Response(
         pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="inspecao-os-{order.number}.pdf"'},
+        headers={"Content-Disposition": f'inline; filename="{name}"'},
     )

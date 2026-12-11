@@ -10,10 +10,12 @@ type Toast = {
   text: string
   undo?: () => void
   action?: ToastAction
+  /** Avisos com a mesma etiqueta (ex.: a mesma OS) se substituem: só vale o último "Desfazer". */
+  tag?: string
 }
 
 type ToastApi = {
-  success: (text: string, undo?: () => void, action?: ToastAction) => void
+  success: (text: string, undo?: () => void, action?: ToastAction, tag?: string) => void
   error: (text: string) => void
 }
 
@@ -29,21 +31,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (toast: Omit<Toast, 'id'>) => {
       const id = ++seq.current
-      setToasts((all) => [...all.slice(-2), { ...toast, id }])
+      setToasts((all) => [...all.filter((t) => !toast.tag || t.tag !== toast.tag).slice(-2), { ...toast, id }])
       setTimeout(() => remove(id), toast.action ? 12000 : toast.undo ? 7000 : toast.kind === 'error' ? 6000 : 3500)
     },
     [remove],
   )
 
   const api: ToastApi = {
-    success: (text, undo, action) => push({ kind: 'success', text, undo, action }),
+    success: (text, undo, action, tag) => push({ kind: 'success', text, undo, action, tag }),
     error: (text) => push({ kind: 'error', text }),
   }
 
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
         {toasts.map((t) => (
           <div
             key={t.id}

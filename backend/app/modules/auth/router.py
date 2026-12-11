@@ -7,7 +7,10 @@ from sqlalchemy.orm import Session
 from app.core.audit import record
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.errors import DomainError
+from app.core.ratelimit import RateLimiter
 from app.core.schemas import Ok, Schema
+from app.core.web import client_ip
 from app.modules.auth import service
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import Role
@@ -70,11 +73,34 @@ def _me(ctx: Ctx) -> MeOut:
     )
 
 
+# Senhas erradas: 20 por IP a cada 10 minutos (uma equipe inteira errando ainda passa).
+_failed_logins = RateLimiter(20, 600)
+# E por login: quem troca de IP para tentar senhas no mesmo e-mail também para.
+_failed_accounts = RateLimiter(10, 900)
+
+
+def reset_login_limits() -> None:
+    _failed_logins._hits.clear()
+    _failed_accounts._hits.clear()
+
+
 @router.post("/auth/login", response_model=MeOut)
 def login(
     body: LoginIn, request: Request, response: Response, db: Session = Depends(get_session)
 ) -> MeOut:
-    token, user = service.login(db, body.email, body.password, request.headers.get("user-agent"))
+    ip = client_ip(request)
+    account = str(body.email).strip().lower()
+    if _failed_logins.blocked(ip) or _failed_accounts.blocked(account):
+        raise DomainError("too_many_requests", "Muitas tentativas. Aguarde alguns minutos.", 429)
+    try:
+        token, user = service.login(
+            db, body.email, body.password, request.headers.get("user-agent")
+        )
+    except DomainError as exc:
+        if exc.code == "invalid_login":
+            _failed_logins.hit(ip)
+            _failed_accounts.hit(account)
+        raise
     settings = get_settings()
     days = settings.session_days_tablet if user.role == Role.TABLET else settings.session_days_staff
     response.set_cookie(

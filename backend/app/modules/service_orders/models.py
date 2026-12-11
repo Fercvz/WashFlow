@@ -161,6 +161,8 @@ class Payment(IdMixin, TenantMixin, TimestampMixin, Base):
     __tablename__ = "payments"
     __table_args__ = (
         tenant_fk("order_id", "service_orders"),
+        tenant_fk("subscription_id", "subscriptions"),
+        tenant_fk("customer_package_id", "customer_packages"),
         UniqueConstraint("tenant_id", "idempotency_key"),
         CheckConstraint("amount_cents >= 0", name="amount"),
     )
@@ -172,6 +174,9 @@ class Payment(IdMixin, TenantMixin, TimestampMixin, Base):
     recorded_by: Mapped[str] = mapped_column(String(120))
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     voided_by: Mapped[str | None] = mapped_column(String(120))
+    # Lavagem coberta (valor zero): de qual assinatura ou pacote saiu.
+    subscription_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    customer_package_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
 
 
 class CancelRequest(IdMixin, TenantMixin, TimestampMixin, Base):

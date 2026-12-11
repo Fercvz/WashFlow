@@ -4,6 +4,7 @@ from datetime import date, datetime
 from pydantic import EmailStr, Field
 
 from app.core.schemas import Schema
+from app.modules.recurring.schemas import LoyaltyCard
 from app.modules.service_orders.models import ExtraStatus, OrderStatus, PaymentStatus
 from app.modules.service_orders.schemas import DamageOut
 
@@ -85,6 +86,9 @@ class PortalOut(Schema):
     orders: list[PortalOrder]
     washes: int
     spent_cents: int
+    loyalty: LoyaltyCard | None  # cartela de carimbos (quando a fidelidade está ligada)
+    referral_code: str | None
+    referral_discount_cents: int
 
 
 class DecideExtraIn(Schema):

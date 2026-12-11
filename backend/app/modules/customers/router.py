@@ -33,11 +33,26 @@ def lookup(
 @router.get("/customers", response_model=list[CustomerListItem])
 def list_customers(
     q: str | None = Query(default=None, max_length=80),
-    limit: int = Query(default=50, le=200),
+    limit: int = Query(default=50, le=1000),
     offset: int = Query(default=0, ge=0),
     ctx: Ctx = Depends(require(*STAFF_ROLES)),
 ) -> list[CustomerListItem]:
     return service.list_customers(ctx.db, q, limit, offset)
+
+
+@router.post("/customers", response_model=CustomerOut, status_code=201)
+def create_customer(body: CustomerIn, ctx: Ctx = Depends(require(*STAFF_ROLES))) -> Customer:
+    """Cadastro pelo painel, sem precisar abrir uma OS. O carro entra depois, na ficha."""
+    customer = service.register_customer(ctx.db, body)
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="customer.create",
+        entity="customer",
+        entity_id=customer.id,
+    )
+    return customer
 
 
 @router.get("/customers/{customer_id}", response_model=CustomerDetail)

@@ -22,28 +22,41 @@ export function useQuickActions() {
           { id: o.id, version: res.order.version },
           { onError: (e) => toast.error(e.message) },
         ),
+        undefined,
+        `order:${o.id}`,
       )
     } catch (e) {
       toast.error((e as Error).message)
     }
   }
 
-  const pay = async (method: PaymentMethod | 'later') => {
+  const pay = async (method: PaymentMethod | 'later', benefit?: string | null) => {
     if (!paying) return
     const o = paying
     try {
-      const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method })
+      const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method, benefit })
       setPaying(null)
       const label = method === 'later' ? 'ficou em A receber' : `paga no ${PAYMENT_LABELS[method]}`
       toast.success(
         `OS ${o.number} ${label}.`,
         () => actions.undoPay.mutate({ id: o.id, version: order.version }, { onError: (e) => toast.error(e.message) }),
         { label: 'Agradecer', icon: createElement(Heart, { className: 'size-5' }), onClick: () => thank(o.id) },
+        `order:${o.id}`,
       )
     } catch (e) {
       toast.error((e as Error).message)
     }
   }
+
+  /** Arrastou de Prontos de volta para Em andamento. */
+  const backToProgress = (o: Target) =>
+    actions.undoReady.mutate(
+      { id: o.id, version: o.version },
+      {
+        onSuccess: () => toast.success(`OS ${o.number} voltou para Em andamento.`, undefined, undefined, `order:${o.id}`),
+        onError: (e) => toast.error(e.message),
+      },
+    )
 
   const thank = (orderId: string) =>
     messages
@@ -54,6 +67,7 @@ export function useQuickActions() {
   return {
     thank,
     markReady,
+    backToProgress,
     readyBusy: actions.ready.isPending,
     paying,
     openPay: setPaying,

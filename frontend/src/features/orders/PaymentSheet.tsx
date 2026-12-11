@@ -1,7 +1,8 @@
 import clsx from 'clsx'
-import { Banknote, Clock3, CreditCard, QrCode, Wallet } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Banknote, Clock3, CreditCard, Gift, Package, QrCode, Repeat, Wallet } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { PaymentMethod } from '@/api/client'
+import { api, unwrap, type PaymentMethod } from '@/api/client'
 import { money } from '@/lib/format'
 import { PlateBadge } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
@@ -24,15 +25,47 @@ export function PaymentSheet({
   plate,
   busy,
   allowLater = true,
+  orderId,
 }: {
   open: boolean
   onClose: () => void
-  onPick: (method: PaymentMethod | 'later') => void
+  onPick: (method: PaymentMethod | 'later', benefitId?: string | null) => void
+  orderId?: string | null
   total: number
   plate: string | null
   busy?: boolean
   allowLater?: boolean
 }) {
+  // Assinatura, pacote e lavagem grátis: aparecem só quando o cliente tem.
+  const benefits = useQuery({
+    queryKey: ['order-benefits', orderId],
+    queryFn: () => unwrap(api.GET('/api/orders/{order_id}/benefits', { params: { path: { order_id: orderId ?? '' } } })),
+    enabled: open && !!orderId,
+  })
+  const b = benefits.data
+  const sub = b?.subscription
+  const covered: { key: string; label: string; detail: string; icon: ReactNode; method: PaymentMethod; id: string | null; off?: string }[] = []
+  if (sub)
+    covered.push({
+      key: 'sub',
+      label: `Assinatura · ${sub.plan_name}`,
+      detail: sub.washes_per_cycle ? `${sub.used_in_cycle} de ${sub.washes_per_cycle} lavagens no mês` : 'Lavagens ilimitadas',
+      icon: <Repeat className="size-7" />,
+      method: 'subscription',
+      id: sub.id,
+      off: sub.state === 'overdue' ? 'Mensalidade atrasada' : undefined,
+    })
+  for (const p of b?.packages ?? [])
+    covered.push({ key: p.id, label: `Pacote · ${p.name}`, detail: `Restam ${p.balance} de ${p.quantity}`, icon: <Package className="size-7" />, method: 'package', id: p.id })
+  if (b?.loyalty.enabled && b.loyalty.rewards_available > 0)
+    covered.push({
+      key: 'loyalty',
+      label: `Lavagem grátis${b.loyalty.reward_name ? ` · ${b.loyalty.reward_name}` : ''}`,
+      detail: `${b.loyalty.stamps} carimbos`,
+      icon: <Gift className="size-7" />,
+      method: 'loyalty',
+      id: null,
+    })
   return (
     <Sheet open={open} onClose={onClose} title="Como o cliente pagou?">
       <div className="mb-5 flex items-center justify-between rounded-2xl bg-slate-50 px-5 py-4">
@@ -42,6 +75,25 @@ export function PaymentSheet({
           <p className="tabular text-3xl font-extrabold">{money(total)}</p>
         </div>
       </div>
+      {covered.length > 0 && (
+        <div className="mb-4 flex flex-col gap-2">
+          {covered.map((c) => (
+            <button
+              key={c.key}
+              disabled={busy || !!c.off}
+              onClick={() => onPick(c.method, c.id)}
+              className="flex h-[72px] items-center gap-4 rounded-2xl bg-emerald-50 px-4 text-left ring-1 ring-emerald-200 active:scale-[0.99] disabled:opacity-50"
+            >
+              <span className="text-ready">{c.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg font-bold">{c.label}</span>
+                <span className="block text-sm text-slate-600">{c.off ?? c.detail}</span>
+              </span>
+              <span className="font-bold text-ready">Sem cobrança</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         {CHOICES.map((c) => (
           <button

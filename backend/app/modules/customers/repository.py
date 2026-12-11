@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, case, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog.models import Service
@@ -12,6 +12,7 @@ from app.modules.customers.models import Customer, Vehicle
 from app.modules.service_orders.models import (
     ItemKind,
     OrderStatus,
+    Payment,
     PaymentStatus,
     ServiceOrder,
     ServiceOrderItem,
@@ -47,7 +48,8 @@ def stats_query() -> Select[tuple[uuid.UUID, int, int, datetime | None, int]]:
                     case(
                         (
                             ServiceOrder.payment_status == PaymentStatus.PAID,
-                            ServiceOrder.total_cents,
+                            # O que foi recebido: lavagem de assinatura/pacote/fidelidade = 0.
+                            func.coalesce(Payment.amount_cents, ServiceOrder.total_cents),
                         ),
                         else_=0,
                     )
@@ -68,6 +70,7 @@ def stats_query() -> Select[tuple[uuid.UUID, int, int, datetime | None, int]]:
                 0,
             ),
         )
+        .outerjoin(Payment, and_(Payment.order_id == ServiceOrder.id, Payment.voided_at.is_(None)))
         .where(_COUNTED)
         .group_by(ServiceOrder.customer_id)
     )
@@ -81,6 +84,21 @@ def stats_for(
     stmt = stats_query().where(ServiceOrder.customer_id.in_(customer_ids))
     rows: list[Any] = list(db.execute(stmt))
     return {r[0]: (int(r[1]), int(r[2]), r[3], int(r[4])) for r in rows}
+
+
+def all_stats(db: Session) -> dict[uuid.UUID, tuple[int, int, datetime | None, int]]:
+    """Lavagens, gasto, última visita e a receber de todos os clientes (campanhas, indicadores)."""
+    rows: list[Any] = list(db.execute(stats_query()))
+    return {r[0]: (int(r[1]), int(r[2]), r[3], int(r[4])) for r in rows}
+
+
+def marketing_customers(db: Session) -> list[Customer]:
+    """Só quem aceitou receber promoções."""
+    return list(
+        db.scalars(
+            select(Customer).where(Customer.accepts_marketing.is_(True)).order_by(Customer.name)
+        )
+    )
 
 
 def search_customers(db: Session, q: str | None, limit: int, offset: int) -> list[Customer]:

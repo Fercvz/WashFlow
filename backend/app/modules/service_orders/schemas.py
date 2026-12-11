@@ -44,6 +44,8 @@ class OrderCreate(Schema):
     notes: str | None = Field(default=None, max_length=1000)
     belongings: str | None = Field(default=None, max_length=500)
     key_tag: str | None = Field(default=None, max_length=20)
+    appointment_id: uuid.UUID | None = None  # entrada aberta pelo "Chegou" do agendamento
+    referral_code: str | None = Field(default=None, max_length=12)  # cliente novo indicado
 
     @model_validator(mode="after")
     def _who(self) -> "OrderCreate":
@@ -78,6 +80,7 @@ class DetailsUpdate(Versioned):
 class PayIn(Versioned):
     idempotency_key: str = Field(min_length=8, max_length=64)
     method: PaymentMethod | Literal["later"]
+    benefit_id: uuid.UUID | None = None  # assinatura ou pacote usado (formas sem cobrança)
 
 
 class SettleIn(Schema):
@@ -186,6 +189,12 @@ class MessageOut(Schema):
     whatsapp_url: str
 
 
+class CardLine(Schema):
+    description: str
+    quantity: int
+    total_cents: int
+
+
 class OrderCard(Schema):
     id: uuid.UUID
     version: int
@@ -199,6 +208,8 @@ class OrderCard(Schema):
     payment_status: PaymentStatus
     total_cents: int
     services: list[str]
+    lines: list[CardLine]  # serviços e produtos com o valor cobrado (card do pátio)
+    discount_cents: int
     created_at: datetime
     ready_at: datetime | None
     delivered_at: datetime | None
@@ -212,7 +223,6 @@ class OrderOut(OrderCard):
     vehicle_type_id: uuid.UUID
     customer_whatsapp: str
     subtotal_cents: int
-    discount_cents: int
     discount_by: str | None
     notes: str | None
     belongings: str | None
@@ -244,3 +254,4 @@ class ExtraProposedOut(Schema):
 class BoardOut(Schema):
     in_progress: list[OrderCard]
     ready: list[OrderCard]
+    delivered: list[OrderCard]  # retirados hoje (fuso do lava-rápido)

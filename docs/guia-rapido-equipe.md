@@ -1,0 +1,34 @@
+# Guia rápido da equipe (imprima e deixe perto do tablet)
+
+## Carro chegou
+1. Toque **Entrada**.
+2. Digite a **placa**. Carro conhecido aparece sozinho; carro novo pede modelo, cor e dados do cliente.
+3. Escolha os **serviços**.
+4. **Fotos**: tire as 4 fotos (frente, trás, lados) e marque riscos no desenho, se tiver.
+5. Toque **no seu nome**. Pronto: a OS está aberta.
+
+Veio de agendamento? Na tela inicial, toque **Chegou** no agendamento: tudo já vem preenchido.
+
+## Terminou a lavagem
+Toque **Pronto** no carro. O cliente recebe a mensagem pelo WhatsApp. Errou? Toque **Desfazer**.
+
+## Cliente pagou
+Toque **Pago** e escolha a forma (Pix, Débito, Crédito, Dinheiro).
+- Assinante, pacote ou lavagem grátis: aparecem botões **sem cobrança**. Use o que o cliente tem.
+- Vai pagar depois: **Pagar depois** (fica laranja em "a receber").
+
+## Cores
+- **Azul**: em andamento
+- **Verde**: pronto
+- **Laranja**: a receber
+
+## Achou algo a mais no carro?
+Na OS, toque **Serviço extra**, tire a foto e envie. O cliente aprova pelo link.
+
+## Cliente tem código de indicação?
+Na entrada de cliente **novo**, preencha "Código de indicação". Os dois ganham desconto na próxima.
+
+## Deu problema?
+- Sem internet: espere voltar. O que foi feito antes está salvo.
+- Precisa cancelar uma OS: peça ao dono pela OS (**Pedir cancelamento**).
+- Tablet travou: feche e abra o app. Seu login continua.

@@ -58,6 +58,7 @@ class CustomerOut(Schema):
     birth_date: date
     accepts_marketing: bool
     created_at: datetime
+    erased_at: datetime | None = None  # LGPD: dados pessoais apagados
 
 
 class CustomerStats(Schema):
@@ -73,6 +74,7 @@ class CustomerListItem(Schema):
     whatsapp: str
     vehicles: list[str]
     stats: CustomerStats
+    created_at: datetime  # cliente desde
 
 
 class Suggestion(Schema):

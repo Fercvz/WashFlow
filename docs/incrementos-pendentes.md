@@ -13,10 +13,10 @@ Referências: [Documento do projeto](https://claude.ai/artifact/W3fBPrNf3Aq9NWEQ
 | 0 · Fundação | Banco, login, separação por lava-rápido, CI | Concluído |
 | 1 · Operação do dia a dia | Entrada, inspeção, pronto, pago, a receber, painel | Concluído |
 | 2 · No lava-rápido | Servidores, link do cliente, serviço extra, uso real | **Código pronto; falta pôr no ar** |
-| 3 · Agendamento | Pedido com aceite, avisos, lembretes | Pendente |
-| 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | Pendente |
-| 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | Pendente |
-| 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | Pendente |
+| 3 · Agendamento | Pedido com aceite, avisos, lembretes | **Código pronto** (falta uso real) |
+| 4 · Receita recorrente | Assinaturas, pacotes, fidelidade, indicação, promoções | **Código pronto** (falta uso real) |
+| 5 · Inteligência e campanhas | Indicadores, campanhas, Ações do dia completas | **Código pronto** (falta uso real) |
+| 6 · Pronto para vender | Segurança, LGPD, novo lava-rápido | **Código pronto**; falta revisão externa e advogado |
 
 ## Como cada história é entregue
 
@@ -88,6 +88,19 @@ igual ao do controle; restauração de backup testada no servidor; ajustes pedid
 
 **Objetivo:** o cliente agenda sozinho, sem risco de chegar e não ter vaga.
 
+**Situação:** código pronto e testado (`tests/test_scheduling.py` e regras em `tests/test_rules.py`).
+Roteiro de teste no aparelho: [roteiro-de-teste-incremento-3.md](roteiro-de-teste-incremento-3.md).
+Decisões tomadas na implementação:
+- "Carros agendados por horário" = quantos carros agendados podem estar no lava-rápido ao mesmo
+  tempo; o agendamento ocupa a soma dos tempos estimados dos serviços (no mínimo um intervalo).
+- A trava é por lava-rápido (`pg_advisory_xact_lock`) durante a reserva: simples e suficiente
+  para o volume de um lava-rápido.
+- O cliente recebe uma página própria do agendamento (`/c/{slug}/a/{código}`), onde vê a situação
+  e pode cancelar até o prazo definido pelo dono. Não precisa de CPF para agendar; o cadastro
+  completo é feito no **Chegou**, como em qualquer entrada.
+- Confirmação e recusa também vão por e-mail (além do WhatsApp aberto pelo atendente).
+- O lembrete da véspera sai por e-mail a partir das 10h do dia anterior.
+
 ### Histórias
 
 **3.1 Regras de agendamento (aba Agendamento do dono)**
@@ -134,6 +147,23 @@ igual ao do controle; restauração de backup testada no servidor; ajustes pedid
 
 **Objetivo:** fazer o cliente voltar e pagar antes.
 
+**Situação:** código pronto e testado (`tests/test_recurring.py` e regras em `tests/test_rules.py`).
+Roteiro de teste no aparelho: [roteiro-de-teste-incremento-4.md](roteiro-de-teste-incremento-4.md).
+Decisões tomadas na implementação:
+- A primeira mensalidade vence no dia em que a assinatura começa; as seguintes, no dia de vencimento
+  escolhido (1 a 28). As mensalidades são geradas ao abrir a assinatura ou a lista de vencidas.
+- A forma `subscription` só vale quando **todos** os serviços da OS estão no plano e não há produtos;
+  o que não estiver coberto é cobrado numa OS separada. Com a mensalidade atrasada ou a assinatura
+  cancelada, a lavagem é cobrada normalmente até a mensalidade ser recebida.
+- O faturamento do período soma pagamentos de OS + mensalidades pagas + vendas de pacote. O ticket
+  médio continua sendo só das OS pagas com dinheiro de verdade.
+- Promoção: vale a de maior desconto (nunca acumula), só sobre serviços. No agendamento vale o
+  horário marcado; na entrada sem agendamento, a hora da entrada.
+- Indicação: o código vale só na primeira visita do cliente novo; os dois descontos ficam
+  disponíveis a partir da próxima lavagem e voltam se a OS em que foram usados for cancelada.
+- Fidelidade: carimbo ao pagar (lavagens de pacote contam; grátis e de assinatura não); desfazer o
+  pagamento anula o carimbo. O prêmio é usado como forma `loyalty` na OS que tem o serviço prêmio.
+
 ### Histórias
 
 **4.1 Planos de assinatura**
@@ -173,6 +203,25 @@ promoção juntos) e cartela de fidelidade correta para 10 clientes conferidos �
 
 **Objetivo:** transformar os dados acumulados em decisões e vendas.
 
+**Situação:** código pronto e testado (`tests/test_insights.py` e regras em `tests/test_rules.py`).
+Telas: **Números** no painel do dono (Indicadores e Campanhas) e as Ações do dia em **Hoje**.
+Roteiro de teste no aparelho: [roteiro-de-teste-incremento-5.md](roteiro-de-teste-incremento-5.md).
+Decisões tomadas na implementação:
+- Período padrão: últimos 30 dias, comparado com os 30 dias anteriores; atalhos de 7 dias, este mês
+  e mês passado, ou datas à mão (até 1 ano).
+- "Voltou" = nova visita em até 60 dias depois da primeira visita do período; quem ainda não teve
+  60 dias para voltar (e não voltou) fica fora da conta. Inativo = sem visita há mais de 60 dias.
+- O retorno da campanha conta quem teve visita em até 30 dias depois da mensagem enviada.
+- A lista de quem recebe a campanha é fixada ao criar; só entra quem aceitou promoções. O envio é
+  um a um: o toque abre o WhatsApp e marca como enviado (tocar de novo não muda a hora).
+- Ações do dia novas: pedidos de horário, mensalidades atrasadas, lembrete de retorno (passou do
+  intervalo de costume do cliente + 3 dias, ou 30 dias para quem veio uma vez; até 90 dias),
+  prêmio perto (falta 1 lavagem) e candidato a plano (3 lavagens em 60 dias, sem assinatura,
+  só quando existe plano ativo). Depois do contato a sugestão some por 14 dias (`contact_logs`).
+  Lembrete de retorno e oferta de plano só para quem aceitou promoções.
+- Indicadores e campanhas são do dono; o atendente vê as Ações do dia e pode enviar campanhas já
+  criadas.
+
 ### Histórias
 
 **5.1 Indicadores**
@@ -200,6 +249,28 @@ Os números de um mês batem com uma conferência manual, e o dono usa as Açõe
 ## Incremento 6 — Pronto para vender
 
 **Objetivo:** deixar o sistema seguro e simples de oferecer a um segundo lava-rápido.
+
+**Situação:** código pronto e testado (`tests/test_privacy_admin.py` e regras em `tests/test_rules.py`).
+O que foi entregue e o que ainda depende de gente:
+- 6.1 Revisão **interna** feita, com roteiro para a externa: [revisao-de-seguranca.md](revisao-de-seguranca.md).
+  Corrigido nela: limite de senhas erradas no login. *Falta:* contratar a revisão externa.
+- 6.2 LGPD: **Baixar dados** e **Apagar dados** na ficha do cliente (só o dono). Apagar tira
+  nome, WhatsApp, e-mail, CPF, aniversário e placa (também das OS e agendamentos antigos),
+  cancela o link e o código de indicação; os valores ficam, anônimos. Bloqueia com carro no
+  pátio, valor a receber ou assinatura ativa. Rascunhos de [termos de uso](legal/termos-de-uso.md)
+  e [contrato de tratamento de dados](legal/contrato-tratamento-de-dados.md). *Falta:* revisão
+  de um advogado.
+- 6.3 Área do administrador em `/admin`: senha (12+) e código do aplicativo autenticador (TOTP,
+  segredo cifrado, código de uso único, limite por IP). Cria o lava-rápido com dono (senha
+  inicial gerada e mostrada uma vez), WhatsApp, endereço, serviços e preços comuns e horário
+  padrão. Administrador criado pelo comando `create-admin` no servidor. O dono troca a senha
+  em Ajustes › Logins.
+- 6.4 [Teste de carga leve](../backend/scripts/carga.py) (resultado na revisão de segurança),
+  manuais [sistema fora do ar](runbooks/sistema-fora-do-ar.md),
+  [novo lava-rápido](runbooks/novo-lava-rapido.md), [pedido LGPD](runbooks/pedido-lgpd.md) e
+  [guia rápido da equipe](guia-rapido-equipe.md). Checklist de publicação:
+  [checklist-de-implantacao.md](checklist-de-implantacao.md).
+- *Ainda não existe:* exclusão automática de fotos antigas da inspeção.
 
 ### Histórias
 

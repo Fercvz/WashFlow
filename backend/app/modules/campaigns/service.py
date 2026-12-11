@@ -1,0 +1,169 @@
+"""Campanhas pelo WhatsApp: público pelos filtros, envio um a um e retorno medido."""
+
+import uuid
+from collections import defaultdict
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.orm import Session
+
+from app.core.audit import record
+from app.core.errors import NotFound
+from app.modules.campaigns import repository as repo
+from app.modules.campaigns.models import Campaign, CampaignRecipient
+from app.modules.campaigns.schemas import (
+    AudienceMember,
+    AudienceOut,
+    CampaignDetail,
+    CampaignFilterIO,
+    CampaignIn,
+    CampaignOut,
+    RecipientOut,
+)
+from app.modules.customers import repository as customers
+from app.modules.customers.models import Customer
+from app.modules.insights import repository as insights
+from app.modules.insights import rules
+from app.modules.messaging.rules import render, whatsapp_link
+from app.modules.tenants.models import Tenant
+
+
+def _filter(f: CampaignFilterIO) -> rules.CampaignFilter:
+    out = rules.CampaignFilter(**f.model_dump())
+    rules.check_filter(out)
+    return out
+
+
+def audience(db: Session, f: CampaignFilterIO, today: date, tz_name: str) -> list[AudienceMember]:
+    """Clientes que aceitaram promoções e passam em todos os filtros."""
+    tz = ZoneInfo(tz_name)
+    flt = _filter(f)
+    stats = customers.all_stats(db)
+    out: list[AudienceMember] = []
+    for c in customers.marketing_customers(db):
+        washes, spent, last, _ = stats.get(c.id, (0, 0, None, 0))
+        last_day = last.astimezone(tz).date() if last else None
+        facts = rules.CustomerFacts(washes, spent, last_day, c.birth_date)
+        if rules.matches(flt, facts, today):
+            out.append(
+                AudienceMember(
+                    customer_id=c.id,
+                    name=c.name,
+                    washes=washes,
+                    spent_cents=spent,
+                    last_visit=last_day,
+                )
+            )
+    return out
+
+
+def preview(db: Session, f: CampaignFilterIO, today: date, tz: str) -> AudienceOut:
+    people = audience(db, f, today, tz)
+    return AudienceOut(count=len(people), sample=people[:50])
+
+
+def create(
+    db: Session, data: CampaignIn, today: date, tz: str, actor: str, user_id: uuid.UUID
+) -> Campaign:
+    people = audience(db, data.filters, today, tz)
+    campaign = Campaign(
+        name=data.name.strip(),
+        message=data.message.strip(),
+        filters=data.filters.model_dump(mode="json"),
+        created_by=actor,
+        recipients_count=len(people),
+    )
+    db.add(campaign)
+    db.flush()
+    db.add_all(
+        CampaignRecipient(campaign_id=campaign.id, customer_id=p.customer_id) for p in people
+    )
+    record(
+        db,
+        actor=actor,
+        user_id=user_id,
+        action="campaign.created",
+        entity="campaign",
+        entity_id=campaign.id,
+        recipients=len(people),
+    )
+    db.flush()
+    return campaign
+
+
+def _visits_by_customer(db: Session) -> dict[uuid.UUID, list[datetime]]:
+    by: dict[uuid.UUID, list[datetime]] = defaultdict(list)
+    for customer_id, when in insights.visits(db):
+        by[customer_id].append(when)
+    return by
+
+
+def _returned(r: CampaignRecipient, visits: dict[uuid.UUID, list[datetime]]) -> bool:
+    return r.sent_at is not None and rules.returned_after(r.sent_at, visits.get(r.customer_id, []))
+
+
+def _out(
+    c: Campaign, recipients: list[CampaignRecipient], visits: dict[uuid.UUID, list[datetime]]
+) -> CampaignOut:
+    return CampaignOut(
+        id=c.id,
+        name=c.name,
+        message=c.message,
+        filters=CampaignFilterIO.model_validate(c.filters),
+        created_by=c.created_by,
+        created_at=c.created_at,
+        recipients=len(recipients),
+        sent=sum(1 for r in recipients if r.sent_at),
+        returned=sum(1 for r in recipients if _returned(r, visits)),
+    )
+
+
+def list_out(db: Session) -> list[CampaignOut]:
+    rows = repo.campaigns(db)
+    by_campaign: dict[uuid.UUID, list[CampaignRecipient]] = defaultdict(list)
+    for r in repo.recipients_of(db, [c.id for c in rows]):
+        by_campaign[r.campaign_id].append(r)
+    visits = _visits_by_customer(db)
+    return [_out(c, by_campaign[c.id], visits) for c in rows]
+
+
+def message_for(body: str, customer: Customer, shop: Tenant) -> tuple[str, str]:
+    text = render(body, {"nome": customer.name.split()[0], "lava-rápido": shop.name})
+    return text, whatsapp_link(customer.whatsapp, text)
+
+
+def detail(db: Session, campaign_id: uuid.UUID, shop: Tenant) -> CampaignDetail:
+    c = db.get(Campaign, campaign_id)
+    if c is None:
+        raise NotFound("Campanha")
+    recipients = repo.recipients_of(db, [c.id])
+    people = insights.customers_by_id(db, [r.customer_id for r in recipients])
+    visits = _visits_by_customer(db)
+    items = []
+    for r in recipients:
+        customer = people[r.customer_id]
+        items.append(
+            RecipientOut(
+                id=r.id,
+                customer_id=r.customer_id,
+                name=customer.name,
+                sent_at=r.sent_at,
+                sent_by=r.sent_by,
+                returned=_returned(r, visits),
+                whatsapp_url=message_for(c.message, customer, shop)[1],
+            )
+        )
+    items.sort(key=lambda x: (x.sent_at is not None, x.name))
+    return CampaignDetail(**_out(c, recipients, visits).model_dump(), people=items)
+
+
+def mark_sent(
+    db: Session, campaign_id: uuid.UUID, recipient_id: uuid.UUID, actor: str, now: datetime
+) -> None:
+    r = repo.recipient_for_update(db, campaign_id, recipient_id)
+    if r is None:
+        raise NotFound("Cliente da campanha")
+    if r.sent_at is None:  # tocar de novo não muda a hora do primeiro envio
+        r.sent_at = now
+        r.sent_by = actor
+        db.flush()

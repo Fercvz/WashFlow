@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Car, Check, ChevronDown, MapPin, MessageCircle, Pencil, Sparkles, Star, X } from 'lucide-react'
+import { Car, Check, ChevronDown, Gift, MapPin, MessageCircle, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, unwrap, type Portal, type PortalExtra, type PortalOrder } from '@/api/client'
@@ -64,6 +64,9 @@ export function PortalPage() {
             <p className="mt-1 text-sm font-semibold text-muted">{p.vehicles.map((v) => v.model).join(', ')}</p>
           </div>
         </Card>
+
+        {p.loyalty?.enabled && <LoyaltyStamps card={p.loyalty} />}
+        {p.referral_code && <ReferralShare code={p.referral_code} discount={p.referral_discount_cents} shop={p.shop.name} />}
 
         {p.pending_extras.map((e) => (
           <ExtraOffer key={e.id} extra={e} photo={e.media_id ? media(e.media_id) : null} slug={slug} token={token} onDone={set} />
@@ -337,5 +340,60 @@ function ProfileSheet({
         <p className="text-sm text-muted">O CPF só pode ser corrigido no lava-rápido.</p>
       </div>
     </Sheet>
+  )
+}
+
+type Loyalty = NonNullable<Portal['loyalty']>
+
+/** Cartela de carimbos: cada lavagem paga vale um carimbo. */
+function LoyaltyStamps({ card }: { card: Loyalty }) {
+  const filled = Math.min(card.stamps, card.required)
+  return (
+    <Card className="p-5">
+      <p className="flex items-center gap-2 text-lg font-bold">
+        <Gift className="size-5 text-brand-600" /> Cartão fidelidade
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {Array.from({ length: card.required }, (_, i) => (
+          <span
+            key={i}
+            className={clsx(
+              'grid size-10 place-items-center rounded-full text-sm font-bold',
+              i < filled ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-400 ring-1 ring-line',
+            )}
+          >
+            {i < filled ? <Check className="size-5" strokeWidth={3} /> : i + 1}
+          </span>
+        ))}
+      </div>
+      {card.rewards_available > 0 ? (
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 font-semibold text-emerald-800">
+          Você tem {card.rewards_available === 1 ? 'um prêmio' : `${card.rewards_available} prêmios`}: {card.reward_name ?? 'lavagem grátis'}. É só avisar na próxima visita.
+        </p>
+      ) : (
+        <p className="mt-3 text-muted">
+          Faltam {card.required - filled} para ganhar {card.reward_name ?? 'uma lavagem grátis'}.
+        </p>
+      )}
+    </Card>
+  )
+}
+
+/** Código de indicação: o amigo ganha desconto na primeira visita e o cliente também. */
+function ReferralShare({ code, discount, shop }: { code: string; discount: number; shop: string }) {
+  const text = `Conheça o ${shop}! Informe meu código ${code} na primeira lavagem${discount ? ` e ganhe ${money(discount)} de desconto na próxima` : ''}.`
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <p className="text-lg font-bold">Indique um amigo</p>
+      <p className="text-muted">
+        Seu código: <span className="tabular rounded-lg bg-slate-100 px-2 py-1 font-mono text-lg font-bold text-ink">{code}</span>
+      </p>
+      {discount > 0 && <p className="text-muted">Quando seu amigo vier pela primeira vez com o seu código, vocês dois ganham {money(discount)} de desconto na próxima lavagem.</p>}
+      <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+        <Button variant="secondary" size="lg" block icon={<Share2 className="size-5 text-emerald-600" />}>
+          Enviar pelo WhatsApp
+        </Button>
+      </a>
+    </Card>
   )
 }

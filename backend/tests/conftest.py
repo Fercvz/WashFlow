@@ -28,7 +28,9 @@ from app.core.db import SessionLocal, set_tenant  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.modules.admin.router import reset_limits as reset_admin_limits  # noqa: E402
 from app.modules.auth.models import Role, User  # noqa: E402
+from app.modules.auth.router import reset_login_limits  # noqa: E402
 from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType  # noqa: E402
 from app.modules.customer_portal.deps import reset_limits  # noqa: E402
 from app.modules.employees.models import Employee  # noqa: E402
@@ -56,6 +58,8 @@ def _schema() -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def _clean() -> Iterator[None]:
     reset_limits()
+    reset_admin_limits()
+    reset_login_limits()
     yield
     owner = create_engine(TEST_OWNER_URL)
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)

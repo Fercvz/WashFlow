@@ -45,7 +45,7 @@ class RetainIn(Schema):
 @router.get("/orders/board", response_model=BoardOut)
 def board(ctx: Ctx = Depends(op)) -> BoardOut:
     """Tela inicial do tablet: carros em andamento e prontos."""
-    return service.board(ctx.db)
+    return service.board(ctx.db, ctx.tenant_id)
 
 
 @router.get("/orders", response_model=list[OrderCard])
@@ -55,7 +55,8 @@ def list_orders(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     plate: str | None = Query(default=None, max_length=10),
-    limit: int = Query(default=50, le=200),
+    q: str | None = Query(default=None, max_length=60),
+    limit: int = Query(default=50, le=500),
     offset: int = Query(default=0, ge=0),
     ctx: Ctx = Depends(staff),
 ) -> list[OrderCard]:
@@ -66,6 +67,7 @@ def list_orders(
         date_from=date_from,
         date_to=date_to,
         plate=plate,
+        q=q,
         limit=limit,
         offset=offset,
     )
@@ -133,7 +135,9 @@ def undo_ready(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(op)) -> 
 def pay(order_id: uuid.UUID, body: PayIn, ctx: Ctx = Depends(op)) -> OrderOut:
     actor = service.actor_name(ctx, body.acting_employee_id)
     method = body.method if isinstance(body.method, str) else body.method.value
-    order = service.pay(ctx, order_id, body.version, body.idempotency_key, str(method), actor)
+    order = service.pay(
+        ctx, order_id, body.version, body.idempotency_key, str(method), actor, body.benefit_id
+    )
     return service.to_out(ctx.db, order)
 
 

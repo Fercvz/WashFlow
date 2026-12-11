@@ -6,6 +6,13 @@ from urllib.parse import quote
 READY = "ready"
 EXTRA = "extra"
 THANKS = "thanks"
+APPT_CONFIRMED = "appointment_confirmed"
+APPT_REJECTED = "appointment_rejected"
+APPT_REMINDER = "appointment_reminder"
+SUBSCRIPTION_DUE = "subscription_due"
+RETURN_REMINDER = "return_reminder"
+REWARD_NEAR = "reward_near"
+SUBSCRIPTION_OFFER = "subscription_offer"
 
 DEFAULT_TEMPLATES: dict[str, str] = {
     READY: (
@@ -24,18 +31,66 @@ DEFAULT_TEMPLATES: dict[str, str] = {
         "Se puder, deixe sua avaliação no Google. Ajuda muito o {lava-rápido}: {avaliação}\n"
         "Suas lavagens e fotos ficam aqui: {link}"
     ),
+    APPT_CONFIRMED: (
+        "Olá, {nome}! Seu agendamento no {lava-rápido} está confirmado: {data} às {hora}.\n"
+        "Serviços: {serviços}.\n"
+        "Detalhes ou cancelamento: {link}"
+    ),
+    APPT_REJECTED: (
+        "Olá, {nome}! Infelizmente não conseguimos atender no dia {data} às {hora}.\n"
+        "{motivo}\n"
+        "Podemos te receber {sugestão}? Responda esta mensagem que já deixamos marcado.\n"
+        "Para escolher outro horário: {agendar}"
+    ),
+    APPT_REMINDER: (
+        "Olá, {nome}! Lembrete: amanhã, {data} às {hora}, te esperamos no {lava-rápido}.\n"
+        "Serviços: {serviços}.\n"
+        "Se não puder vir, avise por aqui: {link}"
+    ),
+    SUBSCRIPTION_DUE: (
+        "Olá, {nome}! A mensalidade do plano {plano} ({valor}), com vencimento em {vencimento}, "
+        "ainda está em aberto.\n"
+        "Pode pagar por Pix ou na próxima visita ao {lava-rápido}. Qualquer dúvida, é só chamar!"
+    ),
+    RETURN_REMINDER: (
+        "Olá, {nome}! Já faz {dias} dias da última lavagem do seu {modelo} no {lava-rápido}.\n"
+        "Que tal deixar ele brilhando de novo esta semana?\n"
+        "Agende pelo link: {agendar}"
+    ),
+    REWARD_NEAR: (
+        "Olá, {nome}! Falta só 1 lavagem para você ganhar {prêmio} no {lava-rápido}.\nTe esperamos!"
+    ),
+    SUBSCRIPTION_OFFER: (
+        "Olá, {nome}! Você veio {lavagens} vezes nos últimos 2 meses ao {lava-rápido}.\n"
+        "Com um plano mensal ({planos}) sai mais em conta para quem lava sempre.\n"
+        "Quer saber como funciona? É só responder esta mensagem."
+    ),
 }
 
 TEMPLATE_LABELS: dict[str, str] = {
     READY: "Carro pronto",
     EXTRA: "Serviço extra",
     THANKS: "Agradecimento",
+    APPT_CONFIRMED: "Agendamento confirmado",
+    APPT_REJECTED: "Agendamento recusado",
+    APPT_REMINDER: "Lembrete do agendamento",
+    SUBSCRIPTION_DUE: "Cobrança da mensalidade",
+    RETURN_REMINDER: "Lembrete de retorno",
+    REWARD_NEAR: "Prêmio da fidelidade perto",
+    SUBSCRIPTION_OFFER: "Oferta de plano",
 }
 
 PLACEHOLDERS: dict[str, list[str]] = {
     READY: ["nome", "modelo", "placa", "lava-rápido", "valor", "link"],
     EXTRA: ["nome", "modelo", "placa", "serviço", "valor", "observação", "link"],
     THANKS: ["nome", "modelo", "lava-rápido", "avaliação", "link"],
+    APPT_CONFIRMED: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
+    APPT_REJECTED: ["nome", "data", "hora", "motivo", "sugestão", "agendar"],
+    APPT_REMINDER: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
+    SUBSCRIPTION_DUE: ["nome", "plano", "valor", "vencimento", "lava-rápido"],
+    RETURN_REMINDER: ["nome", "dias", "modelo", "lava-rápido", "agendar"],
+    REWARD_NEAR: ["nome", "prêmio", "lava-rápido"],
+    SUBSCRIPTION_OFFER: ["nome", "lavagens", "lava-rápido", "planos"],
 }
 
 _TOKEN = re.compile(r"\{([a-zà-ú\- ]+)\}")

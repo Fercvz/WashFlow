@@ -1,7 +1,8 @@
 """Casos de uso da OS: entrada, pronto, pago, a receber, desconto e cancelamento."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +22,8 @@ from app.modules.employees.models import Employee
 from app.modules.messaging import service as messaging
 from app.modules.messaging.rules import EXTRA, READY, THANKS, format_brl
 from app.modules.notifications import service as notifications
+from app.modules.recurring import service as recurring
+from app.modules.scheduling import service as scheduling
 from app.modules.service_orders import repository as repo
 from app.modules.service_orders import rules
 from app.modules.service_orders.models import (
@@ -39,6 +42,7 @@ from app.modules.service_orders.models import (
 from app.modules.service_orders.schemas import (
     BoardOut,
     CancelRequestOut,
+    CardLine,
     DamageOut,
     ExtraIn,
     ExtraOut,
@@ -58,6 +62,12 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _start_of_today(db: Session, tenant_id: uuid.UUID) -> datetime:
+    """Meia-noite de hoje no fuso do lava-rápido."""
+    tz = ZoneInfo(_tenant(db, tenant_id).timezone)
+    return datetime.combine(datetime.now(tz).date(), time.min, tzinfo=tz)
+
+
 def actor_name(ctx: Ctx, acting_employee_id: uuid.UUID | None) -> str:
     """No tablet, quem age é o funcionário escolhido; nos demais, o dono do login."""
     if acting_employee_id:
@@ -70,17 +80,18 @@ def actor_name(ctx: Ctx, acting_employee_id: uuid.UUID | None) -> str:
 # ---- Montagem das respostas ------------------------------------------------------------
 
 
-def _services_by_order(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
-    out: dict[uuid.UUID, list[str]] = {}
+def _items_by_order(
+    db: Session, order_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[ServiceOrderItem]]:
+    out: dict[uuid.UUID, list[ServiceOrderItem]] = {}
     for item in repo.items_of(db, order_ids):
-        if item.kind == ItemKind.SERVICE:
-            out.setdefault(item.order_id, []).append(item.description)
+        out.setdefault(item.order_id, []).append(item)
     return out
 
 
 def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
     ids = [o.id for o in orders]
-    names = _services_by_order(db, ids)
+    items = _items_by_order(db, ids)
     pending = repo.pending_cancel_order_ids(db, ids)
     extras = repo.latest_extra_status(db, ids)
     return [
@@ -96,7 +107,12 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
             status=o.status,
             payment_status=o.payment_status,
             total_cents=o.total_cents,
-            services=names.get(o.id, []),
+            services=[i.description for i in items.get(o.id, []) if i.kind == ItemKind.SERVICE],
+            lines=[
+                CardLine(description=i.description, quantity=i.quantity, total_cents=i.total_cents)
+                for i in items.get(o.id, [])
+            ],
+            discount_cents=o.discount_cents,
             created_at=o.created_at,
             ready_at=o.ready_at,
             delivered_at=o.delivered_at,
@@ -117,7 +133,6 @@ def to_out(db: Session, order: ServiceOrder) -> OrderOut:
         vehicle_type_id=order.vehicle_type_id,
         customer_whatsapp=order.customer_whatsapp,
         subtotal_cents=order.subtotal_cents,
-        discount_cents=order.discount_cents,
         discount_by=order.discount_by,
         notes=order.notes,
         belongings=order.belongings,
@@ -191,6 +206,25 @@ def _build_items(
                 )
             )
     return built
+
+
+def _apply_promotion(
+    db: Session,
+    tenant_id: uuid.UUID,
+    order: ServiceOrder,
+    items: list[ServiceOrderItem],
+    when: datetime,
+) -> None:
+    """Desconto automático da promoção do horário (só sobre os serviços)."""
+    services = sum(i.total_cents for i in items if i.kind == ItemKind.SERVICE)
+    promo = recurring.promotion_discount(db, tenant_id, when, services)
+    if promo is None:
+        if order.discount_by and order.discount_by.startswith(recurring.PROMO_PREFIX):
+            order.discount_cents, order.discount_by = 0, None
+            order.total_cents = order.subtotal_cents
+        return
+    order.discount_by, order.discount_cents = promo
+    order.total_cents = order.subtotal_cents - order.discount_cents
 
 
 def _apply_totals(order: ServiceOrder, items: list[ServiceOrderItem]) -> None:
@@ -267,6 +301,9 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         created_by_user_id=ctx.me.user_id,
     )
     _apply_totals(order, items)
+    # Promoção por horário: vale a hora do agendamento, ou a da entrada.
+    when = scheduling.get(db, data.appointment_id).starts_at if data.appointment_id else _now()
+    _apply_promotion(db, ctx.tenant_id, order, items, when)
     db.add(order)
     try:
         with db.begin_nested():
@@ -281,6 +318,14 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         item.order_id = order.id
         db.add(item)
     db.flush()
+    if data.appointment_id is not None:
+        scheduling.arrive(db, data.appointment_id, order.id, employee.name)
+    if data.referral_code and data.referral_code.strip():
+        if new_customer_id is None:
+            raise DomainError(
+                "referral_first_visit", "O código de indicação vale só na primeira visita."
+            )
+        recurring.apply_referral(db, new_customer_id, data.referral_code, order.id)
     if new_customer_id is not None:
         _welcome_email(ctx, customer)
     return order
@@ -322,6 +367,33 @@ def update_items(
         item.order_id = order.id
         ctx.db.add(item)
     _apply_totals(order, items)
+    if order.discount_by and order.discount_by.startswith(recurring.PROMO_PREFIX):
+        _apply_promotion(ctx.db, ctx.tenant_id, order, items, order.created_at)
+    ctx.db.flush()
+    return order
+
+
+def use_referral_reward(
+    ctx: Ctx, order_id: uuid.UUID, version: int, reward_id: uuid.UUID
+) -> ServiceOrder:
+    """Desconto de indicação entra somado ao desconto que a OS já tem."""
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_editable(order.status)
+    amount = recurring.use_reward(ctx.db, order, reward_id)
+    order.discount_cents += amount
+    order.discount_by = f"{order.discount_by} + Indicação" if order.discount_by else "Indicação"
+    order.total_cents = order.subtotal_cents - order.discount_cents
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="order.referral_reward",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        amount_cents=amount,
+    )
     ctx.db.flush()
     return order
 
@@ -420,7 +492,13 @@ def undo_ready(ctx: Ctx, order_id: uuid.UUID, version: int) -> ServiceOrder:
 
 
 def pay(
-    ctx: Ctx, order_id: uuid.UUID, version: int, key: str, method: str, actor: str
+    ctx: Ctx,
+    order_id: uuid.UUID,
+    version: int,
+    key: str,
+    method: str,
+    actor: str,
+    benefit_id: uuid.UUID | None = None,
 ) -> ServiceOrder:
     db = ctx.db
     if repo.payment_by_key(db, key) is not None:
@@ -447,17 +525,23 @@ def pay(
     else:
         pm = PaymentMethod(method)
         rules.check_payment_method(pm, order.total_cents)
+        zero = pm in rules.ZERO_METHODS
+        # Lavagem coberta (assinatura, pacote, fidelidade): entra com valor zero.
+        links = recurring.cover(db, order, pm, benefit_id) if zero else {}
         db.add(
             Payment(
                 order_id=order.id,
                 idempotency_key=key,
                 method=pm,
-                amount_cents=order.total_cents,
+                amount_cents=0 if zero else order.total_cents,
                 recorded_by=actor,
+                **links,
             )
         )
         order.payment_status = PaymentStatus.PAID
         order.paid_at = now
+        db.flush()
+        recurring.on_paid(db, order, pm.value if zero else None)
     db.flush()
     return order
 
@@ -481,6 +565,7 @@ def undo_pay(ctx: Ctx, order_id: uuid.UUID, version: int, actor: str) -> Service
     if payment is not None:
         payment.voided_at = _now()
         payment.voided_by = actor
+    recurring.on_payment_voided(db, order)
     record(
         db,
         actor=actor,
@@ -508,6 +593,8 @@ def settle(ctx: Ctx, order_id: uuid.UUID, key: str, method: str) -> ServiceOrder
     order = get_order(db, order_id, lock=True)
     rules.check_can_settle(order.status, order.payment_status)
     pm = PaymentMethod(method)
+    if pm in rules.ZERO_METHODS:
+        raise DomainError("invalid_method", "Receba com dinheiro, Pix ou cartão.")
     rules.check_payment_method(pm, order.total_cents)
     db.add(
         Payment(
@@ -520,6 +607,8 @@ def settle(ctx: Ctx, order_id: uuid.UUID, key: str, method: str) -> ServiceOrder
     )
     order.payment_status = PaymentStatus.PAID
     order.paid_at = _now()
+    db.flush()
+    recurring.on_paid(db, order, None)
     record(
         db,
         actor=ctx.me.name,
@@ -571,6 +660,7 @@ def cancel(ctx: Ctx, order_id: uuid.UUID, reason: str) -> ServiceOrder:
     order.status = OrderStatus.CANCELLED
     order.cancelled_at = _now()
     order.cancel_reason = reason.strip()
+    recurring.release_rewards(ctx.db, order.id)
     pending = repo.pending_cancel_for(ctx.db, order.id)
     if pending is not None:
         pending.status = CancelStatus.APPROVED
@@ -630,12 +720,13 @@ def cancel_request_out(req: CancelRequest, order: ServiceOrder) -> CancelRequest
     )
 
 
-def board(db: Session) -> BoardOut:
+def board(db: Session, tenant_id: uuid.UUID) -> BoardOut:
     orders = repo.open_orders(db)
     all_cards = cards(db, orders)
     return BoardOut(
         in_progress=[c for c in all_cards if c.status == OrderStatus.IN_PROGRESS],
         ready=[c for c in all_cards if c.status == OrderStatus.READY],
+        delivered=cards(db, repo.delivered_since(db, _start_of_today(db, tenant_id))),
     )
 
 

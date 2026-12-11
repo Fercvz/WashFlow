@@ -46,6 +46,9 @@ services:
 
   web:
     build: ../frontend
+    environment:
+      # O túnel do celular chega pela rede interna e informa o IP real do celular.
+      TRUSTED_PROXIES: private_ranges
     ports:
       - "8080:80"
     depends_on:

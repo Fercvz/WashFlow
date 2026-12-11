@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.inspections.models import DamagePoint, InspectionMedia
@@ -11,6 +11,7 @@ from app.modules.service_orders.models import (
     CancelRequest,
     CancelStatus,
     ExtraStatus,
+    ItemKind,
     OrderCounter,
     OrderExtra,
     OrderStatus,
@@ -121,6 +122,18 @@ def open_orders(db: Session) -> list[ServiceOrder]:
     )
 
 
+def delivered_since(db: Session, since: datetime, limit: int = 40) -> list[ServiceOrder]:
+    """Carros retirados desde a hora dada, o mais recente primeiro."""
+    return list(
+        db.scalars(
+            select(ServiceOrder)
+            .where(ServiceOrder.status == OrderStatus.DELIVERED, ServiceOrder.delivered_at >= since)
+            .order_by(ServiceOrder.delivered_at.desc())
+            .limit(limit)
+        )
+    )
+
+
 def search(
     db: Session,
     *,
@@ -129,6 +142,7 @@ def search(
     date_from: datetime | None,
     date_to: datetime | None,
     plate: str | None,
+    q: str | None = None,
     limit: int,
     offset: int,
 ) -> list[ServiceOrder]:
@@ -144,6 +158,8 @@ def search(
     if plate:
         clean = "".join(c for c in plate.upper() if c.isalnum())
         stmt = stmt.where(ServiceOrder.plate.ilike(f"%{clean[:3]}%{clean[3:]}%"))
+    if q and q.strip():
+        stmt = stmt.where(_matches(q.strip()))
     return list(db.scalars(stmt))
 
 
@@ -207,3 +223,51 @@ def media_by_id(db: Session, media_id: uuid.UUID) -> InspectionMedia | None:
 
 def extra_by_id(db: Session, extra_id: uuid.UUID) -> OrderExtra | None:
     return db.get(OrderExtra, extra_id)
+
+
+def _matches(q: str) -> ColumnElement[bool]:
+    """Busca única do painel: nome do cliente, placa (com ou sem hífen) ou modelo do carro."""
+    like = f"%{q}%"
+    conds: list[ColumnElement[bool]] = [
+        ServiceOrder.customer_name.ilike(like),
+        ServiceOrder.vehicle_model.ilike(like),
+    ]
+    clean = "".join(c for c in q.upper() if c.isalnum())
+    if clean:
+        conds.append(func.replace(ServiceOrder.plate, "-", "").ilike(f"%{clean}%"))
+    return or_(*conds)
+
+
+def type_totals(db: Session, start: datetime, end: datetime) -> list[tuple[uuid.UUID, int]]:
+    """Carros por tipo de veículo que entraram no período (sem as OS canceladas)."""
+    rows = db.execute(
+        select(ServiceOrder.vehicle_type_id, func.count(ServiceOrder.id))
+        .where(
+            ServiceOrder.created_at >= start,
+            ServiceOrder.created_at < end,
+            ServiceOrder.status != OrderStatus.CANCELLED,
+        )
+        .group_by(ServiceOrder.vehicle_type_id)
+    ).all()
+    return [(t, int(n)) for t, n in rows]
+
+
+def service_totals(db: Session, start: datetime, end: datetime) -> list[tuple[str, int, int]]:
+    """Serviços feitos no período: nome, quantidade e valor (sem as OS canceladas)."""
+    rows = db.execute(
+        select(
+            ServiceOrderItem.description,
+            func.sum(ServiceOrderItem.quantity),
+            func.sum(ServiceOrderItem.total_cents),
+        )
+        .join(ServiceOrder, ServiceOrder.id == ServiceOrderItem.order_id)
+        .where(
+            ServiceOrderItem.kind == ItemKind.SERVICE,
+            ServiceOrder.created_at >= start,
+            ServiceOrder.created_at < end,
+            ServiceOrder.status != OrderStatus.CANCELLED,
+        )
+        .group_by(ServiceOrderItem.description)
+        .order_by(func.sum(ServiceOrderItem.quantity).desc(), ServiceOrderItem.description)
+    ).all()
+    return [(d, int(n or 0), int(c or 0)) for d, n, c in rows]

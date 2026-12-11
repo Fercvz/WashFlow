@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Check, Clock3, MessageCircle, Sparkles, Undo2, X } from 'lucide-react'
+import { Check, Clock3, MessageCircle, Sparkles, Trash2, Undo2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { uploadMedia, type Extra, type Order } from '@/api/client'
 import { money } from '@/lib/format'
@@ -185,7 +185,19 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
       )}
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <CaptureButton compact label={photo ? 'Trocar foto' : 'Foto do problema'} done={!!photo} onCaptured={setPhoto} />
-        {photo && <img src={photo.preview} alt="Foto para o cliente" className="h-20 rounded-xl object-cover" />}
+        {photo && (
+          <div className="relative">
+            <img src={photo.preview} alt="Foto para o cliente" className="h-24 rounded-xl object-cover" />
+            <button
+              type="button"
+              onClick={() => setPhoto(null)}
+              className="absolute -top-2 -right-2 grid size-10 place-items-center rounded-full bg-red-600 text-white shadow-md ring-2 ring-white"
+              aria-label="Apagar foto"
+            >
+              <Trash2 className="size-5" />
+            </button>
+          </div>
+        )}
       </div>
       <div className="mt-4">
         <TextArea

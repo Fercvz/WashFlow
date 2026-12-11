@@ -146,3 +146,21 @@ export function beep() {
     // sem som disponível: o aviso visual continua
   }
 }
+
+/** Horário de funcionamento agrupado: dias seguidos com o mesmo horário viram uma linha
+ *  ("Seg a Sex · 08:00 às 18:00"). Dias sem horário ficam de fora. */
+export function groupHours(hours: { weekday: number; opens: string; closes: string }[]): string[] {
+  const short = (d: number) => (WEEKDAYS[d] ?? '').slice(0, 3)
+  const range = (h: { opens: string; closes: string }) => `${h.opens.slice(0, 5)} às ${h.closes.slice(0, 5)}`
+  const sorted = [...hours].sort((a, b) => a.weekday - b.weekday)
+  const lines: { first: number; last: number; text: string }[] = []
+  for (const h of sorted) {
+    const prev = lines[lines.length - 1]
+    if (prev && prev.text === range(h) && prev.last === h.weekday - 1) prev.last = h.weekday
+    else lines.push({ first: h.weekday, last: h.weekday, text: range(h) })
+  }
+  return lines.map((l) => {
+    const days = l.first === l.last ? short(l.first) : `${short(l.first)} a ${short(l.last)}`
+    return `${days} · ${l.text}`
+  })
+}

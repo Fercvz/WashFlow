@@ -2469,6 +2469,11 @@ export interface components {
             /** Vehicles */
             vehicles: string[];
             stats: components["schemas"]["CustomerStats"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** CustomerOut */
         CustomerOut: {

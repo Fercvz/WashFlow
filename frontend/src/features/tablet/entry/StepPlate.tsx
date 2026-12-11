@@ -4,9 +4,8 @@ import { useEffect, useMemo } from 'react'
 import type { VehicleCard, VehicleType } from '@/api/client'
 import { useLookup } from '@/features/orders/api'
 import { timeAgo } from '@/lib/format'
-import { cleanPlate, formatPlate, isValidPlate, plateKey } from '@/lib/plate'
+import { cleanPlate, isValidPlate, plateKey } from '@/lib/plate'
 import { Field, PlateBadge } from '@/shared/ui/primitives'
-import { PlateKeypad } from '../PlateKeypad'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { maskCpf, maskPhone, type Draft } from './draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
@@ -44,8 +43,8 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
           <p className="truncate text-lg font-bold">
             {card.vehicle.model} <span className="font-medium text-muted">· {card.vehicle.color}</span>
           </p>
-          <p className="flex items-center gap-1.5 text-slate-600">
-            <User className="size-4" /> {card.customer_name} · final {card.whatsapp_end}
+          <p className="flex min-w-0 items-center gap-1.5 text-slate-600">
+            <User className="size-4 shrink-0" /> <span className="truncate">{card.customer_name}</span>
           </p>
         </div>
         {selected && <BadgeCheck className="size-8 text-brand-600" />}
@@ -101,26 +100,41 @@ export function StepPlate({
   const setCustomer = (p: Partial<Draft['customer']>) => set((d) => ({ ...d, customer: { ...d.customer, ...p } }))
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8">
       <div className="flex flex-col gap-5">
-        <div className="flex items-center justify-between rounded-3xl bg-white p-5 shadow-card">
-          <div>
-            <p className="text-sm font-semibold text-muted">Placa</p>
-            <p className={clsx('tabular font-mono text-5xl font-bold tracking-[0.18em]', !plate && 'text-slate-300')}>
-              {draft.noPlate ? 'SEM PLACA' : plate ? formatPlate(plate) : 'ABC1D23'}
-            </p>
-          </div>
+        <label className="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-card focus-within:ring-2 focus-within:ring-brand-500 sm:p-5">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold text-muted">Placa</span>
+            {draft.noPlate ? (
+              <span className="font-mono text-4xl font-bold tracking-[0.12em] sm:text-5xl">SEM PLACA</span>
+            ) : (
+              <input
+                autoFocus
+                value={plate}
+                onChange={(e) => set((d) => ({ ...d, plate: cleanPlate(e.target.value) }))}
+                placeholder="ABC1D23"
+                aria-label="Placa"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                maxLength={8}
+                className="tabular w-full min-w-0 bg-transparent font-mono text-4xl font-bold tracking-[0.12em] uppercase placeholder:text-slate-300 sm:text-5xl sm:tracking-[0.18em]"
+              />
+            )}
+          </span>
           {(plate || draft.noPlate) && (
             <button
+              type="button"
               onClick={() => set((d) => ({ ...d, plate: '', noPlate: false, card: null }))}
-              className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500"
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500"
               aria-label="Limpar placa"
             >
               <X className="size-6" />
             </button>
           )}
-        </div>
-        {!draft.noPlate && <PlateKeypad value={plate} onChange={(v) => set((d) => ({ ...d, plate: v }))} />}
+        </label>
         <button
           onClick={() => set((d) => ({ ...d, noPlate: !d.noPlate, plate: '', card: null }))}
           className={clsx(
@@ -134,7 +148,7 @@ export function StepPlate({
 
       <div className="flex flex-col gap-4">
         {!draft.noPlate && plate.length < 3 && (
-          <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 p-8 text-center text-lg text-slate-400">
+          <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 p-6 text-center text-lg text-slate-400 lg:min-h-48">
             <CarFront className="size-10" />
             Digite a placa. A partir da 3ª letra o sistema procura o carro.
           </div>
@@ -152,11 +166,8 @@ export function StepPlate({
         )}
 
         {isNew && !draft.card && (
-          <div className="flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-card animate-pop">
-            <div>
-              <p className="text-xl font-extrabold">Carro novo</p>
-              <p className="text-muted">Preencha uma vez; da próxima vez é só digitar a placa.</p>
-            </div>
+          <div className="flex flex-col gap-5 rounded-3xl bg-white p-4 shadow-card animate-pop sm:p-6">
+            <p className="text-xl font-extrabold">Carro novo</p>
             <div>
               <p className="mb-2 text-sm font-semibold text-slate-700">Tipo do veículo</p>
               <div className="flex flex-wrap gap-2">
@@ -174,6 +185,7 @@ export function StepPlate({
                 value={draft.vehicle.model}
                 options={VEHICLE_MODELS}
                 search={searchOptions}
+                openOnFocus={false}
                 onChange={(model) => setVehicle({ model })}
               />
               <SearchSelect

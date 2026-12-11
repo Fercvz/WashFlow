@@ -19,6 +19,7 @@ export function CaptureButton({
   onCaptured,
   compact,
   multiple,
+  className,
 }: {
   label: string
   video?: boolean
@@ -27,6 +28,7 @@ export function CaptureButton({
   compact?: boolean
   /** Fotos: aceita várias de uma vez (galeria). */
   multiple?: boolean
+  className?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
   const toast = useToast()
@@ -75,12 +77,13 @@ export function CaptureButton({
         onClick={() => input.current?.click()}
         disabled={busy}
         className={clsx(
-          'flex items-center justify-center gap-2 rounded-2xl font-semibold transition active:scale-[0.98] disabled:opacity-50',
-          compact ? 'h-12 px-4 text-base' : 'h-24 flex-col text-base',
+          'flex items-center justify-center rounded-2xl font-semibold transition active:scale-[0.98] disabled:opacity-50',
+          // className troca o tamanho e o arranjo (evita classes do Tailwind brigando entre si).
+          className ?? (compact ? 'h-12 gap-2 px-4 text-base' : 'h-24 flex-col gap-2 text-base'),
           done ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-white text-slate-700 shadow-sm ring-1 ring-line',
         )}
       >
-        {video ? <Film className="size-7" /> : done ? <Plus className="size-6" /> : <Camera className="size-7" />}
+        {video ? <Film className="size-6" /> : done ? <Plus className="size-6" /> : <Camera className="size-6" />}
         {label}
       </button>
     </>

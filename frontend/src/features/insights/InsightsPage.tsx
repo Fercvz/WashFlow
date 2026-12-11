@@ -12,10 +12,10 @@ import { delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, t
 /** Números do dono: indicadores do período e campanhas. */
 export function InsightsPage() {
   const [params] = useSearchParams()
-  const [tab, setTab] = usePageTab(INSIGHTS_TABS)
+  const [tab] = usePageTab(INSIGHTS_TABS)
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <PageHeader title="Números" tabs={INSIGHTS_TABS} current={tab} onChange={setTab} />
+      <PageHeader title="Números" tabs={INSIGHTS_TABS} current={tab} />
       <div className="mt-6">{tab === 'numbers' ? <NumbersTab /> : <CampaignsTab inactiveDays={Number(params.get('inativos')) || null} />}</div>
     </div>
   )

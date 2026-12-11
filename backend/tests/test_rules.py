@@ -494,3 +494,19 @@ def test_report_filename_uses_plate_and_entry_day(plate: str | None, expected: s
     from app.modules.inspections.rules import report_filename
 
     assert report_filename(plate, 42, date(2026, 12, 10)) == expected
+
+
+def test_report_text_fits_its_column() -> None:
+    import io
+
+    from reportlab.pdfgen.canvas import Canvas
+
+    from app.modules.inspections.report import fit, wrap
+
+    pdf = Canvas(io.BytesIO())
+    assert fit(pdf, "Curto", "Helvetica", 12, 200) == "Curto"
+    cut = fit(pdf, "Nome muito comprido " * 10, "Helvetica", 12, 100)
+    assert cut.endswith("…") and pdf.stringWidth(cut, "Helvetica", 12) <= 100
+    lines = wrap(pdf, "palavra " * 40, "Helvetica", 12, 150)
+    assert len(lines) > 1
+    assert all(pdf.stringWidth(line, "Helvetica", 12) <= 150 for line in lines)

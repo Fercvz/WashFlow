@@ -31,7 +31,7 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
   const aba = new URLSearchParams(search).get('aba')
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
       <button className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} aria-label="Fechar menu" />
       <nav className="absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-float animate-up">
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4">
@@ -107,10 +107,9 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
   )
 }
 
-/** Painel do dono e do atendente: barra lateral no computador, menu ☰ no celular. */
+/** Painel do dono e do atendente: o mesmo menu ☰ no celular e no computador. */
 export function PanelShell() {
   const { data: me } = useMe()
-  const logout = useLogout()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   // Indicadores e campanhas são do dono; algumas sub-opções de Ajustes também.
@@ -118,64 +117,30 @@ export function PanelShell() {
   const active = activeSection(nav, pathname)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   return (
-    <div className="min-h-full lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-white px-4 py-6 lg:flex">
-        <div className="px-2">
-          <Logo />
-          <p className="mt-3 truncate text-sm font-semibold text-slate-500">{me?.tenant.name}</p>
-        </div>
-        <nav className="mt-8 flex flex-col gap-1">
-          {nav.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                clsx(
-                  'flex h-12 items-center gap-3 rounded-xl px-3 font-semibold transition',
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-50',
-                )
-              }
-            >
-              <Icon className="size-5" /> {label}
-            </NavLink>
-          ))}
-          <NavLink to="/patio" className="mt-4 flex h-12 items-center gap-3 rounded-xl bg-slate-900 px-3 font-semibold text-white hover:bg-slate-800">
-            <MonitorSmartphone className="size-5" /> Abrir modo pátio
-          </NavLink>
-        </nav>
-        <div className="mt-auto flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-          <span className="grid size-10 place-items-center rounded-full bg-brand-600 font-bold text-white">{me?.name.slice(0, 1)}</span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold">{me?.name}</p>
-            <p className="text-xs text-muted">{me?.role === 'owner' ? 'Dono' : 'Atendente'}</p>
-          </div>
-          <PushButton />
-          <button onClick={() => logout.mutate()} className="grid size-10 place-items-center rounded-xl text-slate-500 hover:bg-white" aria-label="Sair">
-            <LogOut className="size-5" />
+    <div className="min-h-full">
+      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-2 lg:px-6">
+          <button
+            onClick={() => setMenuOpen(true)}
+            className="flex h-12 min-w-0 items-center gap-2 rounded-xl px-3 font-semibold text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+            aria-label="Abrir menu"
+            aria-expanded={menuOpen}
+          >
+            <Menu className="size-6 shrink-0" />
+            <span className="truncate text-lg">{active?.label ?? 'Menu'}</span>
           </button>
-        </div>
-      </aside>
-
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-white/90 px-2 backdrop-blur lg:hidden">
-        <button
-          onClick={() => setMenuOpen(true)}
-          className="flex h-12 items-center gap-2 rounded-xl px-3 font-semibold text-slate-700 active:bg-slate-100"
-          aria-label="Abrir menu"
-          aria-expanded={menuOpen}
-        >
-          <Menu className="size-6" />
-          <span className="max-w-[9rem] truncate text-lg">{active?.label ?? 'Menu'}</span>
-        </button>
-        <div className="ml-auto flex items-center gap-1">
-          <NavLink to="/patio" className="grid size-11 place-items-center rounded-xl text-slate-600" aria-label="Modo pátio">
-            <MonitorSmartphone className="size-5" />
-          </NavLink>
-          <PushButton />
+          <span className="hidden truncate text-sm font-semibold text-slate-400 md:block">· {me?.tenant.name}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <NavLink to="/patio" className="grid size-11 place-items-center rounded-xl text-slate-600 hover:bg-slate-50" aria-label="Modo pátio" title="Abrir modo pátio">
+              <MonitorSmartphone className="size-5" />
+            </NavLink>
+            <PushButton />
+          </div>
         </div>
       </header>
 
-      <main className="min-w-0 pb-[env(safe-area-inset-bottom)]">
+      {/* Espaço embaixo para o botão de ação fixo no rodapé não cobrir o fim da página. */}
+      <main className="min-w-0 pb-32">
         <Outlet />
       </main>
 

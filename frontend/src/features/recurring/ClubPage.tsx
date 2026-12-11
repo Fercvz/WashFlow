@@ -7,6 +7,7 @@ import { openWhatsApp, useCatalog } from '@/features/orders/api'
 import { WEEKDAYS } from '@/features/scheduling/api'
 import { centsToInput, dateBR, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
@@ -30,10 +31,10 @@ import {
 export function ClubPage() {
   const { data: me } = useMe()
   const owner = isOwner(me)
-  const [tab, setTab] = usePageTab(CLUB_TABS)
+  const [tab] = usePageTab(CLUB_TABS)
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-      <PageHeader title="Clube" tabs={CLUB_TABS} current={tab} onChange={setTab} />
+      <PageHeader title="Clube" tabs={CLUB_TABS} current={tab} />
       <div className="mt-6">
         {tab === 'subs' && <SubscriptionsTab />}
         {tab === 'plans' && <PlansTab canEdit={owner} />}
@@ -152,7 +153,7 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <SectionTitle action={canEdit && <Button size="md" variant="ghost" icon={<Plus className="size-4" />} onClick={() => setPlan('new')}>Novo plano</Button>}>
+        <SectionTitle>
           Planos de assinatura
         </SectionTitle>
         <Card className="divide-y divide-line">
@@ -168,7 +169,7 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
         </Card>
       </section>
       <section>
-        <SectionTitle action={canEdit && <Button size="md" variant="ghost" icon={<Plus className="size-4" />} onClick={() => setPkg('new')}>Novo pacote</Button>}>
+        <SectionTitle>
           Pacotes pré-pagos
         </SectionTitle>
         <Card className="divide-y divide-line">
@@ -184,6 +185,12 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
           ))}
         </Card>
       </section>
+      {canEdit && (
+        <BottomBar>
+          <Button size="lg" onClick={() => setPlan('new')} icon={<Plus className="size-6" />}>Novo plano</Button>
+          <Button size="lg" onClick={() => setPkg('new')} icon={<Plus className="size-6" />}>Novo pacote</Button>
+        </BottomBar>
+      )}
       {plan && <PlanSheet plan={plan === 'new' ? null : plan} onClose={() => setPlan(null)} />}
       {pkg && <PackageSheet plan={pkg === 'new' ? null : pkg} onClose={() => setPkg(null)} />}
     </div>
@@ -385,7 +392,12 @@ function PromotionsTab({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Promotion | 'new' | null>(null)
   return (
     <section>
-      <SectionTitle action={canEdit && <Button size="md" variant="ghost" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Nova promoção</Button>}>
+      {canEdit && (
+        <BottomBar>
+          <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Nova promoção</Button>
+        </BottomBar>
+      )}
+      <SectionTitle>
         Descontos por dia e horário
       </SectionTitle>
       <Card className="divide-y divide-line">

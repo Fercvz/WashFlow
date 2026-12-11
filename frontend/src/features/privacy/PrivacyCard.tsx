@@ -32,10 +32,7 @@ export function PrivacyCard({ customerId, name, erasedAt }: { customerId: string
       </Card>
     )
   return (
-    <Card className="flex flex-col gap-3 p-5">
-      <p className="flex items-center gap-2 font-bold">
-        <ShieldCheck className="size-5 text-slate-500" /> Dados do cliente (LGPD)
-      </p>
+    <Card className="flex flex-col gap-3 p-4 sm:p-5">
       <p className="text-sm text-muted">Se o cliente pedir, entregue uma cópia dos dados dele ou apague o cadastro.</p>
       <div className="flex flex-wrap gap-2">
         <a href={`/api/customers/${customerId}/export`} download>

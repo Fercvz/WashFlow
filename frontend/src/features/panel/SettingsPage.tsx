@@ -10,17 +10,8 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, Field, PageLoader, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-
-const TABS = [
-  { key: 'services', label: 'Serviços e preços', owner: true },
-  { key: 'products', label: 'Produtos', owner: true },
-  { key: 'types', label: 'Tipos de veículo', owner: true },
-  { key: 'employees', label: 'Funcionários', owner: false },
-  { key: 'messages', label: 'Mensagens', owner: true },
-  { key: 'shop', label: 'Estabelecimento', owner: true },
-  { key: 'users', label: 'Logins', owner: true },
-] as const
-type Tab = (typeof TABS)[number]['key']
+import { SETTINGS_TABS } from './nav'
+import { PageHeader, usePageTab } from './PageTabs'
 
 function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?: () => void) {
   const qc = useQueryClient()
@@ -47,22 +38,11 @@ function Row({ children, onClick, muted }: { children: ReactNode; onClick?: () =
 export function SettingsPage() {
   const { data: me } = useMe()
   const owner = isOwner(me)
-  const tabs = TABS.filter((t) => owner || !t.owner)
-  const [tab, setTab] = useState<Tab>(tabs[0]!.key)
+  const tabs = SETTINGS_TABS.filter((t) => owner || !('ownerOnly' in t && t.ownerOnly))
+  const [tab, setTab] = usePageTab(tabs)
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Ajustes</h1>
-      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={clsx('h-10 shrink-0 rounded-xl px-4 text-sm font-semibold', tab === t.key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Ajustes" tabs={tabs} current={tab} onChange={setTab} />
       <div className="mt-6">
         {tab === 'services' && <ServicesTab />}
         {tab === 'products' && <ProductsTab />}
@@ -85,11 +65,29 @@ function ServicesTab() {
   const types = catalog.data.vehicle_types.filter((t) => t.active)
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted">Cada serviço tem um preço por tipo de veículo. Campo vazio: não é oferecido para aquele tipo.</p>
         <Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo serviço</Button>
       </div>
-      <Card className="overflow-x-auto">
+      <Card className="divide-y divide-line md:hidden">
+        {catalog.data.services.map((s) => (
+          <button key={s.id} onClick={() => setEditing(s)} className={clsx('flex w-full flex-col gap-2 px-4 py-3 text-left active:bg-slate-50', !s.active && 'opacity-50')}>
+            <span>
+              <span className="block font-bold">{s.name}</span>
+              <span className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</span>
+            </span>
+            <span className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+              {types.map((t) => (
+                <span key={t.id} className="flex justify-between gap-2">
+                  <span className="truncate text-slate-500">{t.name.split(' (')[0]}</span>
+                  <span className="tabular font-semibold">{s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">—</span>}</span>
+                </span>
+              ))}
+            </span>
+          </button>
+        ))}
+      </Card>
+      <Card className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[720px] text-left">
           <thead>
             <tr className="border-b border-line text-sm text-slate-500">
@@ -244,7 +242,7 @@ function EmployeesTab() {
   const [editing, setEditing] = useState<{ id: string; name: string; active: boolean } | 'new' | null>(null)
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted">Os nomes ativos aparecem no tablet em “Quem atende”. Funcionário que saiu: desative.</p>
         <Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo funcionário</Button>
       </div>
@@ -389,7 +387,7 @@ function UsersTab() {
   const ROLE: Record<string, string> = { owner: 'Dono', attendant: 'Atendente', tablet: 'Tablet', admin: 'Admin' }
   return (
     <>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted">Desativar um login desconecta o aparelho na hora (ex.: tablet perdido).</p>
         <Button onClick={() => setAdding(true)} icon={<Plus className="size-5" />}>Novo login</Button>
       </div>
@@ -401,8 +399,10 @@ function UsersTab() {
               <p className="text-sm text-muted">{u.email}</p>
             </div>
             <Badge tone="brand">{ROLE[u.role]}</Badge>
-            <Button variant="secondary" onClick={() => setResetting(u)}>Trocar senha</Button>
-            <Button variant={u.active ? 'danger' : 'secondary'} onClick={() => toggle.mutate(u)}>{u.active ? 'Desativar' : 'Reativar'}</Button>
+            <div className="flex w-full gap-2 sm:w-auto">
+              <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setResetting(u)}>Trocar senha</Button>
+              <Button variant={u.active ? 'danger' : 'secondary'} className="flex-1 sm:flex-none" onClick={() => toggle.mutate(u)}>{u.active ? 'Desativar' : 'Reativar'}</Button>
+            </div>
           </div>
         ))}
       </Card>

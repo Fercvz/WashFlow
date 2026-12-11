@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { Car, CircleCheckBig, HandCoins, Plus, Sparkles } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Car, ChevronDown, CircleCheckBig, HandCoins, Plus, Search, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
 import { useBoard } from '@/features/orders/api'
@@ -9,14 +9,31 @@ import { PaymentSheet } from '@/features/orders/PaymentSheet'
 import { TabletAppointments } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
 import { Button } from '@/shared/ui/Button'
+import { CarWashIcon } from '@/shared/ui/icons'
 import { PageLoader, PlateBadge } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
 import { shortName } from '@/lib/format'
+import { matchesSearch } from './search'
 import { dropAction, useCardDrag, type Lane } from './useCardDrag'
 
-function greeting() {
-  const h = new Date().getHours()
-  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+const COLLAPSED_KEY = 'washflow.patio.recolhido'
+
+/** Colunas recolhidas: o aparelho lembra a escolha. */
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState<Lane[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]') as Lane[]
+    } catch {
+      return []
+    }
+  })
+  const toggle = (lane: Lane) =>
+    setCollapsed((c) => {
+      const next = c.includes(lane) ? c.filter((l) => l !== lane) : [...c, lane]
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next))
+      return next
+    })
+  return { collapsed, toggle }
 }
 
 function Column({
@@ -28,9 +45,13 @@ function Column({
   children,
   laneRef,
   highlight,
+  collapsed,
+  onToggle,
 }: {
   title: string
   count: number
+  collapsed: boolean
+  onToggle: () => void
   tone: string
   icon: ReactNode
   empty: string
@@ -47,13 +68,22 @@ function Column({
         highlight === 'no' && 'bg-slate-100',
       )}
     >
-      <div className="flex items-center gap-3">
-        <span className={`grid size-10 place-items-center rounded-xl ${tone}`}>{icon}</span>
-        <h2 className="text-2xl font-extrabold">{title}</h2>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        className="flex min-h-14 items-center gap-3 rounded-2xl px-1 text-left active:bg-slate-100"
+      >
+        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
+        <h2 className="text-xl font-extrabold sm:text-2xl">{title}</h2>
         <span className="tabular rounded-full bg-slate-200/70 px-3 py-0.5 text-lg font-bold text-slate-600">{count}</span>
-      </div>
-      {count === 0 ? (
-        <div className="flex h-40 items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 text-lg font-medium text-slate-400">
+        <span className="ml-auto flex items-center gap-1 text-sm font-semibold text-slate-500">
+          {collapsed ? 'Mostrar' : 'Recolher'}
+          <ChevronDown className={clsx('size-6 transition', !collapsed && 'rotate-180')} />
+        </span>
+      </button>
+      {collapsed ? null : count === 0 ? (
+        <div className="flex h-28 items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 px-4 text-center text-lg font-medium text-slate-400 md:h-40">
           {empty}
         </div>
       ) : (
@@ -69,6 +99,8 @@ export function TabletHome() {
   const navigate = useNavigate()
   const quick = useQuickActions()
   const toast = useToast()
+  const [query, setQuery] = useState('')
+  const { collapsed, toggle } = useCollapsed()
   const { drag, start, laneRef } = useCardDrag((order, from, to) => {
     const action = dropAction(from, to)
     if (action === 'ready') void quick.markReady(order)
@@ -78,7 +110,14 @@ export function TabletHome() {
   })
 
   if (board.isLoading || !board.data) return <PageLoader />
-  const { in_progress, ready, delivered } = board.data
+  const onYard = board.data.in_progress.length + board.data.ready.length
+  const anyCar = onYard + board.data.delivered.length > 0
+  const pick = (list: OrderCard[]) => list.filter((o) => matchesSearch(o, query))
+  const in_progress = pick(board.data.in_progress)
+  const ready = pick(board.data.ready)
+  const delivered = pick(board.data.delivered)
+  const searching = query.trim().length > 0
+  const nothingFound = searching && in_progress.length + ready.length + delivered.length === 0
   const tile = (lane: Lane) => (o: OrderCard) => (
     <OrderTile
       key={o.id}
@@ -98,17 +137,35 @@ export function TabletHome() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] px-5 py-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-lg font-medium text-muted">{greeting()}!</p>
-          <h1 className="text-3xl font-extrabold tracking-tight">
-            {in_progress.length + ready.length === 0 ? 'Pátio livre' : `${in_progress.length + ready.length} carros no pátio`}
-          </h1>
-        </div>
-        <Button size="xl" onClick={() => navigate('/patio/entrada')} icon={<Plus className="size-7" strokeWidth={3} />}>
-          Nova entrada
-        </Button>
+    <div className="mx-auto max-w-[1400px] px-4 pt-5 pb-32 sm:px-5 lg:px-8">
+      <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+          {onYard === 0 ? 'Pátio livre' : `${onYard} ${onYard === 1 ? 'carro' : 'carros'} no pátio`}
+        </h1>
+        {anyCar && (
+          <div className="relative md:w-96">
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar placa, carro ou cliente"
+              aria-label="Buscar no pátio"
+              autoComplete="off"
+              className="h-14 w-full rounded-2xl bg-white pr-12 pl-12 text-lg shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searching && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-slate-500"
+                aria-label="Limpar busca"
+              >
+                <X className="size-5" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <TabletAppointments />
@@ -118,8 +175,10 @@ export function TabletHome() {
           title="Em andamento"
           count={in_progress.length}
           tone="bg-brand-50 text-brand-600"
-          icon={<Sparkles className="size-6" />}
-          empty="Nenhum carro sendo lavado"
+          icon={<CarWashIcon className="size-6" />}
+          empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro sendo lavado'}
+          collapsed={collapsed.includes('in_progress')}
+          onToggle={() => toggle('in_progress')}
           laneRef={laneRef('in_progress')}
           highlight={highlight('in_progress')}
         >
@@ -130,7 +189,9 @@ export function TabletHome() {
           count={ready.length}
           tone="bg-emerald-50 text-ready"
           icon={<CircleCheckBig className="size-6" />}
-          empty="Nenhum carro aguardando retirada"
+          empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro aguardando retirada'}
+          collapsed={collapsed.includes('ready')}
+          onToggle={() => toggle('ready')}
           laneRef={laneRef('ready')}
           highlight={highlight('ready')}
         >
@@ -141,7 +202,9 @@ export function TabletHome() {
           count={delivered.length}
           tone="bg-slate-100 text-slate-600"
           icon={<HandCoins className="size-6" />}
-          empty="Nenhum carro retirado hoje"
+          empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro retirado hoje'}
+          collapsed={collapsed.includes('delivered')}
+          onToggle={() => toggle('delivered')}
           laneRef={laneRef('delivered')}
           highlight={highlight('delivered')}
         >
@@ -160,11 +223,27 @@ export function TabletHome() {
         </div>
       )}
 
-      {in_progress.length + ready.length === 0 && (
-        <p className="mt-10 flex items-center justify-center gap-2 text-lg text-slate-400">
-          <Car className="size-6" /> Toque em Nova entrada quando o próximo carro chegar.
+      {nothingFound && (
+        <p className="mt-6 text-center text-lg text-slate-500">Nenhum carro com “{query.trim()}” hoje.</p>
+      )}
+      {onYard === 0 && !searching && (
+        <p className="mt-10 flex items-center justify-center gap-2 text-center text-lg text-slate-400">
+          <Car className="size-6 shrink-0" /> Toque em Nova entrada quando o próximo carro chegar.
         </p>
       )}
+
+      {/* Botão no rodapé, na largura toda: fácil de alcançar com o polegar. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
+        <Button
+          size="xl"
+          block
+          className="mx-auto max-w-[1400px]"
+          onClick={() => navigate('/patio/entrada')}
+          icon={<Plus className="size-7" strokeWidth={3} />}
+        >
+          Nova entrada
+        </Button>
+      </div>
 
       <PaymentSheet
         open={!!quick.paying}

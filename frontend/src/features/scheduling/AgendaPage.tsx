@@ -27,30 +27,16 @@ import {
 } from './api'
 import { api, unwrap } from '@/api/client'
 import { useQuery } from '@tanstack/react-query'
+import { AGENDA_TABS } from '@/features/panel/nav'
+import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
 
 /** Agenda do lava-rápido (painel): pedidos, o dia e as regras de agendamento. */
 export function AgendaPage() {
   const { data: me } = useMe()
-  const [tab, setTab] = useState<'agenda' | 'rules'>('agenda')
+  const [tab, setTab] = usePageTab(AGENDA_TABS)
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Agenda</h1>
-      <div className="mt-5 flex gap-2">
-        {(
-          [
-            ['agenda', 'Agendamentos'],
-            ['rules', 'Regras'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={clsx('h-10 rounded-xl px-4 text-sm font-semibold', tab === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Agenda" tabs={AGENDA_TABS} current={tab} onChange={setTab} />
       <div className="mt-6">{tab === 'agenda' ? <AgendaTab /> : <RulesTab canEdit={isOwner(me)} />}</div>
     </div>
   )

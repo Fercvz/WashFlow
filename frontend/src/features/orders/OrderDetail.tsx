@@ -45,10 +45,19 @@ export function StatusBadge({ order }: { order: Pick<Order, 'status' | 'payment_
   return <Badge tone="neutral">Finalizada</Badge>
 }
 
+/** Nome do arquivo que o servidor mandou ("ABC1D23 10-12-2026.pdf"). */
+export function fileNameFrom(disposition: string | null, fallback: string) {
+  const star = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  if (star) return decodeURIComponent(star)
+  return disposition?.match(/filename="([^"]+)"/i)?.[1] ?? fallback
+}
+
 async function sharePdf(order: Order) {
   const res = await fetch(`/api/orders/${order.id}/report.pdf`, { credentials: 'include' })
+  if (!res.ok) throw new Error('report')
   const blob = await res.blob()
-  const file = new File([blob], `inspecao-os-${order.number}.pdf`, { type: 'application/pdf' })
+  const name = fileNameFrom(res.headers.get('Content-Disposition'), `OS ${order.number}.pdf`)
+  const file = new File([blob], name, { type: 'application/pdf' })
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file], title: `Inspeção OS ${order.number}` }).catch(() => undefined)
   } else {
@@ -78,15 +87,20 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const fail = (e: Error) => toast.error(e.message)
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
       <button onClick={() => navigate(backTo)} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
         <ArrowLeft className="size-5" /> Voltar
       </button>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-5 bg-gradient-to-r from-slate-50 to-white p-6">
-          <PlateBadge plate={o.plate} size="lg" />
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-slate-50 to-white p-4 sm:gap-5 sm:p-6">
+          <span className="sm:hidden">
+            <PlateBadge plate={o.plate} />
+          </span>
+          <span className="hidden sm:inline-flex">
+            <PlateBadge plate={o.plate} size="lg" />
+          </span>
+          <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge order={o} />
               <span className="text-sm font-semibold text-slate-400">OS {o.number}</span>
@@ -96,26 +110,26 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-2xl font-extrabold">
+            <p className="mt-1 text-xl font-extrabold sm:text-2xl">
               {o.vehicle_model} <span className="font-semibold text-muted">· {o.vehicle_color}</span>
             </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
-              <span className="flex items-center gap-1.5">
-                <User className="size-4" /> {o.customer_name}
+            <div className="mt-1 flex flex-col gap-0.5 text-slate-600 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+              <span className="flex flex-wrap items-center gap-x-1.5">
+                <User className="size-4 shrink-0" /> {o.customer_name}
                 {staff && <span className="text-muted">· {phoneBR(o.customer_whatsapp)}</span>}
               </span>
               <span>Atendido por {o.employee_name}</span>
               <span className="text-muted">Entrada {dateTime(o.created_at)}</span>
-            </p>
+            </div>
           </div>
-          <div className="text-right">
+          <div className="ml-auto text-right">
             <p className="text-sm font-semibold text-muted">Total</p>
-            <p className="tabular text-4xl font-extrabold">{money(o.total_cents)}</p>
+            <p className="tabular text-3xl font-extrabold sm:text-4xl">{money(o.total_cents)}</p>
           </div>
         </div>
 
         {open && (
-          <div className="flex flex-wrap gap-3 border-t border-line p-5">
+          <div className="flex flex-wrap gap-3 border-t border-line p-4 sm:p-5">
             {o.status === 'in_progress' ? (
               <Button size="xl" variant="success" className="flex-1" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<CircleCheckBig className="size-7" />}>
                 Pronto
@@ -164,7 +178,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.15fr_1fr]">
         <div className="flex flex-col gap-6">
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold">Serviços e produtos</h2>
               {open && (
@@ -214,29 +228,33 @@ export function OrderDetail({ backTo }: { backTo: string }) {
 
           <ExtrasCard order={o} />
 
-          <Card className="p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Fotos e vídeos</h2>
-              <div className="flex flex-wrap gap-2">
-                {open && (
-                  <>
-                    <CaptureButton
-                      compact
-                      label="Foto"
-                      onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Outra', actor: null, preview: c.preview }])}
-                    />
-                    <CaptureButton
-                      compact
-                      video
-                      label="Vídeo"
-                      onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Vídeo', actor: null, preview: c.preview }])}
-                    />
-                  </>
-                )}
-                <Button variant="secondary" onClick={() => sharePdf(o).catch(() => toast.error('Não foi possível gerar o relatório.'))} icon={<FileText className="size-5" />}>
-                  Relatório PDF
-                </Button>
-              </div>
+          <Card className="p-4 sm:p-6">
+            <h2 className="mb-3 text-lg font-bold">Fotos e vídeos</h2>
+            <div className="mb-4 flex gap-2">
+              {open && (
+                <>
+                  <CaptureButton
+                    compact
+                    label="Foto"
+                    className="h-16 flex-1 flex-col gap-1 px-2 text-sm sm:h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-4 sm:text-base"
+                    onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Outra', actor: null, preview: c.preview }])}
+                  />
+                  <CaptureButton
+                    compact
+                    video
+                    label="Vídeo"
+                    className="h-16 flex-1 flex-col gap-1 px-2 text-sm sm:h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-4 sm:text-base"
+                    onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Vídeo', actor: null, preview: c.preview }])}
+                  />
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => sharePdf(o).catch(() => toast.error('Não foi possível gerar o relatório.'))}
+                className="flex h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl bg-white px-2 text-sm font-semibold whitespace-nowrap text-slate-700 shadow-sm ring-1 ring-line transition active:scale-[0.98] sm:h-12 sm:flex-none sm:flex-row sm:gap-2 sm:px-4 sm:text-base"
+              >
+                <FileText className="size-6 sm:size-5" /> Relatório PDF
+              </button>
             </div>
             {o.media.length + pendingUploads.length === 0 ? (
               <p className="text-muted">Nenhuma foto registrada.</p>
@@ -266,9 +284,9 @@ export function OrderDetail({ backTo }: { backTo: string }) {
         </div>
 
         <div className="flex flex-col gap-6">
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <h2 className="text-lg font-bold">Danos registrados</h2>
-            <p className="mb-2 text-muted">{open ? 'Toque no desenho para marcar um novo dano.' : 'Situação do carro na entrada.'}</p>
+            {!open && <p className="mb-2 text-muted">Situação do carro na entrada.</p>}
             <div className="flex justify-center">
               <div className="w-full max-w-[260px]">
                 <CarDiagram marks={o.damage_points} onTap={open ? (x, y) => setDamageAt({ x, y }) : undefined} />
@@ -289,7 +307,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
             </ol>
           </Card>
           {(o.belongings || o.key_tag || o.notes) && (
-            <Card className="flex flex-col gap-2 p-6">
+            <Card className="flex flex-col gap-2 p-4 sm:p-6">
               {o.key_tag && (
                 <p className="flex items-center gap-2 text-lg font-bold">
                   <KeyRound className="size-5 text-brand-600" /> Ficha da chave nº {o.key_tag}

@@ -85,7 +85,7 @@ export function UploadIndicator() {
   const failed = tasks.filter((t) => t.status === 'failed')
   if (!pending.length && !failed.length) return null
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-float ring-1 ring-line animate-up">
+    <div className="fixed right-4 bottom-28 z-40 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-float ring-1 ring-line animate-up">
       {failed.length > 0 ? (
         <>
           <span className="text-sm font-semibold text-red-600">{failed.length} arquivo(s) não enviado(s)</span>

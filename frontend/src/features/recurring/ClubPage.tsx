@@ -10,6 +10,8 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
+import { CLUB_TABS } from '@/features/panel/nav'
+import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
 import {
   MONEY_METHODS,
   useLoyalty,
@@ -24,33 +26,14 @@ import {
   type Promotion,
 } from './api'
 
-type Tab = 'subs' | 'plans' | 'loyalty' | 'promos'
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'subs', label: 'Assinaturas' },
-  { key: 'plans', label: 'Planos e pacotes' },
-  { key: 'loyalty', label: 'Fidelidade e indicação' },
-  { key: 'promos', label: 'Promoções' },
-]
-
 /** Clube: o que faz o cliente voltar e pagar antes. */
 export function ClubPage() {
   const { data: me } = useMe()
   const owner = isOwner(me)
-  const [tab, setTab] = useState<Tab>('subs')
+  const [tab, setTab] = usePageTab(CLUB_TABS)
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Clube</h1>
-      <div className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={clsx('h-10 shrink-0 rounded-xl px-4 text-sm font-semibold', tab === t.key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Clube" tabs={CLUB_TABS} current={tab} onChange={setTab} />
       <div className="mt-6">
         {tab === 'subs' && <SubscriptionsTab />}
         {tab === 'plans' && <PlansTab canEdit={owner} />}

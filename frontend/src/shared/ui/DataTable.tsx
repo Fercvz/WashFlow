@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowDown, ArrowUp, ArrowUpDown, FilterX } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FilterX, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   applyFilters,
@@ -91,6 +91,7 @@ export function DataTable<T>({
   empty,
   footer,
   initialSort = null,
+  mobileCard,
 }: {
   rows: T[]
   columns: Column<T>[]
@@ -101,8 +102,11 @@ export function DataTable<T>({
   empty: ReactNode
   footer?: ReactNode
   initialSort?: Sort
+  /** No celular, cada linha vira um cartão (a tabela larga não cabe na tela). */
+  mobileCard?: (row: T) => ReactNode
 }) {
   const [sort, setSort] = useState<Sort>(initialSort)
+  const [showFilters, setShowFilters] = useState(false)
   const visible = useMemo(() => applySort(applyFilters(rows, columns, filters), columns, sort), [rows, columns, filters, sort])
   const anyFilter = columns.some((c) => isActive(filters[c.key]))
   const align = (c: Column<T>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')
@@ -113,13 +117,74 @@ export function DataTable<T>({
         <span className="font-semibold text-muted">
           {visible.length === rows.length ? `${rows.length} na lista` : `${visible.length} de ${rows.length} na lista`}
         </span>
+        {mobileCard && (
+          <button
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className={clsx(
+              'flex h-10 items-center gap-1.5 rounded-lg px-3 font-semibold md:hidden',
+              showFilters || anyFilter ? 'bg-brand-50 text-brand-700' : 'text-slate-600 ring-1 ring-line',
+            )}
+          >
+            <SlidersHorizontal className="size-4" /> Filtrar e ordenar
+          </button>
+        )}
         {anyFilter && (
           <button onClick={() => onFiltersChange({})} className="flex h-10 items-center gap-1.5 rounded-lg px-3 font-semibold text-brand-700 hover:bg-brand-50">
             <FilterX className="size-4" /> Limpar filtros
           </button>
         )}
       </div>
-      <div className="overflow-x-auto">
+      {mobileCard && showFilters && (
+        <div className="grid gap-3 border-b border-line bg-slate-50 p-4 md:hidden">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">Ordenar por</span>
+            <select
+              className={input}
+              value={sort ? `${sort.key}:${sort.dir}` : ''}
+              onChange={(e) => {
+                const [key, dir] = e.target.value.split(':')
+                setSort(key && (dir === 'asc' || dir === 'desc') ? { key, dir } : null)
+              }}
+            >
+              <option value="">Padrão</option>
+              {columns.flatMap((c) => [
+                <option key={`${c.key}:asc`} value={`${c.key}:asc`}>
+                  {c.title} (crescente)
+                </option>,
+                <option key={`${c.key}:desc`} value={`${c.key}:desc`}>
+                  {c.title} (decrescente)
+                </option>,
+              ])}
+            </select>
+          </label>
+          {columns
+            .filter((c) => c.filter)
+            .map((c) => (
+              <div key={c.key} className="flex flex-col gap-1">
+                <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">{c.title}</span>
+                <FilterInput column={c} value={filters[c.key]} onChange={(v) => onFiltersChange({ ...filters, [c.key]: v })} />
+              </div>
+            ))}
+        </div>
+      )}
+      {mobileCard && (
+        <ul className="divide-y divide-line md:hidden">
+          {visible.map((row) => (
+            <li key={rowKey(row)}>
+              {onRowClick ? (
+                <button onClick={() => onRowClick(row)} className="flex w-full items-center gap-2 px-4 py-3 text-left active:bg-slate-50">
+                  <div className="min-w-0 flex-1">{mobileCard(row)}</div>
+                  <ChevronRight className="size-5 shrink-0 text-slate-300" />
+                </button>
+              ) : (
+                <div className="px-4 py-3">{mobileCard(row)}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={clsx('overflow-x-auto', mobileCard && 'hidden md:block')}>
         <table className="w-full border-collapse text-[15px]">
           <thead className="bg-slate-50 align-top">
             <tr>

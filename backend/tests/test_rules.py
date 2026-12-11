@@ -479,3 +479,18 @@ def test_uploaded_file_must_match_its_declared_type() -> None:
     assert not content_matches("image/jpeg", b"<svg onload=alert(1)>")
     assert not content_matches("video/mp4", b"MZ\x90\x00\x03\x00\x00\x00")
     assert not content_matches("text/html", b"<html>")
+
+
+@pytest.mark.parametrize(
+    ("plate", "expected"),
+    [
+        ("UBZ7E33", "UBZ7E33 10-12-2026.pdf"),
+        ("ABC-1234", "ABC1234 10-12-2026.pdf"),
+        ("Sem placa 3", "OS 42 10-12-2026.pdf"),
+        (None, "OS 42 10-12-2026.pdf"),
+    ],
+)
+def test_report_filename_uses_plate_and_entry_day(plate: str | None, expected: str) -> None:
+    from app.modules.inspections.rules import report_filename
+
+    assert report_filename(plate, 42, date(2026, 12, 10)) == expected

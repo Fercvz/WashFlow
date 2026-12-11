@@ -116,8 +116,8 @@ export function EntryWizard() {
 
   return (
     <div className="flex min-h-[calc(100vh-68px)] flex-col">
-      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-5 py-4 backdrop-blur lg:px-8">
-        <div className="mx-auto flex max-w-[1400px] items-center gap-4">
+      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-5 sm:py-4 lg:px-8">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-3 sm:gap-4">
           <button
             onClick={() => navigate('/patio')}
             className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-line"
@@ -125,9 +125,9 @@ export function EntryWizard() {
           >
             <X className="size-6" />
           </button>
-          <ol className="flex flex-1 items-center gap-2">
+          <ol className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             {STEPS.map((label, i) => (
-              <li key={label} className="flex flex-1 items-center gap-2">
+              <li key={label} className="flex flex-1 items-center gap-1.5 last:flex-none sm:gap-2">
                 <span
                   className={clsx(
                     'grid size-9 shrink-0 place-items-center rounded-full text-base font-bold transition',
@@ -144,7 +144,7 @@ export function EntryWizard() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1400px] flex-1 px-5 py-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
         {appointment.data && (
           <p className="mb-5 flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-lg font-semibold text-brand-800">
             <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}
@@ -165,15 +165,15 @@ export function EntryWizard() {
         {step === 2 && <StepPhotos draft={draft} set={set} />}
         {step === 3 && (
           <div className="mx-auto max-w-3xl">
-            <h2 className="text-center text-3xl font-extrabold">Quem vai atender?</h2>
+            <h2 className="text-center text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
             <p className="mt-2 text-center text-lg text-muted">Toque no seu nome para abrir a OS.</p>
-            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4">
               {(employees.data ?? []).map((e, i) => (
                 <button
                   key={e.id}
                   onClick={() => submit(e.id)}
                   disabled={actions.create.isPending}
-                  className="flex h-36 flex-col items-center justify-center gap-3 rounded-3xl bg-white text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50"
+                  className="flex h-32 flex-col items-center justify-center gap-3 rounded-3xl px-2 text-center sm:h-36 bg-white text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50"
                 >
                   <span className={clsx('grid size-16 place-items-center rounded-full text-2xl text-white', COLORS[i % COLORS.length])}>
                     {e.name.slice(0, 1).toUpperCase()}
@@ -191,25 +191,26 @@ export function EntryWizard() {
         )}
       </div>
 
-      <div className="sticky bottom-0 z-20 border-t border-line bg-white/95 px-5 py-4 backdrop-blur lg:px-8">
-        <div className="mx-auto flex max-w-[1400px] items-center gap-4">
+      <div className="sticky bottom-0 z-20 border-t border-line bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5 lg:px-8">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-3 sm:gap-4">
           {step > 0 && (
-            <Button variant="secondary" size="lg" onClick={() => setStep(step - 1)} icon={<ArrowLeft className="size-5" />}>
-              Voltar
+            <Button variant="secondary" size="lg" onClick={() => setStep(step - 1)} icon={<ArrowLeft className="size-5" />} className="shrink-0 px-4 sm:px-6" aria-label="Voltar">
+              <span className="hidden sm:inline">Voltar</span>
             </Button>
           )}
-          <div className="flex-1 text-center">
+          <div className="min-w-0 flex-1 text-center">
             {step === 0 && missing.length > 0 && (draft.plate.length >= 7 || draft.noPlate) && (
-              <p className="font-medium text-muted">Falta: {missing.join(', ')}</p>
+              <p className="text-sm leading-tight font-medium text-muted sm:text-base">Falta: {missing.join(', ')}</p>
             )}
             {step >= 1 && (
-              <p className="text-lg">
-                Total <span className="tabular ml-2 text-3xl font-extrabold">{money(total)}</span>
+              <p className="flex flex-col leading-tight sm:block">
+                <span className="text-sm text-muted sm:text-lg sm:text-ink">Total</span>
+                <span className="tabular text-2xl font-extrabold sm:ml-2 sm:text-3xl">{money(total)}</span>
               </p>
             )}
           </div>
           {step < 3 && (
-            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className="flex-row-reverse">
+            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className="shrink-0 flex-row-reverse px-5 sm:px-6">
               {step === 2 ? (draft.photos.length || draft.damages.length ? 'Continuar' : 'Pular fotos') : 'Continuar'}
             </Button>
           )}

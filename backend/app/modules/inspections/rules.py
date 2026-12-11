@@ -1,5 +1,8 @@
 """Regras puras da vistoria (sem banco)."""
 
+import re
+from datetime import date
+
 _QUICKTIME_ATOMS = (b"ftyp", b"moov", b"wide", b"mdat", b"free", b"skip", b"pnot")
 
 
@@ -28,3 +31,14 @@ MEDIA_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
 }
+
+
+def report_filename(plate: str | None, number: int, entered_on: date) -> str:
+    """Nome do PDF da vistoria: placa e dia da entrada ("ABC1D23 10-12-2026.pdf").
+
+    Carro sem placa usa o número da OS. Só letras, números, espaço e traço: o nome vai no
+    cabeçalho da resposta e no arquivo que o cliente recebe."""
+    clean = re.sub(r"[^A-Z0-9]", "", (plate or "").upper())
+    has_plate = bool(clean) and not (plate or "").strip().lower().startswith("sem placa")
+    who = clean if has_plate else f"OS {number}"
+    return f"{who} {entered_on:%d-%m-%Y}.pdf"

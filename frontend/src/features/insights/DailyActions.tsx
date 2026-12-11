@@ -25,13 +25,14 @@ export function useDailyActionCount() {
 
 function Row({ icon, tone, title, sub, action }: { icon: ReactNode; tone: string; title: string; sub: string; action: ReactNode }) {
   return (
-    <Card className="flex items-center gap-4 p-4">
+    <Card className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
       <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="font-bold break-words">{title}</p>
         <p className="text-sm text-muted break-words">{sub}</p>
       </div>
-      {action}
+      {/* No celular o botão desce para a linha de baixo, na largura toda: o texto não fica espremido. */}
+      <div className="w-full sm:w-auto [&_a]:block [&_button]:w-full sm:[&_button]:w-auto">{action}</div>
     </Card>
   )
 }

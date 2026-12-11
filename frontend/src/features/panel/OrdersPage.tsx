@@ -81,6 +81,29 @@ const columns: Column<OrderCard>[] = [
   },
 ]
 
+/** OS no celular: placa, carro, cliente, situação e total num cartão. */
+function OrderCardRow({ o }: { o: OrderCard }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <PlateBadge plate={o.plate} size="sm" />
+        <span className="min-w-0 flex-1 truncate font-bold">{o.vehicle_model}</span>
+        <span className="tabular shrink-0 font-extrabold">{money(o.total_cents)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="min-w-0 truncate text-slate-600">
+          OS {o.number} · {o.customer_name}
+        </span>
+        <StatusBadge order={o} />
+      </div>
+      <p className="truncate text-sm text-muted">
+        {dateTime(o.created_at)}
+        {o.services.length > 0 && ` · ${o.services.join(' + ')}`}
+      </p>
+    </div>
+  )
+}
+
 export function OrdersPage() {
   const navigate = useNavigate()
   const [filters, setFilters] = useState<Filters>({})
@@ -104,7 +127,7 @@ export function OrdersPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Ordens de serviço</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Ordens de serviço</h1>
       <div className="mt-5">
         {query.isLoading ? (
           <PageLoader />
@@ -116,6 +139,7 @@ export function OrdersPage() {
             filters={filters}
             onFiltersChange={setFilters}
             onRowClick={(o) => navigate(`/painel/os/${o.id}`)}
+            mobileCard={(o) => <OrderCardRow o={o} />}
             empty={<EmptyState icon={<ClipboardList className="size-7" />} title="Nenhuma OS com esses filtros" />}
             footer={
               (query.data?.length ?? 0) >= ORDER_LIMIT

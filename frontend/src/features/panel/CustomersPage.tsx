@@ -79,6 +79,29 @@ const customerColumns: Column<CustomerRow>[] = [
   },
 ]
 
+/** Cliente no celular: nome, WhatsApp, carros e números principais num cartão. */
+function CustomerCardRow({ c }: { c: CustomerRow }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{c.name.slice(0, 1)}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate font-bold">{c.name}</p>
+          {c.stats.receivable_cents > 0 && <Badge tone="receivable">deve {money(c.stats.receivable_cents)}</Badge>}
+        </div>
+        <p className="truncate text-sm text-slate-600">
+          {phoneBR(c.whatsapp)}
+          {c.vehicles.length > 0 && ` · ${c.vehicles.join(', ')}`}
+        </p>
+        <p className="text-sm text-muted">
+          {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · {money(c.stats.total_spent_cents)}
+          {c.stats.last_visit && ` · última ${dateBR(c.stats.last_visit)}`}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 export function CustomersPage() {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
@@ -90,7 +113,7 @@ export function CustomersPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight">Clientes</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Clientes</h1>
         <Button onClick={() => setCreating(true)} icon={<UserPlus className="size-5" />}>
           Novo cliente
         </Button>
@@ -110,6 +133,7 @@ export function CustomersPage() {
             onFiltersChange={setFilters}
             onRowClick={(c) => navigate(`/painel/clientes/${c.id}`)}
             initialSort={{ key: 'name', dir: 'asc' }}
+            mobileCard={(c) => <CustomerCardRow c={c} />}
             empty={<EmptyState icon={<Users className="size-7" />} title="Nenhum cliente com esses filtros" />}
             footer={list.data.length >= CUSTOMER_LIMIT ? `Mostrando os ${CUSTOMER_LIMIT} primeiros clientes.` : undefined}
           />

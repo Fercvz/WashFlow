@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import re
 
 from PIL import Image
 
@@ -84,6 +85,10 @@ def test_photo_upload_hash_report_and_logical_delete(shop: Shop) -> None:
 
     pdf = tablet.get(f"/api/orders/{order['id']}/report.pdf")
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    # Nome do arquivo: placa e dia da entrada (dd-mm-aaaa).
+    assert re.search(
+        r'filename="[A-Z0-9]+ \d{2}-\d{2}-\d{4}\.pdf"', pdf.headers["content-disposition"]
+    )
 
     assert tablet.delete(f"/api/media/{media['id']}").status_code == 200
     detail = tablet.get(f"/api/orders/{order['id']}").json()

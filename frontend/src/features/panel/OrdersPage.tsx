@@ -1,124 +1,152 @@
 import { useQuery } from '@tanstack/react-query'
-import clsx from 'clsx'
-import { ClipboardList, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { api, unwrap } from '@/api/client'
+import { ClipboardList } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api, unwrap, type OrderCard } from '@/api/client'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { dateTime, money } from '@/lib/format'
-import { Card, EmptyState, PageLoader, PlateBadge } from '@/shared/ui/primitives'
+import { DataTable, type Column } from '@/shared/ui/DataTable'
+import { EmptyState, PageLoader, PlateBadge } from '@/shared/ui/primitives'
+import type { Filters, Range } from '@/shared/ui/tableFilters'
 
-const FILTERS = [
-  { key: 'all', label: 'Todas' },
-  { key: 'open', label: 'No pátio' },
-  { key: 'receivable', label: 'A receber' },
-  { key: 'cancelled', label: 'Canceladas' },
-] as const
-type FilterKey = (typeof FILTERS)[number]['key']
+const ORDER_LIMIT = 500
 
-/** Início do dia (data local) em UTC, para o filtro de datas. */
-const dayStart = (day: string, plusDays = 0) => {
+/** Situação da OS numa palavra só, a mesma do selo colorido. */
+export function situation(o: Pick<OrderCard, 'status' | 'payment_status'>): string {
+  if (o.status === 'cancelled') return 'cancelled'
+  if (o.status === 'in_progress') return 'in_progress'
+  if (o.status === 'ready') return 'ready'
+  return o.payment_status === 'receivable' ? 'receivable' : 'done'
+}
+
+/** Início do dia (data local) em UTC, para o filtro de datas no servidor. */
+export const dayStart = (day: string, plusDays = 0) => {
   const d = new Date(`${day}T00:00:00`)
   d.setDate(d.getDate() + plusDays)
   return d.toISOString()
 }
 
-export function OrdersPage() {
-  const [filter, setFilter] = useState<FilterKey>('all')
-  const [text, setText] = useState('')
-  const [search, setSearch] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  useEffect(() => {
-    const t = setTimeout(() => setSearch(text.trim()), 300)
-    return () => clearTimeout(t)
-  }, [text])
-  const query = useQuery({
-    queryKey: ['orders', filter, search, from, to],
-    queryFn: async () => {
-      const params = {
-        limit: 100,
-        q: search || undefined,
-        date_from: from ? dayStart(from) : undefined,
-        date_to: to ? dayStart(to, 1) : undefined,
-        payment_status: filter === 'receivable' ? ('receivable' as const) : undefined,
-        status: filter === 'cancelled' ? ('cancelled' as const) : undefined,
-      }
-      const list = await unwrap(api.GET('/api/orders', { params: { query: params } }))
-      return filter === 'open' ? list.filter((o) => o.status === 'in_progress' || o.status === 'ready') : list
+const columns: Column<OrderCard>[] = [
+  { key: 'number', title: 'OS', value: (o) => o.number, filter: { kind: 'text' }, minWidth: 56, render: (o) => <span className="font-bold">{o.number}</span> },
+  {
+    key: 'created_at',
+    title: 'Entrada',
+    value: (o) => o.created_at,
+    filter: { kind: 'dateRange' },
+    remote: true,
+    minWidth: 124,
+    render: (o) => <span className="whitespace-nowrap">{dateTime(o.created_at)}</span>,
+  },
+  {
+    key: 'vehicle',
+    title: 'Placa e carro',
+    value: (o) => `${o.plate ?? ''} ${o.vehicle_model} ${o.vehicle_color}`,
+    filter: { kind: 'text', placeholder: 'Placa ou modelo' },
+    minWidth: 150,
+    render: (o) => (
+      <span className="flex items-center gap-2 whitespace-nowrap">
+        <PlateBadge plate={o.plate} size="sm" />
+        <span>{o.vehicle_model}</span>
+      </span>
+    ),
+  },
+  { key: 'customer', title: 'Cliente', value: (o) => o.customer_name, filter: { kind: 'text' }, minWidth: 130, render: (o) => <span className="font-semibold">{o.customer_name}</span> },
+  { key: 'services', title: 'Serviços', value: (o) => o.services.join(' + '), filter: { kind: 'text' }, minWidth: 140, render: (o) => <span className="text-slate-700">{o.services.join(' + ')}</span> },
+  { key: 'employee', title: 'Atendido por', value: (o) => o.employee_name, filter: { kind: 'text' }, minWidth: 100 },
+  {
+    key: 'situation',
+    title: 'Situação',
+    value: situation,
+    filter: {
+      kind: 'select',
+      options: [
+        { value: 'in_progress', label: 'Em andamento' },
+        { value: 'ready', label: 'Pronta' },
+        { value: 'receivable', label: 'A receber' },
+        { value: 'done', label: 'Finalizada' },
+        { value: 'cancelled', label: 'Cancelada' },
+      ],
     },
+    minWidth: 120,
+    render: (o) => <StatusBadge order={o} />,
+  },
+  {
+    key: 'total',
+    title: 'Total',
+    value: (o) => o.total_cents / 100,
+    filter: { kind: 'numberRange' },
+    align: 'right',
+    minWidth: 96,
+    render: (o) => <span className="tabular font-bold whitespace-nowrap">{money(o.total_cents)}</span>,
+  },
+]
+
+/** OS no celular: placa, carro, cliente, situação e total num cartão. */
+function OrderCardRow({ o }: { o: OrderCard }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <PlateBadge plate={o.plate} size="sm" />
+        <span className="min-w-0 flex-1 truncate font-bold">{o.vehicle_model}</span>
+        <span className="tabular shrink-0 font-extrabold">{money(o.total_cents)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="min-w-0 truncate text-slate-600">
+          OS {o.number} · {o.customer_name}
+        </span>
+        <StatusBadge order={o} />
+      </div>
+      <p className="truncate text-sm text-muted">
+        {dateTime(o.created_at)}
+        {o.services.length > 0 && ` · ${o.services.join(' + ')}`}
+      </p>
+    </div>
+  )
+}
+
+export function OrdersPage() {
+  const navigate = useNavigate()
+  const [filters, setFilters] = useState<Filters>({})
+  const dates = (filters.created_at as Range | undefined) ?? {}
+  const query = useQuery({
+    queryKey: ['orders', 'table', dates.from ?? '', dates.to ?? ''],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/orders', {
+          params: {
+            query: {
+              limit: ORDER_LIMIT,
+              date_from: dates.from ? dayStart(dates.from) : undefined,
+              date_to: dates.to ? dayStart(dates.to, 1) : undefined,
+            },
+          },
+        }),
+      ),
+    placeholderData: (prev) => prev,
   })
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Ordens de serviço</h1>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-line">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={clsx('h-10 rounded-lg px-4 text-sm font-semibold', filter === f.key ? 'bg-brand-600 text-white' : 'text-slate-600')}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="flex h-12 min-w-64 flex-1 items-center gap-2 rounded-xl bg-white px-4 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500">
-          <Search className="size-5 shrink-0 text-slate-400" />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Buscar por cliente, placa ou carro"
-            aria-label="Buscar por cliente, placa ou carro"
-            className="w-full font-semibold"
-          />
-          {text && (
-            <button onClick={() => setText('')} aria-label="Limpar busca" className="text-slate-400">
-              <X className="size-5" />
-            </button>
-          )}
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold text-slate-500">De</span>
-          <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="h-12 rounded-xl bg-white px-3 ring-1 ring-line" />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-semibold text-slate-500">Até</span>
-          <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="h-12 rounded-xl bg-white px-3 ring-1 ring-line" />
-        </label>
-        {(from || to) && (
-          <button onClick={() => (setFrom(''), setTo(''))} className="h-12 rounded-xl px-3 font-semibold text-brand-700">
-            Limpar datas
-          </button>
-        )}
-      </div>
-
+    <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
+      <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Ordens de serviço</h1>
       <div className="mt-5">
         {query.isLoading ? (
           <PageLoader />
-        ) : !query.data?.length ? (
-          <EmptyState icon={<ClipboardList className="size-7" />} title="Nenhuma OS encontrada" />
         ) : (
-          <Card className="divide-y divide-line">
-            {query.data.map((o) => (
-              <Link key={o.id} to={`/painel/os/${o.id}`} className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-slate-50">
-                <PlateBadge plate={o.plate} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">
-                    {o.vehicle_model} · {o.customer_name}
-                  </p>
-                  <p className="truncate text-sm text-muted">
-                    OS {o.number} · {dateTime(o.created_at)} · {o.services.join(' + ')}
-                  </p>
-                </div>
-                <StatusBadge order={o} />
-                <span className="tabular w-28 text-right font-bold">{money(o.total_cents)}</span>
-              </Link>
-            ))}
-          </Card>
+          <DataTable
+            rows={query.data ?? []}
+            columns={columns}
+            rowKey={(o) => o.id}
+            filters={filters}
+            onFiltersChange={setFilters}
+            onRowClick={(o) => navigate(`/painel/os/${o.id}`)}
+            mobileCard={(o) => <OrderCardRow o={o} />}
+            empty={<EmptyState icon={<ClipboardList className="size-7" />} title="Nenhuma OS com esses filtros" />}
+            footer={
+              (query.data?.length ?? 0) >= ORDER_LIMIT
+                ? `Mostrando as ${ORDER_LIMIT} OS mais recentes. Use as datas de entrada para ver as anteriores.`
+                : undefined
+            }
+          />
         )}
       </div>
     </div>

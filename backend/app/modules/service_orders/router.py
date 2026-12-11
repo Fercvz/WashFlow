@@ -56,7 +56,7 @@ def list_orders(
     date_to: datetime | None = None,
     plate: str | None = Query(default=None, max_length=10),
     q: str | None = Query(default=None, max_length=60),
-    limit: int = Query(default=50, le=200),
+    limit: int = Query(default=50, le=500),
     offset: int = Query(default=0, ge=0),
     ctx: Ctx = Depends(staff),
 ) -> list[OrderCard]:

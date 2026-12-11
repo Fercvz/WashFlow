@@ -33,7 +33,7 @@ def lookup(
 @router.get("/customers", response_model=list[CustomerListItem])
 def list_customers(
     q: str | None = Query(default=None, max_length=80),
-    limit: int = Query(default=50, le=200),
+    limit: int = Query(default=50, le=1000),
     offset: int = Query(default=0, ge=0),
     ctx: Ctx = Depends(require(*STAFF_ROLES)),
 ) -> list[CustomerListItem]:

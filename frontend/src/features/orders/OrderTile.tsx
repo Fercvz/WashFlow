@@ -76,15 +76,9 @@ export function OrderTile({
     >
       <div className="flex items-start gap-2 px-5 pt-5">
         <Link to={to} className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <PlateBadge plate={order.plate} />
-            <p className="min-w-0 text-lg leading-tight font-bold">
-              {order.vehicle_model} <span className="font-medium text-muted">· {order.vehicle_color}</span>
-            </p>
-          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium text-muted">
-            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-slate-700">
-              <User className="size-4" /> {shortName(order.customer_name)}
+            <span className="flex min-w-0 items-center gap-1.5 text-base font-bold text-slate-800">
+              <User className="size-4 shrink-0" /> {shortName(order.customer_name)}
             </span>
             <span className={clsx('flex items-center gap-1.5', ready && 'text-ready')}>
               <Clock3 className="size-4" />
@@ -92,7 +86,13 @@ export function OrderTile({
                 ? `retirado às ${clock(order.delivered_at)}`
                 : `${ready ? 'pronto' : 'entrou'} ${timeAgo(since, now)}`}
             </span>
-            <span className="text-slate-400">OS {order.number}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <PlateBadge plate={order.plate} />
+            <p className="min-w-0 text-lg leading-tight font-bold">
+              {order.vehicle_model} <span className="font-medium text-muted">· {order.vehicle_color}</span>
+              <span className="block text-sm font-medium text-slate-400">OS {order.number}</span>
+            </p>
           </div>
         </Link>
         {onDragStart && (

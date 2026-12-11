@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { KeyRound, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CarDiagram } from '@/features/orders/CarDiagram'
 import { BELONGINGS, CaptureButton, DamageSheet } from '@/features/orders/inspection'
@@ -16,11 +16,10 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
     })
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
       <div className="flex flex-col gap-6">
         <section>
-          <h3 className="text-lg font-bold">Fotos do carro</h3>
-          <p className="mb-3 text-muted">Quantas quiser: frente, traseira, laterais e interior.</p>
+          <h3 className="mb-3 text-lg font-bold">Fotos do carro</h3>
           <div className="grid grid-cols-2 gap-3">
             <CaptureButton
               label={draft.photos.some((p) => !p.isVideo) ? 'Mais fotos' : 'Adicionar fotos'}
@@ -75,33 +74,21 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
           </div>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-[180px_1fr]">
+        <section>
           <label className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-              <KeyRound className="size-4" /> Ficha da chave
-            </span>
-            <input
-              inputMode="numeric"
-              value={draft.key_tag}
-              onChange={(e) => set((d) => ({ ...d, key_tag: e.target.value.slice(0, 20) }))}
-              placeholder="Nº"
-              className="h-14 rounded-xl px-4 text-2xl font-bold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
-            />
-            <span className="text-sm text-muted">Número da etiqueta presa na chave do cliente.</span>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-slate-700">Observações</span>
-            <input
+            <span className="text-lg font-bold">Observações</span>
+            <textarea
               value={draft.notes}
               onChange={(e) => set((d) => ({ ...d, notes: e.target.value }))}
               placeholder="Ex.: cliente pediu atenção ao banco traseiro"
-              className="h-14 rounded-xl px-4 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+              rows={3}
+              className="w-full rounded-xl bg-white px-4 py-3 text-base shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
             />
           </label>
         </section>
       </div>
 
-      <section className="flex flex-col rounded-3xl bg-white p-5 shadow-card">
+      <section className="flex flex-col rounded-3xl bg-white p-4 shadow-card sm:p-5">
         <h3 className="text-lg font-bold">Danos que o carro já tem</h3>
         <p className="mb-3 text-muted">Toque no desenho onde está o dano.</p>
         <div className="flex flex-1 items-center justify-center">

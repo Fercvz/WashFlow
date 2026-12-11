@@ -4,35 +4,18 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { money } from '@/lib/format'
 import { Card, PageLoader, SectionTitle } from '@/shared/ui/primitives'
+import { INSIGHTS_TABS } from '@/features/panel/nav'
+import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
 import { CampaignsTab } from './CampaignsTab'
 import { delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
 
-type Tab = 'numbers' | 'campaigns'
-
 /** Números do dono: indicadores do período e campanhas. */
 export function InsightsPage() {
-  const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('aba') === 'campanhas' ? 'campaigns' : 'numbers'
-  const setTab = (t: Tab) => setParams(t === 'campaigns' ? { aba: 'campanhas' } : {})
+  const [params] = useSearchParams()
+  const [tab, setTab] = usePageTab(INSIGHTS_TABS)
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-3xl font-extrabold tracking-tight">Números</h1>
-      <div className="mt-5 flex gap-2">
-        {(
-          [
-            ['numbers', 'Indicadores'],
-            ['campaigns', 'Campanhas'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={clsx('h-10 rounded-xl px-4 text-sm font-semibold', tab === key ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Números" tabs={INSIGHTS_TABS} current={tab} onChange={setTab} />
       <div className="mt-6">{tab === 'numbers' ? <NumbersTab /> : <CampaignsTab inactiveDays={Number(params.get('inativos')) || null} />}</div>
     </div>
   )
@@ -67,6 +50,7 @@ function NumbersTab() {
             {p.label}
           </button>
         ))}
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
         <label className="flex flex-col text-xs font-semibold text-slate-500">
           De
           <input
@@ -74,7 +58,7 @@ function NumbersTab() {
             value={range[0]}
             max={range[1]}
             onChange={(e) => e.target.value && (setPreset('custom'), setRange([e.target.value, range[1]]))}
-            className="h-11 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
+            className="h-11 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
           />
         </label>
         <label className="flex flex-col text-xs font-semibold text-slate-500">
@@ -84,9 +68,10 @@ function NumbersTab() {
             value={range[1]}
             min={range[0]}
             onChange={(e) => e.target.value && (setPreset('custom'), setRange([range[0], e.target.value]))}
-            className="h-11 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
+            className="h-11 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
           />
         </label>
+        </div>
       </div>
       {q.isError && <Card className="p-5 text-red-700">{(q.error as Error).message}</Card>}
       {q.isLoading || !q.data ? !q.isError && <PageLoader /> : <Report data={q.data} />}

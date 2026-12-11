@@ -125,3 +125,12 @@ def test_register_customer_isolation(shop: Shop, other_shop: Shop) -> None:
     # O mesmo CPF pode existir em outro lava-rápido: são cadastros separados.
     assert other.post("/api/customers", json=CUSTOMER).status_code == 201
     assert other.get("/api/orders", params={"q": "Ana"}).json() == []
+
+
+def test_customer_table_has_since_date_and_large_pages(shop: Shop) -> None:
+    owner = login(shop.owner_email)
+    owner.post("/api/orders", json=new_order_payload(shop))
+    rows = owner.get("/api/customers", params={"limit": 1000}).json()
+    assert rows and rows[0]["created_at"]
+    assert owner.get("/api/orders", params={"limit": 500}).status_code == 200
+    assert owner.get("/api/customers", params={"limit": 1001}).status_code == 422

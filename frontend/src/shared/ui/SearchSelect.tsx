@@ -14,6 +14,7 @@ export function SearchSelect({
   search,
   placeholder,
   className,
+  openOnFocus = true,
 }: {
   label: string
   value: string
@@ -22,6 +23,8 @@ export function SearchSelect({
   search: (options: string[], query: string) => string[]
   placeholder?: string
   className?: string
+  /** false: a lista só aparece depois que a pessoa começa a digitar (listas muito grandes). */
+  openOnFocus?: boolean
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -30,6 +33,7 @@ export function SearchSelect({
   const results = useMemo(() => search(options, query), [options, query, search])
   const typed = query.trim()
   const exact = results.some((r) => r.toLowerCase() === typed.toLowerCase())
+  const showList = open && (openOnFocus || typed.length > 0)
 
   const pick = (v: string) => {
     onChange(v)
@@ -49,7 +53,7 @@ export function SearchSelect({
           id={id}
           ref={input}
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={showList}
           aria-controls={`${id}-list`}
           autoComplete="off"
           value={open ? query : value}
@@ -67,9 +71,9 @@ export function SearchSelect({
           }}
           className="h-12 w-full rounded-xl bg-white pr-11 pl-12 text-base ring-1 ring-line transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
         />
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-slate-400" />
+        {openOnFocus && <ChevronDown className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-slate-400" />}
       </div>
-      {open && (
+      {showList && (
         <ul
           id={`${id}-list`}
           role="listbox"
@@ -92,6 +96,7 @@ export function SearchSelect({
             </li>
           ))}
           {!results.length && !typed && <li className="px-4 py-3 text-muted">Nada encontrado.</li>}
+          {!results.length && typed && <li className="px-4 pt-3 pb-1 text-sm text-muted">Não está na lista. Pode usar o que digitou:</li>}
           {typed && !exact && (
             <li>
               <button

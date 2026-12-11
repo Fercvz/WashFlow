@@ -92,7 +92,7 @@ Pronto! Abra https://$DOMAIN (o certificado HTTPS pode levar 1 minuto na primeir
 
 Para a publicação automática pelo GitHub, cadastre nos segredos do ambiente "producao":
   DEPLOY_HOST        = $(curl -fsS -m 5 https://api.ipify.org || echo "IP público do servidor")
-  DEPLOY_USER        = ${SUDO_USER:-ubuntu}
+  DEPLOY_USER        = ${SUDO_USER:-root}
   DEPLOY_KNOWN_HOSTS = (linha abaixo)
 $(ssh-keyscan -t ed25519 localhost 2>/dev/null | sed "s/^localhost/$(curl -fsS -m 5 https://api.ipify.org || echo IP)/")
   DEPLOY_SSH_KEY     = chave privada criada no passo do manual

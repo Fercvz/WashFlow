@@ -35,7 +35,10 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       retries: 30
-    # Sem porta aberta para fora: só os outros containers falam com o banco.
+    # Porta só no próprio servidor (127.0.0.1): nada de fora chega ao banco. Serve para olhar as
+    # tabelas do seu computador por um túnel SSH (DBeaver), como explica o manual.
+    ports:
+      - "127.0.0.1:5432:5432"
 
   api:
     build: ../../backend

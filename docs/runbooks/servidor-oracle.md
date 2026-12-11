@@ -20,6 +20,12 @@ e publicação automática pelo GitHub.
 | Sentry (opcional) | Avisar quando der erro | Grátis |
 | Resend (opcional) | Enviar e-mails | Grátis até 3 mil/mês |
 
+> **Sem CNPJ ou sem vaga na Oracle?** Desde novembro de 2026 o cadastro grátis da Oracle no
+> Brasil só aceita empresa (CNPJ), e a Ampere em São Paulo vive sem vaga. Qualquer servidor
+> Ubuntu 24.04 com 4 GB serve (ex.: Hostinger KVM 1, cerca de R$ 30/mês no plano de 24 meses,
+> localização São Paulo, sem painel). Pule a parte 1, entre com `ssh root@IP` e rode o
+> `setup.sh` sem `sudo`. Na parte 5, `DEPLOY_USER` é `root`.
+
 ## 1. Conta e servidor na Oracle
 
 1. Crie a conta em <https://www.oracle.com/cloud/free/>. **Região: Brazil East (São Paulo)**.
@@ -128,6 +134,22 @@ Sem configurar, o sistema funciona normalmente e só não envia o e-mail de boas
 As chaves são geradas pelo `setup.sh`. Em cada aparelho, toque no **sininho** da barra
 superior e aceite. No iPhone, primeiro instale o app na tela inicial (Compartilhar →
 Adicionar à Tela de Início) e abra por lá.
+
+## Ver os dados e as fotos
+
+O banco não tem porta aberta para a internet. Para olhar as tabelas, use um túnel SSH:
+
+1. Instale o **DBeaver Community** (grátis) e crie uma conexão **PostgreSQL**.
+2. Aba **SSH**: marque *Use SSH Tunnel*, host = IP do servidor, porta 22, usuário `root`
+   (ou `ubuntu`), autenticação pela chave (`washflow-deploy`) ou pela senha.
+3. Aba **Main**: host `localhost`, porta `5432`, banco `washflow`, usuário `postgres`, senha =
+   `POSTGRES_PASSWORD` (`grep POSTGRES_PASSWORD /opt/washflow/infra/prod/.env` no servidor).
+4. Em **General**, marque **Read-only connection**: é só para olhar. Mudança feita direto no
+   banco pula as regras do sistema (histórico, auditoria, separação por lava-rápido).
+
+As fotos ficam no servidor em `/var/lib/docker/volumes/washflow_storage/_data`. Para ver, use
+o **WinSCP** (grátis, protocolo SFTP, mesmo IP e login) e abra essa pasta. Só olhe: apagar ou
+renomear quebra as ordens de serviço que apontam para elas.
 
 ## Problemas comuns
 

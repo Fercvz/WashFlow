@@ -41,16 +41,18 @@ def add_starter_catalog(db: Session) -> list[tuple[Service, list[int | None]]]:
 
 
 def add_starter_hours(db: Session, online: bool) -> None:
-    """Segunda a sexta 8h às 18h com almoço; sábado 8h às 13h."""
-    db.add(
-        SchedulingSettings(
-            online_enabled=online,
-            cars_per_slot=2,
-            slot_minutes=30,
-            min_notice_hours=2,
-            cancel_hours=2,
+    """Segunda a sexta 8h às 18h com almoço; sábado 8h às 13h. Mantém as regras de agenda que
+    já existirem."""
+    if db.scalar(select(SchedulingSettings.tenant_id).limit(1)) is None:
+        db.add(
+            SchedulingSettings(
+                online_enabled=online,
+                cars_per_slot=2,
+                slot_minutes=30,
+                min_notice_hours=2,
+                cancel_hours=2,
+            )
         )
-    )
     for weekday in range(6):
         db.add(
             BusinessHours(

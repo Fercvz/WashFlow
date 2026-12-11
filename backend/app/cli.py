@@ -1,6 +1,7 @@
 """Comandos de administração.
 
 uv run python -m app.cli create-tenant "Nome do Lava-Rápido" "Nome do dono" dono@email.com SENHA
+uv run python -m app.cli add-starter dono@email.com   # serviços e horário comuns, se faltarem
 uv run python -m app.cli seed-demo     # lava-rápido de demonstração com dados fictícios
 uv run python -m app.cli vapid-keys    # chaves das notificações push (vão no .env)
 uv run python -m app.cli secret-key    # chave secreta do servidor (vai no .env)
@@ -30,6 +31,7 @@ from app.modules.catalog.models import Service, VehicleType
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.customers.rules import plate_display, plate_key
 from app.modules.employees.models import Employee
+from app.modules.scheduling.models import BusinessHours
 from app.modules.service_orders.models import (
     ItemKind,
     OrderCounter,
@@ -74,7 +76,29 @@ def _create(args: list[str]) -> None:
         tenant = create_tenant(
             db, name=name, owner_name=owner_name, owner_email=email, owner_password=password
         )
-        print(f"Lava-rápido criado: {tenant.name} ({tenant.slug})")
+        add_starter_catalog(db)
+        add_starter_hours(db, online=False)
+        print(f"Lava-rápido criado: {tenant.name} ({tenant.slug}), com serviços e horário comuns")
+
+
+def _add_starter(email: str) -> None:
+    """Completa um lava-rápido criado sem os serviços e o horário comuns."""
+    with SessionLocal.begin() as db:
+        tenant_id = db.scalar(select(User.tenant_id).where(User.email == email.strip().lower()))
+        if tenant_id is None:
+            print("Nenhum login com esse e-mail.")
+            return
+        set_tenant(db, tenant_id)
+        if db.scalar(select(Service.id).limit(1)) is None:
+            add_starter_catalog(db)
+            print("Serviços e preços comuns adicionados.")
+        else:
+            print("Já tem serviços cadastrados (mantidos).")
+        if db.scalar(select(BusinessHours.id).limit(1)) is None:
+            add_starter_hours(db, online=False)
+            print("Horário de funcionamento adicionado.")
+        else:
+            print("Já tem horário cadastrado (mantido).")
 
 
 def _seed_demo() -> None:
@@ -279,6 +303,8 @@ def main() -> None:
     command, *args = sys.argv[1:] or ["help"]
     if command == "create-tenant" and len(args) == 4:
         _create(args)
+    elif command == "add-starter" and len(args) == 1:
+        _add_starter(args[0])
     elif command == "seed-demo":
         _seed_demo()
     elif command == "vapid-keys":

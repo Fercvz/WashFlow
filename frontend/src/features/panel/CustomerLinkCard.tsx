@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Link2, MessageCircle, RefreshCw } from 'lucide-react'
+import { Copy, MessageCircle, RefreshCw } from 'lucide-react'
 import { api, unwrap } from '@/api/client'
 import { firstName } from '@/lib/format'
 import { openWhatsApp } from '@/features/orders/api'
@@ -35,11 +35,8 @@ export function CustomerLinkCard({ customerId, name, whatsapp }: { customerId: s
     openWhatsApp(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`)
   }
   return (
-    <Card className="p-6">
-      <h2 className="flex items-center gap-2 text-lg font-bold">
-        <Link2 className="size-5 text-brand-600" /> Link pessoal do cliente
-      </h2>
-      <p className="mt-1 text-muted">Histórico, fotos da inspeção e dados. Sem senha: só quem tem o link abre.</p>
+    <Card className="p-4 sm:p-6">
+      <p className="text-muted">Histórico, fotos da inspeção e dados. Sem senha: só quem tem o link abre.</p>
       <p className="mt-3 truncate rounded-xl bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-600 ring-1 ring-line">{url ?? '…'}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={send} disabled={!url} icon={<MessageCircle className="size-5" />}>

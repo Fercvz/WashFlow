@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, CalendarDays, Mail, Phone, Plus, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
@@ -10,7 +11,9 @@ import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
+import { BottomBar } from '@/shared/ui/BottomBar'
+import { Collapsible } from '@/shared/ui/Collapsible'
+import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
 import type { Filters } from '@/shared/ui/tableFilters'
 import { useToast } from '@/shared/ui/Toast'
@@ -89,14 +92,11 @@ function CustomerCardRow({ c }: { c: CustomerRow }) {
           <p className="truncate font-bold">{c.name}</p>
           {c.stats.receivable_cents > 0 && <Badge tone="receivable">deve {money(c.stats.receivable_cents)}</Badge>}
         </div>
-        <p className="truncate text-sm text-slate-600">
-          {phoneBR(c.whatsapp)}
-          {c.vehicles.length > 0 && ` · ${c.vehicles.join(', ')}`}
-        </p>
+        <p className="truncate text-sm text-slate-600">{phoneBR(c.whatsapp)}</p>
         <p className="text-sm text-muted">
           {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · {money(c.stats.total_spent_cents)}
-          {c.stats.last_visit && ` · última ${dateBR(c.stats.last_visit)}`}
         </p>
+        {c.stats.last_visit && <p className="text-sm text-muted">Última visita: {dateBR(c.stats.last_visit)}</p>}
       </div>
     </div>
   )
@@ -112,14 +112,13 @@ export function CustomersPage() {
   })
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Clientes</h1>
-        <Button onClick={() => setCreating(true)} icon={<UserPlus className="size-5" />}>
+      <BottomBar>
+        <Button size="lg" onClick={() => setCreating(true)} icon={<UserPlus className="size-6" />}>
           Novo cliente
         </Button>
-      </div>
+      </BottomBar>
       <NewCustomerSheet open={creating} onClose={() => setCreating(false)} />
-      <div className="mt-5">
+      <div>
         {list.isLoading ? (
           <PageLoader />
         ) : !list.data?.length ? (
@@ -157,89 +156,97 @@ export function CustomerPage() {
   const { customer: c, vehicles, stats, orders } = detail.data
   const owner = isOwner(me)
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+    <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
       <button onClick={() => navigate('/painel/clientes')} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
         <ArrowLeft className="size-5" /> Clientes
       </button>
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card className="p-6">
-            <div className="flex items-center gap-4">
-              <span className="grid size-14 place-items-center rounded-full bg-brand-600 text-2xl font-bold text-white">{c.name.slice(0, 1)}</span>
-              <div>
-                <h1 className="text-2xl font-extrabold">{c.name}</h1>
-                <p className="text-muted">Cliente desde {dateBR(c.created_at)}</p>
+      {/* Uma coluna só, na ordem do dia a dia: dados e números, carros, histórico, link e LGPD. */}
+      <div className="flex flex-col gap-5">
+        <Card className="p-4 sm:p-6">
+          <div className="flex items-center gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-600 text-2xl font-bold text-white">{c.name.slice(0, 1)}</span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-extrabold break-words">{c.name}</h1>
+              <p className="text-muted">Cliente desde {dateBR(c.created_at)}</p>
+            </div>
+          </div>
+          {editing ? (
+            <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />
+          ) : (
+            <>
+              <ul className="mt-5 flex flex-col gap-2.5 text-[15px]">
+                <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
+                <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email}</span></li>
+                <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}</li>
+                <li className="text-muted">CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
+              </ul>
+              <Button variant="secondary" className="mt-5" onClick={() => setEditing(true)}>Editar dados</Button>
+            </>
+          )}
+        </Card>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {[
+            ['Gasto total', money(stats.total_spent_cents)],
+            ['Lavagens', String(stats.washes)],
+            ['A receber', money(stats.receivable_cents)],
+          ].map(([l, v], i) => (
+            <Card key={l} className={clsx('min-w-0 p-3 sm:p-5', i === 0 && 'col-span-2 sm:col-span-1')}>
+              <p className="text-sm text-muted">{l}</p>
+              <p className="tabular text-xl font-extrabold sm:text-2xl">{v}</p>
+            </Card>
+          ))}
+        </div>
+        <Collapsible
+          id="cliente.veiculos"
+          title={`Veículos (${vehicles.length})`}
+          action={
+            !c.erased_at && (
+              <Button variant="ghost" onClick={() => setAddingCar(true)} icon={<Plus className="size-5" />}>
+                Incluir carro
+              </Button>
+            )
+          }
+        >
+          <Card className="divide-y divide-line">
+            {vehicles.length === 0 && <p className="p-5 text-muted">Nenhum carro cadastrado.</p>}
+            {vehicles.map((v) => (
+              <div key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5 sm:py-4">
+                <PlateBadge plate={v.plate_display ?? v.provisional_label} size="sm" />
+                <span className="font-semibold">{v.model}</span>
+                <span className="text-muted">{v.color}</span>
               </div>
-            </div>
-            {editing ? (
-              <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />
-            ) : (
-              <>
-                <ul className="mt-5 flex flex-col gap-2.5 text-[15px]">
-                  <li className="flex items-center gap-2.5"><Phone className="size-4 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
-                  <li className="flex items-center gap-2.5"><Mail className="size-4 text-slate-400" /> {c.email}</li>
-                  <li className="flex items-center gap-2.5"><CalendarDays className="size-4 text-slate-400" /> Aniversário {dateBR(c.birth_date)}</li>
-                  <li className="text-muted">CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
-                </ul>
-                <Button variant="secondary" className="mt-5" onClick={() => setEditing(true)}>Editar dados</Button>
-              </>
-            )}
-          </Card>
-          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
-          <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
-          {owner && <PrivacyCard customerId={c.id} name={c.name} erasedAt={c.erased_at} />}
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              ['Gasto total', money(stats.total_spent_cents)],
-              ['Lavagens', String(stats.washes)],
-              ['A receber', money(stats.receivable_cents)],
-            ].map(([l, v]) => (
-              <Card key={l} className="min-w-0 p-3 sm:p-5">
-                <p className="text-sm text-muted">{l}</p>
-                <p className="tabular truncate text-lg font-extrabold sm:text-2xl" title={v}>{v}</p>
-              </Card>
             ))}
-          </div>
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <SectionTitle>Veículos</SectionTitle>
-              {!c.erased_at && (
-                <Button variant="ghost" className="-mt-3" onClick={() => setAddingCar(true)} icon={<Plus className="size-5" />}>
-                  Incluir carro
-                </Button>
-              )}
-            </div>
-            <Card className="divide-y divide-line">
-              {vehicles.length === 0 && <p className="p-5 text-muted">Nenhum carro cadastrado.</p>}
-              {vehicles.map((v) => (
-                <div key={v.id} className="flex items-center gap-4 px-5 py-4">
-                  <PlateBadge plate={v.plate_display ?? v.provisional_label} size="sm" />
-                  <span className="font-semibold">{v.model}</span>
-                  <span className="text-muted">{v.color}</span>
+          </Card>
+        </Collapsible>
+        <AddVehicleSheet customerId={c.id} open={addingCar} onClose={() => setAddingCar(false)} />
+        <Collapsible id="cliente.historico" title={`Histórico (${orders.length})`}>
+          <Card className="divide-y divide-line">
+            {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
+            {orders.map((o) => (
+              <Link key={o.id} to={`/painel/os/${o.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">OS {o.number} · {o.vehicle_model}</p>
+                  <p className="text-sm text-muted">{dateTime(o.created_at)}</p>
                 </div>
-              ))}
-            </Card>
-            <AddVehicleSheet customerId={c.id} open={addingCar} onClose={() => setAddingCar(false)} />
-          </div>
-          <div>
-            <SectionTitle>Histórico</SectionTitle>
-            <Card className="divide-y divide-line">
-              {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
-              {orders.map((o) => (
-                <Link key={o.id} to={`/painel/os/${o.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">OS {o.number} · {o.vehicle_model}</p>
-                    <p className="text-sm text-muted">{dateTime(o.created_at)}</p>
-                  </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="tabular font-bold">{money(o.total_cents)}</span>
                   <StatusBadge order={{ status: o.status as 'delivered', payment_status: o.payment_status as 'paid' }} />
-                  <span className="tabular w-24 text-right font-bold">{money(o.total_cents)}</span>
-                </Link>
-              ))}
-            </Card>
-          </div>
-        </div>
+                </div>
+              </Link>
+            ))}
+          </Card>
+        </Collapsible>
+        <Collapsible id="cliente.beneficios" title="Benefícios do clube">
+          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
+        </Collapsible>
+        <Collapsible id="cliente.link" title="Link pessoal">
+          <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
+        </Collapsible>
+        {owner && (
+          <Collapsible id="cliente.lgpd" title="Dados do cliente (LGPD)" defaultOpen={false}>
+            <PrivacyCard customerId={c.id} name={c.name} erasedAt={c.erased_at} />
+          </Collapsible>
+        )}
       </div>
     </div>
   )

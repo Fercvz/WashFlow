@@ -164,3 +164,40 @@ export function groupHours(hours: { weekday: number; opens: string; closes: stri
     return `${days} · ${l.text}`
   })
 }
+
+/** Agendamentos que ainda valem (contam no calendário). */
+export const isActive = (a: Pick<Appointment, 'status'>) => !['rejected', 'expired', 'cancelled'].includes(a.status)
+
+/** Agrupa por dia (data local), na ordem do horário. */
+export function groupByDay<T extends { starts_at: string }>(list: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>()
+  for (const a of [...list].sort((x, y) => x.starts_at.localeCompare(y.starts_at))) {
+    const day = isoDay(new Date(a.starts_at))
+    groups.set(day, [...(groups.get(day) ?? []), a])
+  }
+  return [...groups.entries()]
+}
+
+/** Dias do mês para o calendário, começando no domingo (null = casa vazia antes do dia 1). */
+export function monthGrid(month: string): (string | null)[] {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  const first = new Date(y, m - 1, 1)
+  const days = new Date(y, m, 0).getDate()
+  return [
+    ...Array<null>(first.getDay()).fill(null),
+    ...Array.from({ length: days }, (_, i) => isoDay(new Date(y, m - 1, i + 1))),
+  ]
+}
+
+export const monthStart = (day: string) => `${day.slice(0, 7)}-01`
+
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return isoDay(new Date(y, m - 1 + n, 1))
+}
+
+/** "Dezembro de 2026" (só a primeira letra maiúscula). */
+export function monthLabel(month: string): string {
+  const t = new Date(`${month.slice(0, 7)}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}

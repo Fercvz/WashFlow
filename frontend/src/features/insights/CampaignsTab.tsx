@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { openWhatsApp } from '@/features/orders/api'
 import { dateBR, dateTime, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
@@ -16,12 +17,12 @@ export function CampaignsTab({ inactiveDays }: { inactiveDays: number | null }) 
   if (list.isLoading) return <PageLoader />
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-muted">Só recebem clientes que aceitaram promoções. O envio é um a um, pelo seu WhatsApp.</p>
-        <Button icon={<Plus className="size-5" />} onClick={() => setCreating(true)} className="shrink-0">
+      <p className="text-muted">Só recebem clientes que aceitaram promoções. O envio é um a um, pelo seu WhatsApp.</p>
+      <BottomBar>
+        <Button size="lg" icon={<Plus className="size-6" />} onClick={() => setCreating(true)}>
           Nova campanha
         </Button>
-      </div>
+      </BottomBar>
       {(list.data ?? []).length === 0 && (
         <Card>
           <EmptyState icon={<Megaphone className="size-7" />} title="Nenhuma campanha ainda" text="Escolha quem recebe pelos filtros e mande a mensagem pelo WhatsApp." />

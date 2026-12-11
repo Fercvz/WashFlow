@@ -127,8 +127,7 @@ export function OrdersPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Ordens de serviço</h1>
-      <div className="mt-5">
+      <div>
         {query.isLoading ? (
           <PageLoader />
         ) : (

@@ -12,6 +12,7 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
+import { BottomBar } from '@/shared/ui/BottomBar'
 
 function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?: () => void) {
   const qc = useQueryClient()
@@ -39,10 +40,10 @@ export function SettingsPage() {
   const { data: me } = useMe()
   const owner = isOwner(me)
   const tabs = SETTINGS_TABS.filter((t) => owner || !('ownerOnly' in t && t.ownerOnly))
-  const [tab, setTab] = usePageTab(tabs)
+  const [tab] = usePageTab(tabs)
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <PageHeader title="Ajustes" tabs={tabs} current={tab} onChange={setTab} />
+      <PageHeader title="Ajustes" tabs={tabs} current={tab} />
       <div className="mt-6">
         {tab === 'services' && <ServicesTab />}
         {tab === 'products' && <ProductsTab />}
@@ -65,55 +66,29 @@ function ServicesTab() {
   const types = catalog.data.vehicle_types.filter((t) => t.active)
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted">Cada serviço tem um preço por tipo de veículo. Campo vazio: não é oferecido para aquele tipo.</p>
-        <Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo serviço</Button>
-      </div>
-      <Card className="divide-y divide-line md:hidden">
+      <div className="grid gap-3 md:grid-cols-2">
         {catalog.data.services.map((s) => (
-          <button key={s.id} onClick={() => setEditing(s)} className={clsx('flex w-full flex-col gap-2 px-4 py-3 text-left active:bg-slate-50', !s.active && 'opacity-50')}>
-            <span>
-              <span className="block font-bold">{s.name}</span>
-              <span className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</span>
-            </span>
-            <span className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              {types.map((t) => (
-                <span key={t.id} className="flex justify-between gap-2">
-                  <span className="truncate text-slate-500">{t.name.split(' (')[0]}</span>
-                  <span className="tabular font-semibold">{s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">—</span>}</span>
-                </span>
-              ))}
-            </span>
-          </button>
-        ))}
-      </Card>
-      <Card className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[720px] text-left">
-          <thead>
-            <tr className="border-b border-line text-sm text-slate-500">
-              <th className="px-5 py-3 font-semibold">Serviço</th>
-              {types.map((t) => (
-                <th key={t.id} className="px-3 py-3 text-center font-semibold">{t.name.split(' (')[0]}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {catalog.data.services.map((s) => (
-              <tr key={s.id} onClick={() => setEditing(s)} className={clsx('cursor-pointer hover:bg-slate-50', !s.active && 'opacity-50')}>
-                <td className="px-5 py-3.5">
-                  <p className="font-bold">{s.name}</p>
-                  <p className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</p>
-                </td>
+          <Card key={s.id} className={clsx('overflow-hidden', !s.active && 'opacity-50')}>
+            <button onClick={() => setEditing(s)} className="flex w-full flex-col gap-2 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
+              <span>
+                <span className="block text-lg font-bold">{s.name}</span>
+                <span className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</span>
+              </span>
+              <span className="flex flex-col divide-y divide-line">
                 {types.map((t) => (
-                  <td key={t.id} className="tabular px-3 py-3.5 text-center font-semibold">
-                    {s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">—</span>}
-                  </td>
+                  <span key={t.id} className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-slate-600">{t.name}</span>
+                    <span className="tabular font-semibold">{s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">não oferecido</span>}</span>
+                  </span>
                 ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+              </span>
+            </button>
+          </Card>
+        ))}
+      </div>
+      <BottomBar>
+        <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo serviço</Button>
+      </BottomBar>
       {editing && <ServiceSheet service={editing === 'new' ? null : editing} types={types} onClose={() => setEditing(null)} />}
     </>
   )
@@ -149,16 +124,26 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
   return (
     <Sheet open onClose={onClose} title={service ? 'Editar serviço' : 'Novo serviço'} footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>Salvar</Button>}>
       <div className="flex flex-col gap-4">
-        <Field label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Field label="Nome" big className="[&>span:first-child]:text-base" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
-          <Field label="Tempo (min)" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
+          <Field label="Categoria" className="[&>span:first-child]:text-base" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+          <Field label="Tempo (min)" className="[&>span:first-child]:text-base" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
         </div>
         <div>
-          <p className="mb-2 text-sm font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
-          <div className="grid grid-cols-2 gap-3">
+          <p className="mb-2 text-base font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
+          <div className="flex flex-col divide-y divide-line rounded-xl ring-1 ring-line">
             {types.map((t) => (
-              <Field key={t.id} label={t.name} inputMode="decimal" placeholder="não oferecido" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
+              <label key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="text-sm text-slate-600">{t.name}</span>
+                <input
+                  inputMode="decimal"
+                  placeholder="não oferecido"
+                  aria-label={`Preço ${t.name}`}
+                  value={prices[t.id] ?? ''}
+                  onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })}
+                  className="tabular h-11 w-36 rounded-lg bg-white px-3 text-right text-base font-semibold ring-1 ring-line placeholder:text-sm placeholder:font-normal placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
+                />
+              </label>
             ))}
           </div>
         </div>
@@ -179,7 +164,9 @@ function ProductsTab() {
   if (!catalog.data) return <PageLoader />
   return (
     <>
-      <div className="mb-4 flex justify-end"><Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo produto</Button></div>
+      <BottomBar>
+        <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo produto</Button>
+      </BottomBar>
       <Card className="divide-y divide-line">
         {catalog.data.products.length === 0 && <p className="p-5 text-muted">Nenhum produto. Cadastre itens vendidos no balcão, como aromatizante.</p>}
         {catalog.data.products.map((p) => (
@@ -212,7 +199,9 @@ function TypesTab() {
   if (!catalog.data) return <PageLoader />
   return (
     <>
-      <div className="mb-4 flex justify-end"><Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo tipo</Button></div>
+      <BottomBar>
+        <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo tipo</Button>
+      </BottomBar>
       <Card className="divide-y divide-line">
         {catalog.data.vehicle_types.map((t) => (
           <Row key={t.id} onClick={() => setEditing(t)} muted={!t.active}>
@@ -242,10 +231,9 @@ function EmployeesTab() {
   const [editing, setEditing] = useState<{ id: string; name: string; active: boolean } | 'new' | null>(null)
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted">Os nomes ativos aparecem no tablet em “Quem atende”. Funcionário que saiu: desative.</p>
-        <Button onClick={() => setEditing('new')} icon={<Plus className="size-5" />}>Novo funcionário</Button>
-      </div>
+      <BottomBar>
+        <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo funcionário</Button>
+      </BottomBar>
       <Card className="divide-y divide-line">
         {employees.data?.map((e) => (
           <Row key={e.id} onClick={() => setEditing(e)} muted={!e.active}>
@@ -307,20 +295,31 @@ function MessagesTab() {
     ['templates'],
   )
   if (!templates.data) return <PageLoader />
+  // Todos os campos de todos os avisos, numa lista só (o dono monta a mensagem como quiser).
+  const fields = [...new Set(templates.data.flatMap((t) => t.placeholders))]
   return (
     <div className="flex flex-col gap-4">
+      <Card className="p-4 sm:p-5">
+        <p className="font-semibold">Campos que você pode usar nas mensagens</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {fields.map((f) => (
+            <code key={f} className="rounded-lg bg-brand-50 px-2 py-1 text-sm font-semibold text-brand-800">{`{${f}}`}</code>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted">
+          Escreva o campo entre chaves e ele vira o dado do cliente. Se o campo não existir naquele aviso (ex.: {'{placa}'} no
+          lembrete de retorno) ou estiver vazio, a linha dele não aparece na mensagem.
+        </p>
+      </Card>
       {templates.data.map((t) => {
         const body = drafts[t.key] ?? t.body
         return (
-          <Card key={t.key} className="p-6">
+          <Card key={t.key} className="p-4 sm:p-6">
             <h3 className="text-lg font-bold">{t.label}</h3>
-            <p className="mt-1 text-sm text-muted">
-              Campos disponíveis: {t.placeholders.map((p) => `{${p}}`).join(' ')}. Uma linha com campo vazio some da mensagem.
-            </p>
             <TextArea label="" className="mt-3" rows={5} value={body} onChange={(e) => setDrafts({ ...drafts, [t.key]: e.target.value })} />
-            <div className="mt-3 flex gap-2">
-              <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
+            <div className="mt-3 flex items-center justify-between gap-2">
               <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
+              <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
             </div>
           </Card>
         )
@@ -387,10 +386,9 @@ function UsersTab() {
   const ROLE: Record<string, string> = { owner: 'Dono', attendant: 'Atendente', tablet: 'Tablet', admin: 'Admin' }
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted">Desativar um login desconecta o aparelho na hora (ex.: tablet perdido).</p>
-        <Button onClick={() => setAdding(true)} icon={<Plus className="size-5" />}>Novo login</Button>
-      </div>
+      <BottomBar>
+        <Button size="lg" onClick={() => setAdding(true)} icon={<Plus className="size-6" />}>Novo login</Button>
+      </BottomBar>
       <Card className="divide-y divide-line">
         {users.data?.map((u) => (
           <div key={u.id} className={clsx('flex flex-wrap items-center gap-4 px-5 py-4', !u.active && 'opacity-55')}>

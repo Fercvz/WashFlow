@@ -6,7 +6,7 @@ import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, Field, SectionTitle } from '@/shared/ui/primitives'
+import { Badge, Card, Field } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { MONEY_METHODS, useBenefits, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod } from './api'
@@ -21,7 +21,6 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
   if (!b) return null
   return (
     <div>
-      <SectionTitle>Benefícios</SectionTitle>
       <Card className="flex flex-col gap-4 p-5">
         {b.subscription ? (
           <div className="flex flex-wrap items-center gap-2">

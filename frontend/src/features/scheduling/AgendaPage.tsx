@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CalendarPlus, ChevronLeft, ChevronRight, Copy, MessageCircle, Plus, Trash2, XCircle } from 'lucide-react'
+import { CalendarPlus, Check, ChevronLeft, ChevronRight, Copy, MessageCircle, Plus, Trash2, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { newKey } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
@@ -8,14 +8,20 @@ import { maskPhone } from '@/features/tablet/entry/draft'
 import { clock, dateBR, money } from '@/lib/format'
 import { cleanPlate, formatPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
+import { BottomBar } from '@/shared/ui/BottomBar'
 import { Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { RejectSheet, RequestCard, StatusBadge, TodayCard } from './AppointmentCards'
 import {
-  addDays,
+  addMonths,
   dayLabel,
+  groupByDay,
+  isActive,
   isoDay,
+  monthGrid,
+  monthLabel,
+  monthStart,
   useAppointmentActions,
   useAppointments,
   useClosedDays,
@@ -33,23 +39,31 @@ import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
 /** Agenda do lava-rápido (painel): pedidos, o dia e as regras de agendamento. */
 export function AgendaPage() {
   const { data: me } = useMe()
-  const [tab, setTab] = usePageTab(AGENDA_TABS)
+  const [tab] = usePageTab(AGENDA_TABS)
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-      <PageHeader title="Agenda" tabs={AGENDA_TABS} current={tab} onChange={setTab} />
+      <PageHeader title="Agenda" tabs={AGENDA_TABS} current={tab} />
       <div className="mt-6">{tab === 'agenda' ? <AgendaTab /> : <RulesTab canEdit={isOwner(me)} />}</div>
     </div>
   )
 }
 
+const PER_DAY = 5
+
 function AgendaTab() {
-  const [day, setDay] = useState(() => isoDay(new Date()))
+  const today = isoDay(new Date())
+  const [day, setDay] = useState(today)
+  const [month, setMonth] = useState(() => monthStart(today))
+  const [expanded, setExpanded] = useState<string[]>([])
   const [rejecting, setRejecting] = useState<Appointment | null>(null)
   const [creating, setCreating] = useState(false)
   const pending = usePendingAppointments()
-  const list = useAppointments(day)
+  const upcoming = useAppointments(day, 7)
+  const monthDays = monthGrid(month).filter(Boolean).length
+  const monthList = useAppointments(month, monthDays)
   const actions = useAppointmentActions()
   const toast = useToast()
+  const listTop = useRef<HTMLDivElement>(null)
 
   const reminder = async (a: Appointment) => {
     try {
@@ -57,6 +71,12 @@ function AgendaTab() {
     } catch (e) {
       toast.error((e as Error).message)
     }
+  }
+  const counts = new Map(groupByDay((monthList.data ?? []).filter(isActive)).map(([d, l]) => [d, l.length]))
+  const groups = groupByDay((upcoming.data ?? []).filter(isActive))
+  const pick = (d: string) => {
+    setDay(d)
+    listTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   return (
@@ -70,57 +90,120 @@ function AgendaTab() {
         </section>
       )}
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => setDay(addDays(day, -1))} icon={<ChevronLeft className="size-5" />} aria-label="Dia anterior" />
-          <p className="min-w-48 flex-1 text-center text-lg font-bold capitalize">{dayLabel(day)}</p>
-          <Button variant="secondary" onClick={() => setDay(addDays(day, 1))} icon={<ChevronRight className="size-5" />} aria-label="Próximo dia" />
-          <Button onClick={() => setCreating(true)} icon={<Plus className="size-5" />}>
-            Novo agendamento
-          </Button>
-        </div>
-        {list.isLoading ? (
+      <section ref={listTop} className="scroll-mt-20">
+        <SectionTitle action={day !== today && <Button variant="ghost" onClick={() => setDay(today)}>Voltar para hoje</Button>}>
+          {day === today ? 'Próximos 7 dias' : `A partir de ${dateBR(day)}`}
+        </SectionTitle>
+        {upcoming.isLoading ? (
           <PageLoader />
-        ) : !list.data?.length ? (
+        ) : groups.length === 0 ? (
           <Card>
-            <EmptyState icon={<CalendarPlus className="size-7" />} title="Nenhum agendamento neste dia" />
+            <EmptyState icon={<CalendarPlus className="size-7" />} title="Nenhum agendamento nesses dias" />
           </Card>
         ) : (
-          <div className="flex flex-col gap-3">
-            {list.data.map((a) =>
-              a.status === 'confirmed' ? (
-                <div key={a.id} className="flex flex-col gap-2">
-                  <TodayCard a={a} entryPath="/patio/entrada" />
-                  <div className="flex flex-wrap gap-2 px-1">
-                    <Button size="md" variant="ghost" onClick={() => reminder(a)} icon={<MessageCircle className="size-5" />}>
-                      Lembrete no WhatsApp
+          <div className="flex flex-col gap-5">
+            {groups.map(([d, list]) => {
+              const all = expanded.includes(d)
+              const shown = all ? list : list.slice(0, PER_DAY)
+              return (
+                <div key={d} className="flex flex-col gap-2">
+                  <p className="flex items-center gap-2 font-bold capitalize">
+                    {dayLabel(d)}
+                    <span className="tabular rounded-full bg-slate-200/70 px-2 text-sm text-slate-600">{list.length}</span>
+                  </p>
+                  {shown.map((a) =>
+                    a.status === 'confirmed' ? (
+                      <div key={a.id} className="flex flex-col gap-1">
+                        <TodayCard a={a} entryPath="/patio/entrada" />
+                        <div className="flex flex-wrap gap-1 px-1">
+                          <Button size="md" variant="ghost" onClick={() => reminder(a)} icon={<MessageCircle className="size-5" />}>
+                            Lembrete
+                          </Button>
+                          <Button
+                            size="md"
+                            variant="ghost"
+                            onClick={() => actions.cancel.mutate({ id: a.id }, { onError: (e) => toast.error(e.message) })}
+                            icon={<XCircle className="size-5" />}
+                          >
+                            Cancelar
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Card key={a.id} className="flex items-center gap-4 p-4">
+                        <span className="tabular text-xl font-extrabold">{clock(a.starts_at)}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-bold">{a.customer_name}</p>
+                          <p className="truncate text-sm text-muted">
+                            {a.items.map((i) => i.description).join(', ')} · {money(a.total_cents)}
+                          </p>
+                        </div>
+                        <StatusBadge status={a.status} />
+                      </Card>
+                    ),
+                  )}
+                  {list.length > PER_DAY && (
+                    <Button variant="secondary" onClick={() => setExpanded(all ? expanded.filter((x) => x !== d) : [...expanded, d])}>
+                      {all ? 'Mostrar menos' : `Ver todos (${list.length})`}
                     </Button>
-                    <Button
-                      size="md"
-                      variant="ghost"
-                      onClick={() => actions.cancel.mutate({ id: a.id }, { onError: (e) => toast.error(e.message) })}
-                      icon={<XCircle className="size-5" />}
-                    >
-                      Cancelar
-                    </Button>
-                  </div>
+                  )}
                 </div>
-              ) : (
-                <Card key={a.id} className="flex items-center gap-4 p-4">
-                  <span className="tabular text-xl font-extrabold">{clock(a.starts_at)}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold">{a.customer_name}</p>
-                    <p className="truncate text-sm text-muted">
-                      {a.items.map((i) => i.description).join(', ')} · {money(a.total_cents)}
-                    </p>
-                  </div>
-                  <StatusBadge status={a.status} />
-                </Card>
-              ),
-            )}
+              )
+            })}
           </div>
         )}
       </section>
+
+      <section>
+        <div className="mb-3 flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setMonth(addMonths(month, -1))} icon={<ChevronLeft className="size-5" />} aria-label="Mês anterior" />
+          <p className="flex-1 text-center text-lg font-bold">
+            {monthLabel(month)}
+          </p>
+          <Button variant="secondary" onClick={() => setMonth(addMonths(month, 1))} icon={<ChevronRight className="size-5" />} aria-label="Próximo mês" />
+        </div>
+        <Card className="p-2 sm:p-4">
+          <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-400 uppercase">
+            {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((w) => (
+              <span key={w} className="py-1">{w}</span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {monthGrid(month).map((d, i) => {
+              if (!d) return <span key={`v${i}`} />
+              const n = counts.get(d) ?? 0
+              return (
+                <button
+                  key={d}
+                  onClick={() => pick(d)}
+                  aria-label={`${dateBR(d)}: ${n} agendamentos`}
+                  className={clsx(
+                    'flex h-14 flex-col items-center justify-center rounded-xl text-sm font-semibold transition active:scale-95',
+                    d === day ? 'bg-brand-600 text-white' : d === today ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'hover:bg-slate-50',
+                    d < today && d !== day && 'text-slate-400',
+                  )}
+                >
+                  <span>{Number(d.slice(8))}</span>
+                  <span
+                    className={clsx(
+                      'tabular mt-0.5 min-w-5 rounded-full px-1 text-xs leading-5 font-bold',
+                      n === 0 ? 'opacity-0' : d === day ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
+                    )}
+                  >
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </Card>
+      </section>
+
+      <BottomBar>
+        <Button size="lg" onClick={() => setCreating(true)} icon={<Plus className="size-6" />}>
+          Novo agendamento
+        </Button>
+      </BottomBar>
       <RejectSheet appointment={rejecting} onClose={() => setRejecting(null)} />
       <NewAppointmentSheet open={creating} day={day} onClose={() => setCreating(false)} />
     </div>
@@ -257,7 +340,6 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
   const toast = useToast()
   const [settings, setSettings] = useState<NonNullable<typeof config.data>['settings'] | null>(null)
   const [hours, setHours] = useState<Record<number, Hours | null>>({})
-  const [closedDay, setClosedDay] = useState({ day: '', reason: '' })
 
   useEffect(() => {
     if (!config.data) return
@@ -291,105 +373,180 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
   }
   const num = (k: keyof typeof settings) => (e: React.ChangeEvent<HTMLInputElement>) => setSettings({ ...settings, [k]: Number(e.target.value) })
 
+  const settingRows: [keyof typeof settings, string, number, number][] = [
+    ['cars_per_slot', 'Carros ao mesmo tempo', 1, 1],
+    ['slot_minutes', 'Intervalo entre horários (min)', 10, 5],
+    ['min_notice_hours', 'Antecedência mínima (horas)', 0, 1],
+    ['cancel_hours', 'Cliente cancela até (horas antes)', 0, 1],
+  ]
+  const time = (value: string | null, onChange: (v: string) => void, label: string) => (
+    <input
+      type="time"
+      aria-label={label}
+      disabled={!canEdit}
+      className="tabular h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-6">
-      <Card className="flex flex-col gap-4 p-5">
+      <Card className="flex flex-col gap-4 p-4 sm:p-5">
         <label className="flex cursor-pointer items-center gap-3 text-lg font-semibold">
           <input
             type="checkbox"
-            className="size-6 accent-brand-600"
+            className="size-6 shrink-0 accent-brand-600"
             disabled={!canEdit}
             checked={settings.online_enabled}
             onChange={(e) => setSettings({ ...settings, online_enabled: e.target.checked })}
           />
           Clientes podem agendar pela página do lava-rápido
         </label>
-        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-          <span className="font-semibold">Página para divulgar:</span>
-          <span className="min-w-0 flex-1 truncate">{config.data.public_url}</span>
-          <Button
-            size="md"
-            variant="ghost"
-            icon={<Copy className="size-4" />}
-            onClick={() => navigator.clipboard.writeText(config.data.public_url).then(() => toast.success('Endereço copiado.'))}
-          >
-            Copiar
-          </Button>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Carros ao mesmo tempo" type="number" min={1} disabled={!canEdit} value={settings.cars_per_slot} onChange={num('cars_per_slot')} />
-          <Field label="Intervalo entre horários (min)" type="number" min={10} step={5} disabled={!canEdit} value={settings.slot_minutes} onChange={num('slot_minutes')} />
-          <Field label="Antecedência mínima (h de funcionamento)" type="number" min={0} disabled={!canEdit} value={settings.min_notice_hours} onChange={num('min_notice_hours')} />
-          <Field label="Cliente cancela até (h antes)" type="number" min={0} disabled={!canEdit} value={settings.cancel_hours} onChange={num('cancel_hours')} />
+        <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 text-sm">
+          <span className="font-semibold">Página para divulgar</span>
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 break-all text-slate-700">{config.data.public_url}</span>
+            <Button
+              size="md"
+              variant="secondary"
+              className="shrink-0"
+              icon={<Copy className="size-4" />}
+              onClick={() => navigator.clipboard.writeText(config.data.public_url).then(() => toast.success('Endereço copiado.'))}
+            >
+              Copiar
+            </Button>
+          </div>
         </div>
       </Card>
-
-      <Card className="divide-y divide-line">
-        {WEEKDAYS.map((name, d) => {
-          const h = hours[d]
-          return (
-            <div key={name} className="flex flex-wrap items-center gap-3 px-5 py-3">
-              <label className="flex w-32 items-center gap-2 font-semibold">
-                <input type="checkbox" className="size-5 accent-brand-600" disabled={!canEdit} checked={!!h} onChange={(e) => setDay(d, e.target.checked ? {} : null)} />
-                {name}
-              </label>
-              {h ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <input type="time" disabled={!canEdit} className="h-11 rounded-lg px-2 ring-1 ring-line" value={h.opens} onChange={(e) => setDay(d, { opens: e.target.value })} />
-                  às
-                  <input type="time" disabled={!canEdit} className="h-11 rounded-lg px-2 ring-1 ring-line" value={h.closes} onChange={(e) => setDay(d, { closes: e.target.value })} />
-                  <span className="ml-2 text-muted">pausa</span>
-                  <input type="time" disabled={!canEdit} className="h-11 rounded-lg px-2 ring-1 ring-line" value={h.break_start ?? ''} onChange={(e) => setDay(d, { break_start: e.target.value || null })} />
-                  às
-                  <input type="time" disabled={!canEdit} className="h-11 rounded-lg px-2 ring-1 ring-line" value={h.break_end ?? ''} onChange={(e) => setDay(d, { break_end: e.target.value || null })} />
-                </div>
-              ) : (
-                <span className="text-muted">Fechado</span>
-              )}
-            </div>
-          )
-        })}
-      </Card>
-      {canEdit && (
-        <Button size="lg" loading={save.isPending} onClick={submit} className="self-start">
-          Salvar regras
-        </Button>
-      )}
 
       <section>
-        <SectionTitle>Feriados e dias fechados</SectionTitle>
-        <Card className="flex flex-col gap-3 p-5">
-          {canEdit && (
-            <div className="flex flex-wrap items-end gap-3">
-              <Field label="Dia" type="date" value={closedDay.day} onChange={(e) => setClosedDay({ ...closedDay, day: e.target.value })} />
-              <Field label="Motivo" className="min-w-48 flex-1" value={closedDay.reason} onChange={(e) => setClosedDay({ ...closedDay, reason: e.target.value })} />
-              <Button
-                disabled={!closedDay.day}
-                onClick={() =>
-                  closed.add.mutate(
-                    { day: closedDay.day, reason: closedDay.reason || null },
-                    { onSuccess: () => setClosedDay({ day: '', reason: '' }), onError: (e) => toast.error(e.message) },
-                  )
-                }
-              >
-                Adicionar
-              </Button>
-            </div>
-          )}
-          {config.data.closed_days.length === 0 && <p className="text-muted">Nenhum dia fechado marcado.</p>}
-          {config.data.closed_days.map((c) => (
-            <div key={c.id} className="flex items-center gap-3">
-              <span className="font-semibold">{dateBR(c.day)}</span>
-              <span className="flex-1 text-muted">{c.reason}</span>
-              {canEdit && (
-                <button className="grid size-11 place-items-center rounded-xl text-red-600 hover:bg-red-50" aria-label="Remover" onClick={() => closed.remove.mutate(c.id)}>
-                  <Trash2 className="size-5" />
-                </button>
-              )}
-            </div>
+        <SectionTitle>Regras</SectionTitle>
+        <Card className="divide-y divide-line">
+          {settingRows.map(([key, label, min, step]) => (
+            <label key={key} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+              <span className="font-medium text-slate-700">{label}</span>
+              <input
+                type="number"
+                min={min}
+                step={step}
+                inputMode="numeric"
+                disabled={!canEdit}
+                value={settings[key] as number}
+                onChange={num(key)}
+                className="tabular h-11 w-20 shrink-0 rounded-lg bg-white px-2 text-center text-lg font-bold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+              />
+            </label>
           ))}
         </Card>
       </section>
+
+      <section>
+        <SectionTitle>Dias e horários de funcionamento</SectionTitle>
+        <Card className="divide-y divide-line">
+          {WEEKDAYS.map((name, d) => {
+            const h = hours[d]
+            return (
+              <div key={name}>
+                {/* A linha inteira marca ou desmarca o dia. */}
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => setDay(d, h ? null : {})}
+                  aria-pressed={!!h}
+                  className="flex min-h-14 w-full items-center gap-3 px-4 text-left sm:px-5"
+                >
+                  <span
+                    className={clsx(
+                      'grid size-7 shrink-0 place-items-center rounded-lg',
+                      h ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300',
+                    )}
+                  >
+                    {h && <Check className="size-5" strokeWidth={3} />}
+                  </span>
+                  <span className={clsx('flex-1 text-lg font-semibold', !h && 'text-slate-400')}>{name}</span>
+                  {h && (
+                    <span className="tabular text-sm text-muted">
+                      {h.opens} às {h.closes}
+                    </span>
+                  )}
+                </button>
+                {h && (
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 pb-4 sm:grid-cols-4 sm:px-5">
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+                      Abre
+                      {time(h.opens, (v) => setDay(d, { opens: v }), `${name}: abre`)}
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+                      Fecha
+                      {time(h.closes, (v) => setDay(d, { closes: v }), `${name}: fecha`)}
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+                      Pausa (início)
+                      {time(h.break_start, (v) => setDay(d, { break_start: v || null }), `${name}: início da pausa`)}
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+                      Pausa (fim)
+                      {time(h.break_end, (v) => setDay(d, { break_end: v || null }), `${name}: fim da pausa`)}
+                    </label>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </Card>
+      </section>
+
+      <section>
+        <SectionTitle>Feriados e dias fechados</SectionTitle>
+        <Card className="flex flex-col gap-3 p-4 sm:p-5">
+          {canEdit && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold text-slate-700">Escolha um dia para fechar (pode adicionar quantos quiser)</span>
+              <input
+                type="date"
+                value=""
+                min={isoDay(new Date())}
+                onChange={(e) => {
+                  const picked = e.target.value
+                  if (!picked || config.data?.closed_days.some((c) => c.day === picked)) return
+                  closed.add.mutate({ day: picked, reason: null }, { onError: (err) => toast.error(err.message) })
+                }}
+                className="h-12 w-full rounded-xl bg-white px-3 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500 sm:w-64"
+              />
+            </label>
+          )}
+          {config.data.closed_days.length === 0 && <p className="text-muted">Nenhum dia fechado marcado.</p>}
+          {config.data.closed_days.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {[...config.data.closed_days]
+                .sort((x, y) => x.day.localeCompare(y.day))
+                .map((c) => (
+                  <span key={c.id} className="flex h-11 items-center gap-1 rounded-xl bg-slate-100 pr-1 pl-3 font-semibold">
+                    {dateBR(c.day)}
+                    {canEdit && (
+                      <button
+                        className="grid size-9 place-items-center rounded-lg text-red-600 hover:bg-red-50"
+                        aria-label={`Remover ${dateBR(c.day)}`}
+                        onClick={() => closed.remove.mutate(c.id)}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+            </div>
+          )}
+        </Card>
+      </section>
+
+      {canEdit && (
+        <BottomBar>
+          <Button size="lg" loading={save.isPending} onClick={submit}>
+            Salvar regras
+          </Button>
+        </BottomBar>
+      )}
     </div>
   )
 }

@@ -150,6 +150,29 @@ def test_public_page_and_switch_off(shop: Shop) -> None:
     assert TestClient(app).get("/api/public/nao-existe").status_code == 404
 
 
+def test_customer_books_without_email_plate_or_model(shop: Shop) -> None:
+    _setup(shop)
+    body = _booking(shop, _at(_day(), 10))
+    del body["email"], body["plate"]
+    booked = _book_body(shop, body)
+    view = TestClient(app).get(f"/api/public/{shop.slug}/appointments/{booked['token']}")
+    assert view.status_code == 200
+    with SessionLocal.begin() as db:
+        set_tenant(db, shop.tenant_id)
+        appt = db.get(Appointment, uuid.UUID(_appointment_id(shop)))
+        assert appt is not None and appt.email is None and appt.plate is None
+    # Placa informada pela metade continua recusada.
+    bad = _booking(shop, _at(_day(), 11), plate="AB")
+    res = TestClient(app).post(f"/api/public/{shop.slug}/appointments", json=bad)
+    assert res.status_code == 422
+
+
+def _book_body(shop: Shop, body: dict[str, Any]) -> dict[str, Any]:
+    res = TestClient(app).post(f"/api/public/{shop.slug}/appointments", json=body)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
 def test_customer_cannot_book_too_soon_or_out_of_hours(shop: Shop) -> None:
     _setup(shop)
     client = TestClient(app)

@@ -3686,7 +3686,8 @@ export interface components {
         };
         /**
          * PublicAppointmentIn
-         * @description Pedido feito pelo cliente na página do lava-rápido.
+         * @description Pedido feito pelo cliente na página do lava-rápido. E-mail, placa e modelo são opcionais:
+         *     o lava-rápido confirma pelo WhatsApp e a placa pode ser conferida na chegada.
          */
         PublicAppointmentIn: {
             /** Idempotency Key */
@@ -3711,13 +3712,10 @@ export interface components {
             vehicle_model?: string | null;
             /** Notes */
             notes?: string | null;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
+            /** Email */
+            email?: string | null;
             /** Plate */
-            plate: string;
+            plate?: string | null;
         };
         /** PublicAppointmentOut */
         PublicAppointmentOut: {

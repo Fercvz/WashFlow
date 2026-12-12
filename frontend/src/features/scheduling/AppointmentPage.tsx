@@ -17,7 +17,7 @@ const longDay = (iso: string) => {
 const HEAD: Record<AppointmentStatus, { title: string; text: string; tone: string; icon: ReactNode }> = {
   requested: {
     title: 'Pedido enviado',
-    text: 'O horário está reservado para você. Assim que o lava-rápido confirmar, avisamos pelo WhatsApp e por e-mail.',
+    text: 'O horário está reservado para você. Assim que o lava-rápido confirmar, avisamos pelo WhatsApp.',
     tone: 'bg-brand-50 text-brand-800',
     icon: <CalendarClock className="size-8" />,
   },
@@ -92,9 +92,11 @@ export function AppointmentPage() {
           <p className="flex items-center gap-2 text-lg font-bold">
             <Clock className="size-5 text-brand-600" /> {longDay(a.starts_at)} às {clock(a.starts_at)}
           </p>
-          <div className="flex items-center gap-3">
-            <PlateBadge plate={a.plate} size="sm" />
-          </div>
+          {a.plate && (
+            <div className="flex items-center gap-3">
+              <PlateBadge plate={a.plate} size="sm" />
+            </div>
+          )}
           <ul className="divide-y divide-line">
             {a.services.map((s) => (
               <li key={s.service_id} className="flex justify-between py-2">

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { CalendarCheck, Car, Check, Clock, MapPin, MessageCircle } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { CalendarCheck, CalendarDays, Car, Check, ChevronDown, Clock, MapPin, MessageCircle } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, newKey, unwrap } from '@/api/client'
 import { maskPhone } from '@/features/tablet/entry/draft'
@@ -9,8 +9,9 @@ import { clock, money } from '@/lib/format'
 import { cleanPlate, formatPlate, isValidPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
 import { Card, EmptyState, PageLoader } from '@/shared/ui/primitives'
+import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { addDays, groupHours, isoDay } from './api'
+import { addDays, isoDay } from './api'
 
 const shortDay = (day: string) => {
   const d = new Date(`${day}T12:00:00`)
@@ -22,52 +23,42 @@ const shortDay = (day: string) => {
   }
 }
 
-/** Um bloco numerado da página. Fica apagado até o passo anterior ser preenchido. */
-function Section({
-  n,
-  title,
-  done,
-  locked,
-  lockedText,
-  children,
-}: {
-  n: number
-  title: string
-  done: boolean
-  locked?: boolean
-  lockedText?: string
-  children: ReactNode
-}) {
+/** Uma linha do formulário: o rótulo à esquerda e o campo na frente, para tudo caber numa tela. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Card className="flex flex-col gap-3 p-4" aria-label={title}>
-      <h2 className="flex items-center gap-2.5 text-lg font-extrabold">
-        <span className={clsx('grid size-7 shrink-0 place-items-center rounded-full text-sm', done ? 'bg-ready text-white' : 'bg-brand-600 text-white')}>
-          {done ? <Check className="size-4" /> : n}
-        </span>
-        {title}
-      </h2>
-      {locked ? <p className="text-muted">{lockedText}</p> : children}
-    </Card>
+    <div className="flex min-h-12 items-center gap-3 py-1">
+      <span className="w-24 shrink-0 text-[15px] leading-tight font-semibold text-slate-700">
+        {label}
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
   )
 }
 
-/** Página pública do lava-rápido: agendamento numa tela só, pensada para o celular. */
+const input =
+  'h-11 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500'
+
+/** Página pública do lava-rápido: agendamento numa tela só, sem rolar, pensada para o celular. */
 export function BookingPage() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
   const toast = useToast()
   const key = useRef(newKey())
+  const dateRef = useRef<HTMLInputElement>(null)
   const shop = useQuery({
     queryKey: ['public-shop', slug],
     queryFn: () => unwrap(api.GET('/api/public/{slug}', { params: { path: { slug } } })),
     retry: false,
   })
-  const [plate, setPlate] = useState('')
+  const [who, setWho] = useState({ name: '', whatsapp: '' })
   const [typeId, setTypeId] = useState('')
+  const [plate, setPlate] = useState('')
+  const [model, setModel] = useState('')
   const [services, setServices] = useState<string[]>([])
+  const [picking, setPicking] = useState(false)
+  const [pickingTime, setPickingTime] = useState(false)
   const [day, setDay] = useState(() => isoDay(new Date()))
   const [slot, setSlot] = useState<string | null>(null)
-  const [who, setWho] = useState({ name: '', whatsapp: '', email: '' })
 
   const slots = useQuery({
     queryKey: ['public-slots', slug, day, typeId, services],
@@ -92,8 +83,8 @@ export function BookingPage() {
             service_ids: services,
             name: who.name.trim(),
             whatsapp: who.whatsapp,
-            email: who.email.trim(),
-            plate: cleanPlate(plate),
+            plate: plate ? cleanPlate(plate) : null,
+            vehicle_model: model.trim() || null,
           },
         }),
       ),
@@ -106,7 +97,7 @@ export function BookingPage() {
     },
   })
 
-  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(isoDay(new Date()), i)), [])
+  const today = isoDay(new Date())
   if (shop.isLoading) return <PageLoader />
   if (!shop.data)
     return (
@@ -116,37 +107,36 @@ export function BookingPage() {
     )
   const s = shop.data
   const offered = s.services.filter((sv) => typeId && sv.prices[typeId] != null)
+  const chosen = services.map((id) => s.services.find((sv) => sv.id === id)?.name).filter(Boolean)
   const total = services.reduce((sum, id) => sum + (s.services.find((sv) => sv.id === id)?.prices[typeId] ?? 0), 0)
   const whatsLink = s.whatsapp ? `https://wa.me/${s.whatsapp}` : null
   const phoneOk = [10, 11].includes(who.whatsapp.replace(/\D/g, '').length)
-  const step1 = isValidPlate(plate) && !!typeId
-  const step4 = who.name.trim().length >= 2 && phoneOk && /^\S+@\S+\.\S+$/.test(who.email.trim())
-  const ready = step1 && services.length > 0 && !!slot && step4
+  const plateBad = plate.length > 0 && !isValidPlate(plate)
+  const ready = who.name.trim().length >= 2 && phoneOk && !!typeId && !plateBad && services.length > 0 && !!slot
+  const openCalendar = () => {
+    const el = dateRef.current
+    if (!el) return
+    try {
+      el.showPicker()
+    } catch {
+      el.focus()
+    }
+  }
 
   return (
-    <div className="min-h-full bg-surface pb-28">
-      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 pt-6 pb-14 text-white">
+    <div className="min-h-full bg-surface pb-24">
+      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 py-5 text-white">
         <div className="mx-auto max-w-xl">
-          <h1 className="text-3xl font-extrabold">{s.name}</h1>
+          <h1 className="text-2xl font-extrabold">{s.name}</h1>
           {s.address && (
-            <p className="mt-2 flex items-start gap-2 text-white/90">
-              <MapPin className="mt-0.5 size-5 shrink-0" /> {s.address}
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-white/90">
+              <MapPin className="size-4 shrink-0" /> <span className="truncate">{s.address}</span>
             </p>
-          )}
-          {s.hours.length > 0 && (
-            <div className="mt-3 flex items-start gap-2 text-[15px] text-white/90">
-              <Clock className="mt-0.5 size-5 shrink-0" />
-              <ul className="flex flex-col gap-0.5">
-                {groupHours(s.hours).map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
           )}
         </div>
       </header>
 
-      <main className="mx-auto -mt-10 flex max-w-xl flex-col gap-3 px-3">
+      <main className="mx-auto mt-3 flex max-w-xl flex-col gap-3 px-3">
         {!s.online_enabled ? (
           <Card className="flex flex-col items-center gap-4 p-6 text-center">
             <CalendarCheck className="size-10 text-brand-600" />
@@ -158,161 +148,179 @@ export function BookingPage() {
             )}
           </Card>
         ) : (
-          <>
-            <Section n={1} title="Seu carro" done={step1}>
-              {/* Tudo numa linha: o rótulo e, na frente, o campo. */}
-              <label className="flex items-center gap-3">
-                <span className="w-24 shrink-0 font-semibold text-slate-700">Placa</span>
+          <Card className="flex flex-col divide-y divide-line px-4 py-1">
+            {/* Primeiro o cliente, depois o carro, depois o que fazer e quando. */}
+            <Row label="Nome">
+              <input autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} aria-label="Nome" />
+            </Row>
+            <Row label="WhatsApp">
+              <input
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(43) 99999-0000"
+                value={who.whatsapp}
+                onChange={(e) => setWho({ ...who, whatsapp: maskPhone(e.target.value) })}
+                className={input}
+                aria-label="WhatsApp"
+              />
+            </Row>
+            <Row label="Tipo de veículo">
+              <select
+                value={typeId}
+                aria-label="Tipo de veículo"
+                onChange={(e) => {
+                  setTypeId(e.target.value)
+                  setServices([])
+                  setSlot(null)
+                }}
+                className={clsx(input, 'font-semibold', !typeId && 'text-slate-400')}
+              >
+                <option value="" disabled>
+                  Escolha
+                </option>
+                {s.vehicle_types.map((t) => (
+                  <option key={t.id} value={t.id} className="text-ink">
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label="Placa">
+              <input
+                autoCapitalize="characters"
+                autoComplete="off"
+                placeholder="Opcional"
+                aria-label="Placa"
+                aria-invalid={plateBad}
+                value={formatPlate(plate)}
+                onChange={(e) => setPlate(cleanPlate(e.target.value))}
+                className={clsx(input, 'font-mono font-bold tracking-wider uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case', plate.length >= 7 && plateBad && 'ring-2 ring-red-400')}
+              />
+            </Row>
+            <Row label="Modelo">
+              <input placeholder="Opcional" value={model} onChange={(e) => setModel(e.target.value)} className={input} aria-label="Modelo" />
+            </Row>
+            <Row label="Serviços">
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                disabled={!typeId}
+                className={clsx(input, 'flex items-center gap-2 text-left disabled:bg-slate-50')}
+              >
+                <span className={clsx('min-w-0 flex-1 truncate', chosen.length ? 'font-semibold' : 'text-slate-400')}>
+                  {!typeId ? 'Escolha o tipo antes' : chosen.length ? chosen.join(' + ') : 'Escolher'}
+                </span>
+                <ChevronDown className="size-5 shrink-0 text-slate-500" />
+              </button>
+            </Row>
+            <Row label="Dia">
+              {/* O ícone abre o calendário do celular. */}
+              <button type="button" onClick={openCalendar} disabled={!services.length} className={clsx(input, 'relative flex items-center gap-2 text-left disabled:bg-slate-50')}>
+                <CalendarDays className="size-5 shrink-0 text-brand-600" />
+                <span className="flex-1 truncate font-semibold first-letter:uppercase">
+                  {shortDay(day).week}, {day.slice(8, 10)}/{day.slice(5, 7)}
+                </span>
                 <input
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  placeholder="ABC1D23"
-                  aria-invalid={plate.length >= 7 && !isValidPlate(plate)}
-                  value={formatPlate(plate)}
-                  onChange={(e) => setPlate(cleanPlate(e.target.value))}
-                  className={clsx(
-                    'tabular h-12 w-full min-w-0 rounded-xl bg-white px-3 font-mono text-lg font-bold tracking-wider uppercase ring-1 placeholder:font-normal placeholder:text-slate-300 focus:ring-2',
-                    plate.length >= 7 && !isValidPlate(plate) ? 'ring-red-400 focus:ring-red-500' : 'ring-line focus:ring-brand-500',
-                  )}
-                />
-              </label>
-              {plate.length >= 7 && !isValidPlate(plate) && <p className="-mt-1 pl-27 text-sm font-medium text-red-600">Placa inválida.</p>}
-              <label className="flex items-center gap-3">
-                <span className="w-24 shrink-0 text-sm leading-tight font-semibold text-slate-700">Tipo de veículo</span>
-                <select
-                  value={typeId}
+                  ref={dateRef}
+                  type="date"
+                  tabIndex={-1}
+                  aria-label="Escolher o dia"
+                  min={today}
+                  max={addDays(today, 59)}
+                  value={day}
                   onChange={(e) => {
-                    setTypeId(e.target.value)
-                    setServices([])
+                    if (!e.target.value) return
+                    setDay(e.target.value)
                     setSlot(null)
                   }}
-                  className={clsx(
-                    'h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base font-semibold ring-1 ring-line focus:ring-2 focus:ring-brand-500',
-                    !typeId && 'text-slate-400',
-                  )}
-                >
-                  <option value="" disabled>
-                    Escolha
-                  </option>
-                  {s.vehicle_types.map((t) => (
-                    <option key={t.id} value={t.id} className="text-ink">
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </Section>
-
-            <Section n={2} title="Serviços" done={services.length > 0} locked={!typeId} lockedText="Escolha o tipo de veículo acima.">
-              <div className="flex flex-col gap-2">
-                {offered.map((sv) => {
-                  const on = services.includes(sv.id)
-                  return (
-                    <button
-                      key={sv.id}
-                      onClick={() => {
-                        setServices(on ? services.filter((x) => x !== sv.id) : [...services, sv.id])
-                        setSlot(null)
-                      }}
-                      aria-pressed={on}
-                      className={clsx('flex items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-2', on ? 'bg-brand-50 ring-brand-500' : 'bg-white ring-line')}
-                    >
-                      <span className={clsx('grid size-6 shrink-0 place-items-center rounded-md', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
-                        {on && <Check className="size-4" />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold">{sv.name}</p>
-                        {/* A descrição aparece ao escolher: a lista fica curta e cabe na tela. */}
-                        {on && sv.description && <p className="text-sm leading-snug text-muted">{sv.description}</p>}
-                      </div>
-                      <span className="tabular font-extrabold">{money(sv.prices[typeId] ?? 0)}</span>
-                    </button>
-                  )
-                })}
-                {offered.length === 0 && <p className="text-muted">Nenhum serviço para este tipo de veículo.</p>}
-              </div>
-            </Section>
-
-            <Section n={3} title="Dia e horário" done={!!slot} locked={!services.length} lockedText="Escolha ao menos um serviço acima.">
-              <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 py-1">
-                {days.map((d) => {
-                  const l = shortDay(d)
-                  return (
-                    <button
-                      key={d}
-                      onClick={() => {
-                        setDay(d)
-                        setSlot(null)
-                      }}
-                      aria-pressed={d === day}
-                      className={clsx(
-                        'flex h-16 w-[3.75rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl',
-                        d === day ? 'bg-brand-600 text-white' : 'bg-slate-50 ring-1 ring-line',
-                      )}
-                    >
-                      <span className={clsx('text-xs font-semibold uppercase', d === day ? 'text-white/80' : 'text-slate-500')}>{l.week}</span>
-                      <span className="text-lg leading-none font-extrabold">{l.dayNum}</span>
-                      <span className={clsx('text-xs font-medium', d === day ? 'text-white/80' : 'text-slate-500')}>{l.month}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              {slots.isLoading ? (
-                <PageLoader />
-              ) : slots.data?.slots.length ? (
-                <div className="grid grid-cols-4 gap-2">
-                  {slots.data.slots.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setSlot(t)}
-                      aria-pressed={slot === t}
-                      className={clsx('tabular h-12 rounded-xl text-base font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-                    >
-                      {clock(t)}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-xl bg-slate-50 p-4 text-center text-muted">Sem horários livres neste dia. Escolha outro.</p>
-              )}
-            </Section>
-
-            <Section n={4} title="Seus dados" done={step4}>
-              {(
-                [
-                  ['Nome', 'name', { autoComplete: 'name' }],
-                  ['WhatsApp', 'whatsapp', { inputMode: 'tel', autoComplete: 'tel', placeholder: '(43) 99999-0000' }],
-                  ['E-mail', 'email', { type: 'email', inputMode: 'email', autoComplete: 'email', placeholder: 'para avisar a confirmação' }],
-                ] as const
-              ).map(([label, k, props]) => (
-                <label key={k} className="flex items-center gap-3">
-                  <span className="w-24 shrink-0 font-semibold text-slate-700">{label}</span>
-                  <input
-                    {...props}
-                    value={who[k]}
-                    onChange={(e) => setWho({ ...who, [k]: k === 'whatsapp' ? maskPhone(e.target.value) : e.target.value })}
-                    className="h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
-                  />
-                </label>
-              ))}
-            </Section>
-
-            {ready && slot && (
-              <Card className="flex flex-col gap-1 bg-brand-50 p-5 text-brand-900 ring-brand-100">
-                <p className="text-sm font-bold tracking-wide text-brand-700 uppercase">Resumo do pedido</p>
-                <p className="text-lg font-bold first-letter:uppercase">
-                  {shortDay(day).long} às {clock(slot)}
-                </p>
-                <p>
-                  {formatPlate(plate)} · {services.map((id) => s.services.find((sv) => sv.id === id)?.name).join(' + ')}
-                </p>
-                <p className="mt-2 text-sm text-brand-800">O lava-rápido confirma o pedido pelo WhatsApp. Até a resposta, o horário fica reservado para você.</p>
-              </Card>
-            )}
-          </>
+                  className="pointer-events-none absolute inset-0 opacity-0"
+                />
+              </button>
+            </Row>
+            <Row label="Horário">
+              {/* O relógio abre a lista de horários livres do dia. */}
+              <button
+                type="button"
+                onClick={() => setPickingTime(true)}
+                disabled={!services.length}
+                className={clsx(input, 'flex items-center gap-2 text-left disabled:bg-slate-50')}
+              >
+                <Clock className="size-5 shrink-0 text-brand-600" />
+                <span className={clsx('min-w-0 flex-1 truncate', slot ? 'tabular font-semibold' : 'text-slate-400')}>
+                  {!services.length ? 'Escolha os serviços antes' : slot ? clock(slot) : 'Escolher'}
+                </span>
+                <ChevronDown className="size-5 shrink-0 text-slate-500" />
+              </button>
+            </Row>
+          </Card>
         )}
+        {s.online_enabled && <p className="px-2 text-center text-sm text-muted">O lava-rápido confirma pelo WhatsApp.</p>}
       </main>
 
+      <Sheet open={pickingTime} onClose={() => setPickingTime(false)} title={`Horários · ${shortDay(day).week}, ${day.slice(8, 10)}/${day.slice(5, 7)}`}>
+        {slots.isLoading ? (
+          <p className="py-4 text-center text-muted">Procurando horários…</p>
+        ) : slots.data?.slots.length ? (
+          <div className="grid grid-cols-4 gap-2 pb-2">
+            {slots.data.slots.map((t) => (
+              <button
+                key={t}
+                onClick={() => {
+                  setSlot(t)
+                  setPickingTime(false)
+                }}
+                aria-pressed={slot === t}
+                className={clsx('tabular h-12 rounded-xl text-base font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+              >
+                {clock(t)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="py-4 text-center text-muted">Sem horário livre neste dia. Escolha outro dia.</p>
+        )}
+      </Sheet>
+
+      <Sheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        title="Serviços"
+        footer={
+          <Button size="lg" block onClick={() => setPicking(false)}>
+            {services.length ? `Pronto · ${money(total)}` : 'Pronto'}
+          </Button>
+        }
+      >
+        <ul className="flex flex-col divide-y divide-line">
+          {offered.map((sv) => {
+            const on = services.includes(sv.id)
+            return (
+              <li key={sv.id}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => {
+                    setServices(on ? services.filter((x) => x !== sv.id) : [...services, sv.id])
+                    setSlot(null)
+                  }}
+                  className="flex min-h-14 w-full items-center gap-3 py-2 text-left"
+                >
+                  <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+                    {on && <Check className="size-4" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={clsx('block', on && 'font-semibold')}>{sv.name}</span>
+                    {sv.description && <span className="block text-sm leading-snug text-muted">{sv.description}</span>}
+                  </span>
+                  <span className="tabular shrink-0 font-bold">{money(sv.prices[typeId] ?? 0)}</span>
+                </button>
+              </li>
+            )
+          })}
+          {offered.length === 0 && <li className="py-3 text-muted">Nenhum serviço para este tipo de veículo.</li>}
+        </ul>
+      </Sheet>
       {s.online_enabled && (
         <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
           {/* Botão na largura toda; o total vai dentro dele. */}

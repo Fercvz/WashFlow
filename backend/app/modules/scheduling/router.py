@@ -249,7 +249,7 @@ def public_book(
         p.db,
         p.tenant,
         body,
-        email=str(body.email),
+        email=str(body.email) if body.email else None,
         plate=body.plate,
         online=True,
         actor="Cliente (página de agendamento)",

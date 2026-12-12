@@ -9,6 +9,7 @@ import { centsToInput, dateBR, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
+import { CheckList } from '@/shared/ui/CheckList'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { CLUB_TABS } from '@/features/panel/nav'
@@ -145,11 +146,8 @@ function SubscriptionsTab() {
 function PlansTab({ canEdit }: { canEdit: boolean }) {
   const plans = usePlans()
   const packages = usePackagePlans()
-  const catalog = useCatalog()
   const [plan, setPlan] = useState<Plan | 'new' | null>(null)
   const [pkg, setPkg] = useState<PackagePlan | 'new' | null>(null)
-  const services = new Map(catalog.data?.services.map((s) => [s.id, s.name]))
-  const types = new Map(catalog.data?.vehicle_types.map((t) => [t.id, t.name]))
   return (
     <div className="flex flex-col gap-6">
       <section>
@@ -159,11 +157,9 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
         <Card className="divide-y divide-line">
           {plans.data?.length === 0 && <p className="p-5 text-muted">Nenhum plano ainda.</p>}
           {plans.data?.map((p) => (
-            <button key={p.id} disabled={!canEdit} onClick={() => setPlan(p)} className={clsx('flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
-              <span className="font-semibold">{p.name}</span>
-              <span className="text-sm text-muted">{p.service_ids.map((id) => services.get(id)).join(', ')}</span>
-              <span className="text-sm text-muted">{p.washes_per_cycle ? `${p.washes_per_cycle} por mês` : 'ilimitado'}</span>
-              <span className="ml-auto text-sm">{p.prices.map((x) => `${types.get(x.vehicle_type_id)}: ${money(x.price_cents)}`).join(' · ')}</span>
+            <button key={p.id} disabled={!canEdit} onClick={() => setPlan(p)} className={clsx('flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
+              <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+              <span className="tabular shrink-0 font-bold">{planPrice(p)}</span>
             </button>
           ))}
         </Card>
@@ -175,12 +171,9 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
         <Card className="divide-y divide-line">
           {packages.data?.length === 0 && <p className="p-5 text-muted">Nenhum pacote ainda.</p>}
           {packages.data?.map((p) => (
-            <button key={p.id} disabled={!canEdit} onClick={() => setPkg(p)} className={clsx('flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
-              <span className="font-semibold">{p.name}</span>
-              <span className="text-sm text-muted">
-                {p.quantity}× {services.get(p.service_id)} · {types.get(p.vehicle_type_id)}
-              </span>
-              <span className="tabular ml-auto font-bold">{money(p.price_cents)}</span>
+            <button key={p.id} disabled={!canEdit} onClick={() => setPkg(p)} className={clsx('flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
+              <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
+              <span className="tabular shrink-0 font-bold">{money(p.price_cents)}</span>
             </button>
           ))}
         </Card>
@@ -195,6 +188,14 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
       {pkg && <PackageSheet plan={pkg === 'new' ? null : pkg} onClose={() => setPkg(null)} />}
     </div>
   )
+}
+
+/** Mensalidade do plano: um valor só, ou o menor quando muda por tipo de veículo. */
+function planPrice(p: Plan): string {
+  const values = p.prices.map((x) => x.price_cents)
+  if (!values.length) return ''
+  const min = Math.min(...values)
+  return values.every((v) => v === min) ? `${money(min)}/mês` : `a partir de ${money(min)}/mês`
 }
 
 function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
@@ -227,25 +228,20 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
   return (
     <Sheet open onClose={onClose} title={plan ? 'Editar plano' : 'Novo plano'} wide footer={<Button block size="lg" loading={actions.savePlan.isPending} onClick={save}>Salvar</Button>}>
       <div className="flex flex-col gap-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Nome" placeholder="Ex.: Lavagem ilimitada" value={name} onChange={(e) => setName(e.target.value)} />
-          <Field label="Lavagens por mês" hint="Vazio = ilimitado" type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
-        </div>
-        <p className="text-sm font-semibold">Serviços incluídos</p>
-        <div className="flex flex-wrap gap-2">
-          {catalog.data?.services.filter((s) => s.active).map((s) => {
-            const on = serviceIds.includes(s.id)
-            return (
-              <button key={s.id} onClick={() => setServiceIds(on ? serviceIds.filter((x) => x !== s.id) : [...serviceIds, s.id])} className={clsx('h-11 rounded-xl px-4 font-semibold', on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}>
-                {s.name}
-              </button>
-            )
-          })}
-        </div>
-        <p className="text-sm font-semibold">Mensalidade por tipo de veículo (vazio = não oferecido)</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Nome" placeholder="Ex.: Lavagem ilimitada" value={name} onChange={(e) => setName(e.target.value)} />
+        <Field inline label="Lavagens por mês" hint="(vazio = ilimitado)" type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
+        <CheckList
+          title="Serviços incluídos"
+          items={(catalog.data?.services ?? []).filter((s) => s.active).map((s) => ({ id: s.id, label: s.name }))}
+          selected={serviceIds}
+          onToggle={(id) => setServiceIds(serviceIds.includes(id) ? serviceIds.filter((x) => x !== id) : [...serviceIds, id])}
+        />
+        <p className="text-sm font-semibold">
+          Mensalidade por tipo de veículo <span className="font-normal text-muted">(vazio = não oferecido)</span>
+        </p>
+        <div className="flex flex-col gap-2">
           {catalog.data?.vehicle_types.filter((t) => t.active).map((t) => (
-            <Field key={t.id} label={t.name} inputMode="decimal" placeholder="0,00" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
+            <Field inline key={t.id} label={t.name} inputMode="decimal" placeholder="0,00" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
           ))}
         </div>
         <label className="flex items-center gap-3">
@@ -285,30 +281,27 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
       },
       { onSuccess: () => (toast.success('Pacote salvo.'), onClose()), onError: (e) => toast.error(e.message) },
     )
-  const select = 'h-12 w-full rounded-xl bg-white px-3 ring-1 ring-line'
   return (
     <Sheet open onClose={onClose} title={plan ? 'Editar pacote' : 'Novo pacote'} footer={<Button block size="lg" loading={actions.savePackagePlan.isPending} onClick={save}>Salvar</Button>}>
       <div className="flex flex-col gap-3">
         <Field label="Nome" placeholder="Ex.: 5 lavagens completas" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Serviço
-          <select className={select} value={form.service_id} onChange={(e) => setForm({ ...form, service_id: e.target.value })}>
-            <option value="">Escolha</option>
-            {catalog.data?.services.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Tipo de veículo
-          <select className={select} value={form.vehicle_type_id} onChange={(e) => setForm({ ...form, vehicle_type_id: e.target.value })}>
-            <option value="">Escolha</option>
-            {catalog.data?.vehicle_types.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Lavagens" type="number" min={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
-          <Field label="Preço" inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-          <Field label="Validade (dias)" type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: e.target.value })} />
-        </div>
+        <CheckList
+          single
+          title="Serviço"
+          items={(catalog.data?.services ?? []).filter((s) => s.active).map((s) => ({ id: s.id, label: s.name }))}
+          selected={[form.service_id]}
+          onToggle={(id) => setForm({ ...form, service_id: id })}
+        />
+        <CheckList
+          single
+          title="Tipo de veículo"
+          items={(catalog.data?.vehicle_types ?? []).filter((t) => t.active).map((t) => ({ id: t.id, label: t.name }))}
+          selected={[form.vehicle_type_id]}
+          onToggle={(id) => setForm({ ...form, vehicle_type_id: id })}
+        />
+        <Field inline label="Lavagens" type="number" min={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+        <Field inline label="Preço" inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+        <Field inline label="Validade (dias)" hint="(vazio = sem prazo)" type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: e.target.value })} />
         <label className="flex items-center gap-3">
           <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Pacote à venda
         </label>
@@ -346,30 +339,26 @@ function LoyaltyTab({ canEdit }: { canEdit: boolean }) {
           <input type="checkbox" disabled={!canEdit} className="size-6 accent-brand-600" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
           Cartela de fidelidade ligada
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Lavagens pagas para ganhar uma grátis" type="number" min={2} disabled={!canEdit} value={form.washes_required} onChange={(e) => setForm({ ...form, washes_required: Number(e.target.value) })} />
-          <Field label="Carimbo vale por (dias, opcional)" type="number" disabled={!canEdit} value={form.valid_days ?? ''} onChange={(e) => setForm({ ...form, valid_days: e.target.value ? Number(e.target.value) : null })} />
-        </div>
-        <p className="text-sm font-semibold">Serviços que contam carimbo</p>
-        <div className="flex flex-wrap gap-2">
-          {services.map((s) => {
-            const on = form.counted_service_ids?.includes(s.id)
-            return (
-              <button key={s.id} disabled={!canEdit} onClick={() => setForm({ ...form, counted_service_ids: on ? form.counted_service_ids?.filter((x) => x !== s.id) : [...(form.counted_service_ids ?? []), s.id] })} className={clsx('h-11 rounded-xl px-4 font-semibold', on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}>
-                {s.name}
-              </button>
-            )
-          })}
-        </div>
-        <p className="text-sm font-semibold">Prêmio</p>
-        <div className="flex flex-wrap gap-2">
-          {services.map((s) => (
-            <button key={s.id} disabled={!canEdit} onClick={() => setForm({ ...form, reward_service_id: s.id })} className={clsx('h-11 rounded-xl px-4 font-semibold', form.reward_service_id === s.id ? 'bg-ready text-white' : 'bg-white ring-1 ring-line')}>
-              {s.name}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-muted">Lavagens grátis e de assinatura não contam carimbo; as de pacote contam.</p>
+        <Field inline label="Lavagens pagas para ganhar uma grátis" type="number" min={2} disabled={!canEdit} value={form.washes_required} onChange={(e) => setForm({ ...form, washes_required: Number(e.target.value) })} />
+        <CheckList
+          title="Serviços que contam"
+          disabled={!canEdit}
+          items={services.map((s) => ({ id: s.id, label: s.name }))}
+          selected={form.counted_service_ids ?? []}
+          onToggle={(id) => {
+            const cur = form.counted_service_ids ?? []
+            setForm({ ...form, counted_service_ids: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] })
+          }}
+        />
+        <CheckList
+          single
+          title="Prêmio"
+          disabled={!canEdit}
+          items={services.map((s) => ({ id: s.id, label: s.name }))}
+          selected={form.reward_service_id ? [form.reward_service_id] : []}
+          onToggle={(id) => setForm({ ...form, reward_service_id: id })}
+        />
+        <p className="text-sm text-muted">Lavagens grátis e de assinatura não contam; as de pacote contam.</p>
       </Card>
       <Card className="flex flex-col gap-3 p-5">
         <p className="text-lg font-semibold">Indicação</p>
@@ -438,21 +427,18 @@ function PromotionSheet({ promo, onClose }: { promo: Promotion | null; onClose: 
     <Sheet open onClose={onClose} title={promo ? 'Editar promoção' : 'Nova promoção'} footer={<Button block size="lg" loading={actions.savePromotion.isPending} onClick={save}>Salvar</Button>}>
       <div className="flex flex-col gap-4">
         <Field label="Nome" placeholder="Ex.: Manhã de terça" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <div className="flex flex-wrap gap-2">
-          {WEEKDAYS.map((d, i) => {
-            const on = form.weekdays.includes(i)
-            return (
-              <button key={d} onClick={() => setForm({ ...form, weekdays: on ? form.weekdays.filter((x) => x !== i) : [...form.weekdays, i] })} className={clsx('h-11 rounded-xl px-3 font-semibold', on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}>
-                {d.slice(0, 3)}
-              </button>
-            )
-          })}
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Das" type="time" value={form.starts} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
-          <Field label="Às" type="time" value={form.ends} onChange={(e) => setForm({ ...form, ends: e.target.value })} />
-          <Field label="Desconto (%)" type="number" min={1} max={100} value={form.percent} onChange={(e) => setForm({ ...form, percent: Number(e.target.value) })} />
-        </div>
+        <CheckList
+          title="Dias da semana"
+          items={WEEKDAYS.map((d, i) => ({ id: String(i), label: d }))}
+          selected={form.weekdays.map(String)}
+          onToggle={(id) => {
+            const i = Number(id)
+            setForm({ ...form, weekdays: form.weekdays.includes(i) ? form.weekdays.filter((x) => x !== i) : [...form.weekdays, i].sort() })
+          }}
+        />
+        <Field inline label="Das" type="time" value={form.starts} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
+        <Field inline label="Às" type="time" value={form.ends} onChange={(e) => setForm({ ...form, ends: e.target.value })} />
+        <Field inline label="Desconto (%)" type="number" min={1} max={100} value={form.percent} onChange={(e) => setForm({ ...form, percent: Number(e.target.value) })} />
         <label className="flex items-center gap-3">
           <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Promoção ligada
         </label>

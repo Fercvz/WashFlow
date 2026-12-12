@@ -37,18 +37,26 @@ export function CustomerLinkCard({ customerId, name, whatsapp }: { customerId: s
   return (
     <Card className="p-4 sm:p-6">
       <p className="text-muted">Histórico, fotos da inspeção e dados.</p>
-      <p className="mt-3 truncate rounded-xl bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-600 ring-1 ring-line">{url ?? '…'}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={send} disabled={!url} icon={<MessageCircle className="size-5" />}>
-          Enviar no WhatsApp
-        </Button>
-        <Button variant="secondary" onClick={copy} disabled={!url} icon={<Copy className="size-5" />}>
-          Copiar
-        </Button>
-        <Button variant="ghost" onClick={() => renew.mutate()} loading={renew.isPending} icon={<RefreshCw className="size-4" />}>
-          Gerar novo link
-        </Button>
+      {/* Três linhas: o link com o copiar, gerar novo link e enviar no WhatsApp. */}
+      <div className="mt-3 flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate rounded-xl bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-600 ring-1 ring-line">{url ?? '…'}</p>
+        <button
+          type="button"
+          onClick={copy}
+          disabled={!url}
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-600 ring-1 ring-line active:bg-slate-50 disabled:opacity-50"
+          aria-label="Copiar link"
+          title="Copiar link"
+        >
+          <Copy className="size-5" />
+        </button>
       </div>
+      <Button variant="secondary" block className="mt-2" onClick={() => renew.mutate()} loading={renew.isPending} icon={<RefreshCw className="size-4" />}>
+        Gerar novo link
+      </Button>
+      <Button block className="mt-2" onClick={send} disabled={!url} icon={<MessageCircle className="size-5" />}>
+        Enviar no WhatsApp
+      </Button>
     </Card>
   )
 }

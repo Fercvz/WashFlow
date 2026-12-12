@@ -94,14 +94,14 @@ export function PaymentSheet({
           ))}
         </div>
       )}
-      {/* As quatro formas lado a lado, numa linha só. */}
-      <div className="grid grid-cols-4 gap-2">
+      {/* Uma forma de pagamento por linha. */}
+      <div className="flex flex-col gap-2">
         {CHOICES.map((c) => (
           <button
             key={c.method}
             disabled={busy}
             onClick={() => onPick(c.method)}
-            className="flex h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-bold ring-1 ring-line transition hover:ring-brand-300 active:scale-[0.98] disabled:opacity-50"
+            className="flex h-16 items-center gap-4 rounded-2xl bg-white px-3 text-left text-lg font-bold ring-1 ring-line transition hover:ring-brand-300 active:scale-[0.98] disabled:opacity-50"
           >
             <span className={clsx('grid size-11 place-items-center rounded-xl', c.tone)}>{c.icon}</span>
             {c.label}

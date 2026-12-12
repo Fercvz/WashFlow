@@ -104,10 +104,11 @@ class AppointmentIn(_BookingBase):
 
 
 class PublicAppointmentIn(_BookingBase):
-    """Pedido feito pelo cliente na página do lava-rápido."""
+    """Pedido feito pelo cliente na página do lava-rápido. E-mail, placa e modelo são opcionais:
+    o lava-rápido confirma pelo WhatsApp e a placa pode ser conferida na chegada."""
 
-    email: EmailStr
-    plate: str = Field(min_length=7, max_length=8)
+    email: EmailStr | None = None
+    plate: str | None = Field(default=None, min_length=7, max_length=8)
 
 
 class RejectIn(Schema):

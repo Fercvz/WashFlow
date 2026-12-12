@@ -38,8 +38,10 @@ export function ClubPage() {
       <PageHeader title="Clube" tabs={CLUB_TABS} current={tab} />
       <div className="mt-6">
         {tab === 'subs' && <SubscriptionsTab />}
-        {tab === 'plans' && <PlansTab canEdit={owner} />}
-        {tab === 'loyalty' && <LoyaltyTab canEdit={owner} />}
+        {tab === 'plans' && <PlansTab kind="plans" canEdit={owner} />}
+        {tab === 'packages' && <PlansTab kind="packages" canEdit={owner} />}
+        {tab === 'loyalty' && <LoyaltyTab part="loyalty" canEdit={owner} />}
+        {tab === 'referral' && <LoyaltyTab part="referral" canEdit={owner} />}
         {tab === 'promos' && <PromotionsTab canEdit={owner} />}
       </div>
     </div>
@@ -143,59 +145,51 @@ function SubscriptionsTab() {
 
 // ---- Planos e pacotes ------------------------------------------------------------------
 
-function PlansTab({ canEdit }: { canEdit: boolean }) {
+/** Planos de assinatura ou pacotes pré-pagos, cada um na sua aba. Na lista, só o nome. */
+function PlansTab({ kind, canEdit }: { kind: 'plans' | 'packages'; canEdit: boolean }) {
   const plans = usePlans()
   const packages = usePackagePlans()
   const [plan, setPlan] = useState<Plan | 'new' | null>(null)
   const [pkg, setPkg] = useState<PackagePlan | 'new' | null>(null)
   return (
     <div className="flex flex-col gap-6">
+      {kind === 'plans' && (
       <section>
-        <SectionTitle>
-          Planos de assinatura
-        </SectionTitle>
         <Card className="divide-y divide-line">
           {plans.data?.length === 0 && <p className="p-5 text-muted">Nenhum plano ainda.</p>}
           {plans.data?.map((p) => (
             <button key={p.id} disabled={!canEdit} onClick={() => setPlan(p)} className={clsx('flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
               <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-              <span className="tabular shrink-0 font-bold">{planPrice(p)}</span>
             </button>
           ))}
         </Card>
       </section>
+      )}
+      {kind === 'packages' && (
       <section>
-        <SectionTitle>
-          Pacotes pré-pagos
-        </SectionTitle>
         <Card className="divide-y divide-line">
           {packages.data?.length === 0 && <p className="p-5 text-muted">Nenhum pacote ainda.</p>}
           {packages.data?.map((p) => (
             <button key={p.id} disabled={!canEdit} onClick={() => setPkg(p)} className={clsx('flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
               <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-              <span className="tabular shrink-0 font-bold">{money(p.price_cents)}</span>
             </button>
           ))}
         </Card>
       </section>
+      )}
       {canEdit && (
         <BottomBar>
-          <Button size="lg" onClick={() => setPlan('new')} icon={<Plus className="size-6" />}>Novo plano</Button>
-          <Button size="lg" onClick={() => setPkg('new')} icon={<Plus className="size-6" />}>Novo pacote</Button>
+          {kind === 'plans' ? (
+            <Button size="lg" onClick={() => setPlan('new')} icon={<Plus className="size-6" />}>Novo plano</Button>
+          ) : (
+            <Button size="lg" onClick={() => setPkg('new')} icon={<Plus className="size-6" />}>Novo pacote</Button>
+          )}
         </BottomBar>
       )}
       {plan && <PlanSheet plan={plan === 'new' ? null : plan} onClose={() => setPlan(null)} />}
       {pkg && <PackageSheet plan={pkg === 'new' ? null : pkg} onClose={() => setPkg(null)} />}
     </div>
   )
-}
-
-/** Mensalidade do plano: um valor só, ou o menor quando muda por tipo de veículo. */
-function planPrice(p: Plan): string {
-  const values = p.prices.map((x) => x.price_cents)
-  if (!values.length) return ''
-  const min = Math.min(...values)
-  return values.every((v) => v === min) ? `${money(min)}/mês` : `a partir de ${money(min)}/mês`
 }
 
 function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
@@ -229,7 +223,7 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
     <Sheet open onClose={onClose} title={plan ? 'Editar plano' : 'Novo plano'} wide footer={<Button block size="lg" loading={actions.savePlan.isPending} onClick={save}>Salvar</Button>}>
       <div className="flex flex-col gap-4">
         <Field label="Nome" placeholder="Ex.: Lavagem ilimitada" value={name} onChange={(e) => setName(e.target.value)} />
-        <Field inline label="Lavagens por mês" hint="(vazio = ilimitado)" type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
+        <Field inline label="Lavagens por mês" placeholder="Ilimitado" type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
         <CheckList
           title="Serviços incluídos"
           items={(catalog.data?.services ?? []).filter((s) => s.active).map((s) => ({ id: s.id, label: s.name }))}
@@ -237,11 +231,11 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
           onToggle={(id) => setServiceIds(serviceIds.includes(id) ? serviceIds.filter((x) => x !== id) : [...serviceIds, id])}
         />
         <p className="text-sm font-semibold">
-          Mensalidade por tipo de veículo <span className="font-normal text-muted">(vazio = não oferecido)</span>
+          Mensalidade por tipo de veículo
         </p>
         <div className="flex flex-col gap-2">
           {catalog.data?.vehicle_types.filter((t) => t.active).map((t) => (
-            <Field inline key={t.id} label={t.name} inputMode="decimal" placeholder="0,00" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
+            <Field inline key={t.id} label={t.name} inputMode="decimal" placeholder="Não oferecido" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
           ))}
         </div>
         <label className="flex items-center gap-3">
@@ -301,7 +295,7 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
         />
         <Field inline label="Lavagens" type="number" min={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
         <Field inline label="Preço" inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-        <Field inline label="Validade (dias)" hint="(vazio = sem prazo)" type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: e.target.value })} />
+        <Field inline label="Validade (dias)" placeholder="Sem prazo" type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: e.target.value })} />
         <label className="flex items-center gap-3">
           <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Pacote à venda
         </label>
@@ -312,7 +306,8 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
 
 // ---- Fidelidade e indicação ------------------------------------------------------------
 
-function LoyaltyTab({ canEdit }: { canEdit: boolean }) {
+/** Fidelidade e indicação em abas separadas; as duas salvam a mesma configuração. */
+function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: boolean }) {
   const loyalty = useLoyalty()
   const catalog = useCatalog()
   const actions = useRecurringActions()
@@ -330,10 +325,11 @@ function LoyaltyTab({ canEdit }: { canEdit: boolean }) {
   const save = () =>
     actions.saveLoyalty.mutate(
       { ...form, referral_discount_cents: parseMoney(referral) ?? 0 },
-      { onSuccess: () => toast.success('Fidelidade salva.'), onError: (e) => toast.error(e.message) },
+      { onSuccess: () => toast.success(part === 'loyalty' ? 'Fidelidade salva.' : 'Indicação salva.'), onError: (e) => toast.error(e.message) },
     )
   return (
     <div className="flex flex-col gap-5">
+      {part === 'loyalty' && (
       <Card className="flex flex-col gap-4 p-5">
         <label className="flex items-center gap-3 text-lg font-semibold">
           <input type="checkbox" disabled={!canEdit} className="size-6 accent-brand-600" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
@@ -360,11 +356,13 @@ function LoyaltyTab({ canEdit }: { canEdit: boolean }) {
         />
         <p className="text-sm text-muted">Lavagens grátis e de assinatura não contam; as de pacote contam.</p>
       </Card>
+      )}
+      {part === 'referral' && (
       <Card className="flex flex-col gap-3 p-5">
-        <p className="text-lg font-semibold">Indicação</p>
-        <Field label="Desconto para quem indica e para quem foi indicado (R$)" hint="Vazio = indicação desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
+        <Field label="Desconto para quem indica e para quem foi indicado (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
         <p className="text-sm text-muted">Cada cliente tem um código no link pessoal. O cliente novo informa o código na primeira visita; os dois ganham o desconto na próxima lavagem.</p>
       </Card>
+      )}
       {canEdit && (
         <Button size="lg" className="self-start" loading={actions.saveLoyalty.isPending} onClick={save}>
           Salvar

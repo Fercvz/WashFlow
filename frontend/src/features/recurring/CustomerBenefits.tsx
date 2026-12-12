@@ -136,7 +136,7 @@ function SellPackageSheet({ open, customerId, onClose }: { open: boolean; custom
             <span className="tabular font-bold">{money(p.price_cents)}</span>
           </button>
         ))}
-        {plans.data?.length === 0 && <p className="text-muted">Nenhum pacote cadastrado. Cadastre em Clube › Planos.</p>}
+        {plans.data?.length === 0 && <p className="text-muted">Nenhum pacote cadastrado. Cadastre em Clube › Pacotes.</p>}
         <p className="mt-2 text-sm font-semibold">Forma de pagamento</p>
         <MethodPicker value={method} onChange={setMethod} />
       </div>
@@ -161,7 +161,7 @@ function SubscribeSheet({ open, vehicles, onClose }: { open: boolean; vehicles: 
       { plan_id: planId, vehicle_id: vehicleId, started_on: start, due_day: dueDay },
       {
         onSuccess: () => {
-          toast.success('Assinatura criada. Receba a primeira mensalidade em Clube › Assinaturas.')
+          toast.success('Assinatura criada. Receba a primeira mensalidade em Clube › Assinantes.')
           onClose()
         },
         onError: (e) => toast.error(e.message),

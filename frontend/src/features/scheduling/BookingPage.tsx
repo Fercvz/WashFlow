@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { CalendarCheck, CalendarDays, Car, Check, ChevronDown, MapPin, MessageCircle } from 'lucide-react'
+import { CalendarCheck, CalendarDays, Car, Check, ChevronDown, Clock, MapPin, MessageCircle } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, newKey, unwrap } from '@/api/client'
@@ -24,12 +24,11 @@ const shortDay = (day: string) => {
 }
 
 /** Uma linha do formulário: o rótulo à esquerda e o campo na frente, para tudo caber numa tela. */
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-12 items-center gap-3 py-1">
       <span className="w-24 shrink-0 text-[15px] leading-tight font-semibold text-slate-700">
         {label}
-        {hint && <span className="block text-xs font-normal text-muted">{hint}</span>}
       </span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
@@ -57,6 +56,7 @@ export function BookingPage() {
   const [model, setModel] = useState('')
   const [services, setServices] = useState<string[]>([])
   const [picking, setPicking] = useState(false)
+  const [pickingTime, setPickingTime] = useState(false)
   const [day, setDay] = useState(() => isoDay(new Date()))
   const [slot, setSlot] = useState<string | null>(null)
 
@@ -125,7 +125,7 @@ export function BookingPage() {
 
   return (
     <div className="min-h-full bg-surface pb-24">
-      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 pt-5 pb-10 text-white">
+      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 py-5 text-white">
         <div className="mx-auto max-w-xl">
           <h1 className="text-2xl font-extrabold">{s.name}</h1>
           {s.address && (
@@ -136,7 +136,7 @@ export function BookingPage() {
         </div>
       </header>
 
-      <main className="mx-auto -mt-7 flex max-w-xl flex-col gap-3 px-3">
+      <main className="mx-auto mt-3 flex max-w-xl flex-col gap-3 px-3">
         {!s.online_enabled ? (
           <Card className="flex flex-col items-center gap-4 p-6 text-center">
             <CalendarCheck className="size-10 text-brand-600" />
@@ -185,20 +185,20 @@ export function BookingPage() {
                 ))}
               </select>
             </Row>
-            <Row label="Placa" hint="opcional">
+            <Row label="Placa">
               <input
                 autoCapitalize="characters"
                 autoComplete="off"
-                placeholder="ABC1D23"
+                placeholder="Opcional"
                 aria-label="Placa"
                 aria-invalid={plateBad}
                 value={formatPlate(plate)}
                 onChange={(e) => setPlate(cleanPlate(e.target.value))}
-                className={clsx(input, 'font-mono font-bold tracking-wider uppercase placeholder:font-normal', plate.length >= 7 && plateBad && 'ring-2 ring-red-400')}
+                className={clsx(input, 'font-mono font-bold tracking-wider uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case', plate.length >= 7 && plateBad && 'ring-2 ring-red-400')}
               />
             </Row>
-            <Row label="Modelo" hint="opcional">
-              <input placeholder="Ex.: Onix" value={model} onChange={(e) => setModel(e.target.value)} className={input} aria-label="Modelo" />
+            <Row label="Modelo">
+              <input placeholder="Opcional" value={model} onChange={(e) => setModel(e.target.value)} className={input} aria-label="Modelo" />
             </Row>
             <Row label="Serviços">
               <button
@@ -238,31 +238,48 @@ export function BookingPage() {
               </button>
             </Row>
             <Row label="Horário">
-              {!services.length ? (
-                <p className="text-sm text-muted">Escolha os serviços antes.</p>
-              ) : slots.isLoading ? (
-                <p className="text-sm text-muted">Procurando horários…</p>
-              ) : slots.data?.slots.length ? (
-                <div className="-my-1 flex gap-2 overflow-x-auto py-1">
-                  {slots.data.slots.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setSlot(t)}
-                      aria-pressed={slot === t}
-                      className={clsx('tabular h-11 shrink-0 rounded-xl px-3 text-base font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-                    >
-                      {clock(t)}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted">Sem horário livre neste dia.</p>
-              )}
+              {/* O relógio abre a lista de horários livres do dia. */}
+              <button
+                type="button"
+                onClick={() => setPickingTime(true)}
+                disabled={!services.length}
+                className={clsx(input, 'flex items-center gap-2 text-left disabled:bg-slate-50')}
+              >
+                <Clock className="size-5 shrink-0 text-brand-600" />
+                <span className={clsx('min-w-0 flex-1 truncate', slot ? 'tabular font-semibold' : 'text-slate-400')}>
+                  {!services.length ? 'Escolha os serviços antes' : slot ? clock(slot) : 'Escolher'}
+                </span>
+                <ChevronDown className="size-5 shrink-0 text-slate-500" />
+              </button>
             </Row>
           </Card>
         )}
         {s.online_enabled && <p className="px-2 text-center text-sm text-muted">O lava-rápido confirma pelo WhatsApp.</p>}
       </main>
+
+      <Sheet open={pickingTime} onClose={() => setPickingTime(false)} title={`Horários · ${shortDay(day).week}, ${day.slice(8, 10)}/${day.slice(5, 7)}`}>
+        {slots.isLoading ? (
+          <p className="py-4 text-center text-muted">Procurando horários…</p>
+        ) : slots.data?.slots.length ? (
+          <div className="grid grid-cols-4 gap-2 pb-2">
+            {slots.data.slots.map((t) => (
+              <button
+                key={t}
+                onClick={() => {
+                  setSlot(t)
+                  setPickingTime(false)
+                }}
+                aria-pressed={slot === t}
+                className={clsx('tabular h-12 rounded-xl text-base font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+              >
+                {clock(t)}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="py-4 text-center text-muted">Sem horário livre neste dia. Escolha outro dia.</p>
+        )}
+      </Sheet>
 
       <Sheet
         open={picking}

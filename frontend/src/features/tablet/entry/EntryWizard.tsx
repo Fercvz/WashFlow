@@ -129,11 +129,11 @@ export function EntryWizard() {
               <li key={label} className="flex flex-1 items-center gap-1.5 last:flex-none sm:gap-2">
                 <span
                   className={clsx(
-                    'grid size-9 shrink-0 place-items-center rounded-full text-base font-bold transition',
-                    i < step ? 'bg-ready text-white' : i === step ? 'bg-brand-600 text-white ring-4 ring-brand-100' : 'bg-slate-200 text-slate-500',
+                    'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold transition',
+                    i < step ? 'bg-ready text-white' : i === step ? 'bg-brand-600 text-white ring-[3px] ring-brand-100' : 'bg-slate-200 text-slate-500',
                   )}
                 >
-                  {i < step ? <Check className="size-5" strokeWidth={3} /> : i + 1}
+                  {i < step ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                 </span>
                 <span className={clsx('hidden font-semibold md:block', i === step ? 'text-ink' : 'text-slate-400')}>{label}</span>
                 {i < STEPS.length - 1 && <span className={clsx('h-0.5 flex-1 rounded', i < step ? 'bg-ready' : 'bg-slate-200')} />}
@@ -149,7 +149,7 @@ export function EntryWizard() {
             <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}
           </p>
         )}
-        {step >= 1 && (
+        {step === 1 && (
           // O total fica na tela (não no rodapé), para nunca ser cortado.
           <div className="mb-4 flex items-baseline justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-900/[0.04]">
             <span className="text-lg font-semibold text-slate-600">Total</span>
@@ -172,13 +172,14 @@ export function EntryWizard() {
         {step === 3 && (
           <div className="mx-auto max-w-3xl">
             <h2 className="text-center text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+            {/* Um funcionário por linha, o nome inteiro à mostra. */}
+            <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:gap-3">
               {(employees.data ?? []).map((e) => (
                 <button
                   key={e.id}
                   onClick={() => submit(e.id)}
                   disabled={actions.create.isPending}
-                  className="flex min-h-20 items-center justify-center rounded-3xl bg-white px-3 py-3 text-center text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50 sm:min-h-24"
+                  className="flex min-h-16 items-center rounded-2xl bg-white px-5 py-3 text-left text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.98] disabled:opacity-50"
                 >
                   {e.name}
                 </button>

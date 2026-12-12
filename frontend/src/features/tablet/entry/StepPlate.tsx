@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BadgeCheck, CarFront, History, Lightbulb, TriangleAlert, User, X } from 'lucide-react'
+import { CarFront, History, Lightbulb, TriangleAlert, User, X } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import type { VehicleCard, VehicleType } from '@/api/client'
 import { useLookup } from '@/features/orders/api'
@@ -33,7 +33,8 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
       disabled={open}
       className={clsx(
         'flex w-full min-w-0 flex-col gap-3 rounded-2xl bg-white p-4 text-left ring-2 ring-inset transition animate-pop',
-        selected ? 'ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
+        // O contorno azul já mostra que o carro foi escolhido.
+        selected ? 'bg-brand-50/40 ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
         open && 'opacity-70',
       )}
     >
@@ -47,7 +48,6 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
             <User className="size-4 shrink-0" /> <span className="truncate">{card.customer_name}</span>
           </p>
         </div>
-        {selected && <BadgeCheck className="size-8 shrink-0 text-brand-600" />}
       </div>
       <div className="flex flex-wrap gap-2 text-sm font-semibold">
         {open ? (

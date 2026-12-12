@@ -63,7 +63,7 @@ function Column({
     <section
       ref={laneRef}
       className={clsx(
-        'flex min-w-0 flex-col gap-4 rounded-3xl p-2 transition',
+        'flex min-w-0 flex-col gap-2 rounded-2xl p-1 transition md:gap-4 md:p-2',
         highlight === 'ok' && 'bg-brand-50 ring-2 ring-brand-300 ring-dashed',
         highlight === 'no' && 'bg-slate-100',
       )}
@@ -72,18 +72,19 @@ function Column({
         type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
-        className="flex min-h-14 items-center gap-3 rounded-2xl px-1 text-left active:bg-slate-100"
+        className="flex min-h-12 items-center gap-2 rounded-xl px-1 text-left active:bg-slate-100"
       >
-        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
-        <h2 className="text-xl font-extrabold sm:text-2xl">{title}</h2>
-        <span className="tabular rounded-full bg-slate-200/70 px-3 py-0.5 text-lg font-bold text-slate-600">{count}</span>
-        <span className="ml-auto flex items-center gap-1 text-sm font-semibold text-slate-500">
+        <span className={clsx('shrink-0 [&>svg]:size-5', tone)}>{icon}</span>
+        <h2 className="text-lg font-bold sm:text-xl">{title}</h2>
+        {/* Contagem e Recolher juntos à direita, em letra pequena. */}
+        <span className="tabular ml-auto grid min-w-7 place-items-center rounded-full bg-slate-200/70 px-2 text-sm font-bold text-slate-600">{count}</span>
+        <span className="flex items-center gap-0.5 text-sm font-semibold text-slate-500">
           {collapsed ? 'Mostrar' : 'Recolher'}
-          <ChevronDown className={clsx('size-6 transition', !collapsed && 'rotate-180')} />
+          <ChevronDown className={clsx('size-4 transition', !collapsed && 'rotate-180')} />
         </span>
       </button>
       {collapsed ? null : count === 0 ? (
-        <div className="flex h-28 items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 px-4 text-center text-lg font-medium text-slate-400 md:h-40">
+        <div className="flex h-12 items-center rounded-xl border border-dashed border-slate-300 px-3 text-base text-slate-500 md:h-28 md:justify-center">
           {empty}
         </div>
       ) : (
@@ -111,7 +112,6 @@ export function TabletHome() {
 
   if (board.isLoading || !board.data) return <PageLoader />
   const onYard = board.data.in_progress.length + board.data.ready.length
-  const anyCar = onYard + board.data.delivered.length > 0
   const pick = (list: OrderCard[]) => list.filter((o) => matchesSearch(o, query))
   const in_progress = pick(board.data.in_progress)
   const ready = pick(board.data.ready)
@@ -138,43 +138,42 @@ export function TabletHome() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pt-5 pb-32 sm:px-5 lg:px-8">
-      <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="mb-3 flex flex-col gap-3 md:mb-5 md:flex-row md:items-center md:justify-between">
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
           {onYard === 0 ? 'Pátio livre' : `${onYard} ${onYard === 1 ? 'carro' : 'carros'} no pátio`}
         </h1>
-        {anyCar && (
-          <div className="relative md:w-96">
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar placa, carro ou cliente"
-              aria-label="Buscar no pátio"
-              autoComplete="off"
-              className="h-14 w-full rounded-2xl bg-white pr-12 pl-12 text-lg shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {searching && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-slate-500"
-                aria-label="Limpar busca"
-              >
-                <X className="size-5" />
-              </button>
-            )}
-          </div>
-        )}
+        {/* Busca sempre à mostra, mesmo com o pátio livre (os retirados de hoje também contam). */}
+        <div className="relative md:w-96">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar placa, carro ou cliente"
+            aria-label="Buscar no pátio"
+            autoComplete="off"
+            className="h-12 w-full rounded-xl bg-white pr-12 pl-11 text-base shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {searching && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-slate-500"
+              aria-label="Limpar busca"
+            >
+              <X className="size-5" />
+            </button>
+          )}
+        </div>
       </div>
 
       <TabletAppointments />
 
-      <div className="-mx-2 grid gap-4 md:grid-cols-3">
+      <div className="-mx-1 grid gap-2 md:-mx-2 md:grid-cols-3 md:gap-4">
         <Column
           title="Em andamento"
           count={in_progress.length}
-          tone="bg-brand-50 text-brand-600"
+          tone="text-brand-600"
           icon={<CarWashIcon className="size-6" />}
           empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro sendo lavado'}
           collapsed={collapsed.includes('in_progress')}
@@ -187,7 +186,7 @@ export function TabletHome() {
         <Column
           title="Prontos"
           count={ready.length}
-          tone="bg-emerald-50 text-ready"
+          tone="text-ready"
           icon={<CircleCheckBig className="size-6" />}
           empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro aguardando retirada'}
           collapsed={collapsed.includes('ready')}
@@ -200,7 +199,7 @@ export function TabletHome() {
         <Column
           title="Retirados hoje"
           count={delivered.length}
-          tone="bg-slate-100 text-slate-600"
+          tone="text-slate-600"
           icon={<HandCoins className="size-6" />}
           empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro retirado hoje'}
           collapsed={collapsed.includes('delivered')}

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BadgeCheck, CarFront, History, Lightbulb, TriangleAlert, User, X } from 'lucide-react'
+import { CarFront, History, Lightbulb, TriangleAlert, User, X } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import type { VehicleCard, VehicleType } from '@/api/client'
 import { useLookup } from '@/features/orders/api'
@@ -10,21 +10,6 @@ import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { maskCpf, maskPhone, type Draft } from './draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={clsx(
-        'h-12 rounded-xl px-4 text-base font-semibold transition active:scale-[0.97]',
-        active ? 'bg-brand-600 text-white shadow-sm' : 'bg-white text-slate-700 ring-1 ring-line',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
 function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: boolean; onSelect: () => void }) {
   const open = card.open_order_number != null
   return (
@@ -33,7 +18,8 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
       disabled={open}
       className={clsx(
         'flex w-full min-w-0 flex-col gap-3 rounded-2xl bg-white p-4 text-left ring-2 ring-inset transition animate-pop',
-        selected ? 'ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
+        // O contorno azul já mostra que o carro foi escolhido.
+        selected ? 'bg-brand-50/40 ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
         open && 'opacity-70',
       )}
     >
@@ -47,7 +33,6 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
             <User className="size-4 shrink-0" /> <span className="truncate">{card.customer_name}</span>
           </p>
         </div>
-        {selected && <BadgeCheck className="size-8 shrink-0 text-brand-600" />}
       </div>
       <div className="flex flex-wrap gap-2 text-sm font-semibold">
         {open ? (
@@ -158,16 +143,29 @@ export function StepPlate({
         {isNew && !draft.card && (
           <div className="flex flex-col gap-5 rounded-3xl bg-white p-4 shadow-card animate-pop sm:p-6">
             <p className="text-xl font-extrabold">Carro novo</p>
-            <div>
-              <p className="mb-2 text-sm font-semibold text-slate-700">Tipo do veículo</p>
-              <div className="flex flex-wrap gap-2">
-                {types.filter((t) => t.active).map((t) => (
-                  <Chip key={t.id} active={draft.vehicle.vehicle_type_id === t.id} onClick={() => setVehicle({ vehicle_type_id: t.id })}>
-                    {t.name}
-                  </Chip>
-                ))}
-              </div>
-            </div>
+            {/* Lista na mesma linha do rótulo: ocupa pouco espaço, qualquer número de tipos. */}
+            <label className="flex items-center gap-3">
+              <span className="w-24 shrink-0 text-sm leading-tight font-semibold text-slate-700">Tipo do veículo</span>
+              <select
+                value={draft.vehicle.vehicle_type_id}
+                onChange={(e) => setVehicle({ vehicle_type_id: e.target.value })}
+                className={clsx(
+                  'h-14 w-full min-w-0 rounded-xl bg-white px-3 text-base font-semibold ring-1 ring-line focus:ring-2 focus:ring-brand-500',
+                  !draft.vehicle.vehicle_type_id && 'text-slate-400',
+                )}
+              >
+                <option value="" disabled>
+                  Escolha
+                </option>
+                {types
+                  .filter((t) => t.active)
+                  .map((t) => (
+                    <option key={t.id} value={t.id} className="text-ink">
+                      {t.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <SearchSelect
                 label="Marca e modelo"

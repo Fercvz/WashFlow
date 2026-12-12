@@ -129,11 +129,11 @@ export function EntryWizard() {
               <li key={label} className="flex flex-1 items-center gap-1.5 last:flex-none sm:gap-2">
                 <span
                   className={clsx(
-                    'grid size-9 shrink-0 place-items-center rounded-full text-base font-bold transition',
-                    i < step ? 'bg-ready text-white' : i === step ? 'bg-brand-600 text-white ring-4 ring-brand-100' : 'bg-slate-200 text-slate-500',
+                    'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold transition',
+                    i < step ? 'bg-ready text-white' : i === step ? 'bg-brand-600 text-white ring-[3px] ring-brand-100' : 'bg-slate-200 text-slate-500',
                   )}
                 >
-                  {i < step ? <Check className="size-5" strokeWidth={3} /> : i + 1}
+                  {i < step ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                 </span>
                 <span className={clsx('hidden font-semibold md:block', i === step ? 'text-ink' : 'text-slate-400')}>{label}</span>
                 {i < STEPS.length - 1 && <span className={clsx('h-0.5 flex-1 rounded', i < step ? 'bg-ready' : 'bg-slate-200')} />}
@@ -148,13 +148,6 @@ export function EntryWizard() {
           <p className="mb-5 flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-lg font-semibold text-brand-800">
             <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}
           </p>
-        )}
-        {step >= 1 && (
-          // O total fica na tela (não no rodapé), para nunca ser cortado.
-          <div className="mb-4 flex items-baseline justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-900/[0.04]">
-            <span className="text-lg font-semibold text-slate-600">Total</span>
-            <span className="tabular text-2xl font-extrabold sm:text-3xl">{money(total)}</span>
-          </div>
         )}
         {step === 0 && <StepPlate draft={draft} set={set} types={catalog.data.vehicle_types} />}
         {step === 1 && (
@@ -172,13 +165,14 @@ export function EntryWizard() {
         {step === 3 && (
           <div className="mx-auto max-w-3xl">
             <h2 className="text-center text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+            {/* Um funcionário por linha, o nome inteiro à mostra. */}
+            <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:gap-3">
               {(employees.data ?? []).map((e) => (
                 <button
                   key={e.id}
                   onClick={() => submit(e.id)}
                   disabled={actions.create.isPending}
-                  className="flex min-h-20 items-center justify-center rounded-3xl bg-white px-3 py-3 text-center text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50 sm:min-h-24"
+                  className="flex min-h-16 items-center rounded-2xl bg-white px-5 py-3 text-left text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.98] disabled:opacity-50"
                 >
                   {e.name}
                 </button>
@@ -194,19 +188,23 @@ export function EntryWizard() {
       </div>
 
       <div className="sticky bottom-0 z-20 border-t border-line bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5 lg:px-8">
+        {step === 1 && (
+          // Total numa linha própria, acima dos botões, para nunca ser cortado.
+          <div className="mx-auto mb-2 flex max-w-[1400px] items-baseline justify-between gap-3">
+            <span className="text-lg text-slate-600">Total</span>
+            <span className="tabular text-2xl font-extrabold sm:text-3xl">{money(total)}</span>
+          </div>
+        )}
         <div className="mx-auto flex max-w-[1400px] items-center gap-3 sm:gap-4">
           {step > 0 && (
             <Button variant="secondary" size="lg" onClick={() => setStep(step - 1)} icon={<ArrowLeft className="size-5" />} className="shrink-0 px-4 sm:px-6" aria-label="Voltar">
               <span className="hidden sm:inline">Voltar</span>
             </Button>
           )}
-          <div className="min-w-0 flex-1 text-center">
-            {step === 0 && missing.length > 0 && (draft.plate.length >= 7 || draft.noPlate) && (
-              <p className="text-sm leading-tight font-medium text-muted sm:text-base">Falta: {missing.join(', ')}</p>
-            )}
+          <div className={clsx('min-w-0 text-center', step === 0 ? 'flex-1' : 'hidden')}>
           </div>
           {step < 3 && (
-            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className="shrink-0 flex-row-reverse px-5 sm:px-6">
+            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className={clsx('shrink-0 flex-row-reverse px-5 sm:px-6', step > 0 && 'flex-1')}>
               {step === 2 ? (draft.photos.length || draft.damages.length ? 'Continuar' : 'Pular fotos') : 'Continuar'}
             </Button>
           )}

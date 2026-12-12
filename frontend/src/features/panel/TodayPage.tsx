@@ -64,7 +64,13 @@ export function TodayPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <h1 className="mb-6 text-2xl font-extrabold tracking-tight lg:text-3xl">Olá, {me?.name.split(' ')[0]}</h1>
+      {/* Quem está logado aparece aqui (saiu do menu ☰); o Sair fica no topo, por último. */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Olá, {me?.name.split(' ')[0]}</h1>
+        <p className="text-sm font-medium text-muted">
+          {me?.name} · {me?.tenant.name}
+        </p>
+      </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Faturamento hoje" value={money(d.revenue_today_cents)} sub={`${money(d.revenue_month_cents)} no mês`} icon={<TrendingUp className="size-5" />} tone="bg-emerald-50 text-ready" />

@@ -12,8 +12,6 @@ import { activeSection, currentTab, navFor, tabHref, type NavSection } from './n
  * logo abaixo, e tocar na sub-opção leva direto para ela.
  */
 function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; onClose: () => void }) {
-  const { data: me } = useMe()
-  const logout = useLogout()
   const { pathname, search } = useLocation()
   const active = activeSection(nav, pathname)
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -45,7 +43,7 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
       <nav
         onAnimationEnd={() => !open && setVisible(false)}
         className={clsx(
-          'absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-float',
+          'absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col bg-white pb-[env(safe-area-inset-bottom)] shadow-float',
           open ? 'animate-drawer-in' : 'animate-drawer-out',
         )}
       >
@@ -55,7 +53,8 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
             <X className="size-6" />
           </button>
         </div>
-        <ul className="flex flex-col gap-0.5 p-2">
+        {/* Só a lista rola; "Abrir modo pátio" fica parado no rodapé. */}
+        <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
           {nav.map((section) => {
             const Icon = section.icon
             const isActive = active?.to === section.to
@@ -102,20 +101,10 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
             )
           })}
         </ul>
-        <div className="mt-auto flex flex-col gap-2 border-t border-line p-2">
-          <Link to="/patio" onClick={onClose} className="flex h-12 items-center gap-3 rounded-xl bg-slate-900 px-3 text-lg font-semibold text-white">
+        <div className="shrink-0 border-t border-line p-2">
+          <Link to="/patio" onClick={onClose} className="flex h-12 items-center justify-center gap-3 rounded-xl bg-slate-900 px-3 text-lg font-semibold text-white">
             <MonitorSmartphone className="size-6" /> Abrir modo pátio
           </Link>
-          <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-2">
-            <span className="grid size-10 place-items-center rounded-full bg-brand-600 font-bold text-white">{me?.name.slice(0, 1)}</span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">{me?.name}</p>
-              <p className="truncate text-xs text-muted">{me?.tenant.name}</p>
-            </div>
-            <button onClick={() => logout.mutate()} className="flex h-11 items-center gap-2 rounded-xl px-3 font-semibold text-slate-600 hover:bg-white">
-              <LogOut className="size-5" /> Sair
-            </button>
-          </div>
         </div>
       </nav>
     </div>
@@ -125,6 +114,7 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
 /** Painel do dono e do atendente: o mesmo menu ☰ no celular e no computador. */
 export function PanelShell() {
   const { data: me } = useMe()
+  const logout = useLogout()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   // Indicadores e campanhas são do dono; algumas sub-opções de Ajustes também.
@@ -151,6 +141,15 @@ export function PanelShell() {
               <MonitorSmartphone className="size-5" />
             </NavLink>
             <PushButton />
+            {/* Sair sempre por último. */}
+            <button
+              onClick={() => logout.mutate()}
+              className="grid size-11 place-items-center rounded-xl text-slate-600 hover:bg-slate-50"
+              aria-label="Sair"
+              title="Sair"
+            >
+              <LogOut className="size-5" />
+            </button>
           </div>
         </div>
       </header>

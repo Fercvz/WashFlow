@@ -455,7 +455,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
                 >
                   <span
                     className={clsx(
-                      'grid size-7 shrink-0 place-items-center rounded-lg',
+                      'grid size-7 shrink-0 place-items-center rounded-full',
                       h ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300',
                     )}
                   >

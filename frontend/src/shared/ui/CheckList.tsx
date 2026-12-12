@@ -6,7 +6,7 @@ export type CheckItem = { id: string; label: string }
 
 /**
  * Lista de escolha, um item por linha com a caixinha de marcar. O título recolhe e abre a lista.
- * `single`: só um item pode ficar marcado (bolinha em vez de caixinha).
+ * Marcação sempre em bolinha, como no resto do app. `single`: só um item pode ficar marcado.
  */
 export function CheckList({
   title,
@@ -57,8 +57,7 @@ export function CheckList({
                 >
                   <span
                     className={clsx(
-                      'grid size-6 shrink-0 place-items-center',
-                      single ? 'rounded-full' : 'rounded-md',
+                      'grid size-6 shrink-0 place-items-center rounded-full',
                       on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300',
                     )}
                   >

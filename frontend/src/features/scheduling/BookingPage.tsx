@@ -217,7 +217,7 @@ export function BookingPage() {
                       aria-pressed={on}
                       className={clsx('flex items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-2', on ? 'bg-brand-50 ring-brand-500' : 'bg-white ring-line')}
                     >
-                      <span className={clsx('grid size-6 shrink-0 place-items-center rounded-md', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+                      <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
                         {on && <Check className="size-4" />}
                       </span>
                       <div className="min-w-0 flex-1">

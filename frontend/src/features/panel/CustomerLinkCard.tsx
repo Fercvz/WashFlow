@@ -36,7 +36,7 @@ export function CustomerLinkCard({ customerId, name, whatsapp }: { customerId: s
   }
   return (
     <Card className="p-4 sm:p-6">
-      <p className="text-muted">Histórico, fotos da inspeção e dados. Sem senha: só quem tem o link abre.</p>
+      <p className="text-muted">Histórico, fotos da inspeção e dados.</p>
       <p className="mt-3 truncate rounded-xl bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-600 ring-1 ring-line">{url ?? '…'}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={send} disabled={!url} icon={<MessageCircle className="size-5" />}>

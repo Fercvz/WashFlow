@@ -8,7 +8,7 @@ import { maskPhone } from '@/features/tablet/entry/draft'
 import { clock, money } from '@/lib/format'
 import { cleanPlate, formatPlate, isValidPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
-import { Card, EmptyState, Field, PageLoader } from '@/shared/ui/primitives'
+import { Card, EmptyState, PageLoader } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
 import { addDays, groupHours, isoDay } from './api'
 
@@ -39,9 +39,9 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <Card className="flex flex-col gap-4 p-5" aria-label={title}>
-      <h2 className="flex items-center gap-3 text-lg font-extrabold">
-        <span className={clsx('grid size-8 shrink-0 place-items-center rounded-full text-sm', done ? 'bg-ready text-white' : 'bg-brand-600 text-white')}>
+    <Card className="flex flex-col gap-3 p-4" aria-label={title}>
+      <h2 className="flex items-center gap-2.5 text-lg font-extrabold">
+        <span className={clsx('grid size-7 shrink-0 place-items-center rounded-full text-sm', done ? 'bg-ready text-white' : 'bg-brand-600 text-white')}>
           {done ? <Check className="size-4" /> : n}
         </span>
         {title}
@@ -117,24 +117,15 @@ export function BookingPage() {
   const s = shop.data
   const offered = s.services.filter((sv) => typeId && sv.prices[typeId] != null)
   const total = services.reduce((sum, id) => sum + (s.services.find((sv) => sv.id === id)?.prices[typeId] ?? 0), 0)
-  const minutes = services.reduce((sum, id) => sum + (s.services.find((sv) => sv.id === id)?.minutes ?? 0), 0)
   const whatsLink = s.whatsapp ? `https://wa.me/${s.whatsapp}` : null
   const phoneOk = [10, 11].includes(who.whatsapp.replace(/\D/g, '').length)
   const step1 = isValidPlate(plate) && !!typeId
   const step4 = who.name.trim().length >= 2 && phoneOk && /^\S+@\S+\.\S+$/.test(who.email.trim())
   const ready = step1 && services.length > 0 && !!slot && step4
-  const missing = [
-    !step1 && 'placa e tipo',
-    !services.length && 'serviço',
-    !slot && 'horário',
-    !step4 && 'seus dados',
-  ]
-    .filter(Boolean)
-    .join(', ')
 
   return (
-    <div className="min-h-full bg-surface pb-32">
-      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 pt-8 pb-16 text-white">
+    <div className="min-h-full bg-surface pb-28">
+      <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 pt-6 pb-14 text-white">
         <div className="mx-auto max-w-xl">
           <h1 className="text-3xl font-extrabold">{s.name}</h1>
           {s.address && (
@@ -155,7 +146,7 @@ export function BookingPage() {
         </div>
       </header>
 
-      <main className="mx-auto -mt-10 flex max-w-xl flex-col gap-4 px-4">
+      <main className="mx-auto -mt-10 flex max-w-xl flex-col gap-3 px-3">
         {!s.online_enabled ? (
           <Card className="flex flex-col items-center gap-4 p-6 text-center">
             <CalendarCheck className="size-10 text-brand-600" />
@@ -169,39 +160,50 @@ export function BookingPage() {
         ) : (
           <>
             <Section n={1} title="Seu carro" done={step1}>
-              <Field
-                label="Placa do carro"
-                big
-                autoCapitalize="characters"
-                placeholder="ABC1D23"
-                value={formatPlate(plate)}
-                onChange={(e) => setPlate(cleanPlate(e.target.value))}
-                error={plate.length >= 7 && !isValidPlate(plate) ? 'Placa inválida.' : null}
-              />
-              <div>
-                <p className="mb-2 text-sm font-semibold text-slate-700">Tipo do veículo</p>
-                <div className="grid grid-cols-2 gap-2">
+              {/* Tudo numa linha: o rótulo e, na frente, o campo. */}
+              <label className="flex items-center gap-3">
+                <span className="w-24 shrink-0 font-semibold text-slate-700">Placa</span>
+                <input
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  placeholder="ABC1D23"
+                  aria-invalid={plate.length >= 7 && !isValidPlate(plate)}
+                  value={formatPlate(plate)}
+                  onChange={(e) => setPlate(cleanPlate(e.target.value))}
+                  className={clsx(
+                    'tabular h-12 w-full min-w-0 rounded-xl bg-white px-3 font-mono text-lg font-bold tracking-wider uppercase ring-1 placeholder:font-normal placeholder:text-slate-300 focus:ring-2',
+                    plate.length >= 7 && !isValidPlate(plate) ? 'ring-red-400 focus:ring-red-500' : 'ring-line focus:ring-brand-500',
+                  )}
+                />
+              </label>
+              {plate.length >= 7 && !isValidPlate(plate) && <p className="-mt-1 pl-27 text-sm font-medium text-red-600">Placa inválida.</p>}
+              <label className="flex items-center gap-3">
+                <span className="w-24 shrink-0 text-sm leading-tight font-semibold text-slate-700">Tipo de veículo</span>
+                <select
+                  value={typeId}
+                  onChange={(e) => {
+                    setTypeId(e.target.value)
+                    setServices([])
+                    setSlot(null)
+                  }}
+                  className={clsx(
+                    'h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base font-semibold ring-1 ring-line focus:ring-2 focus:ring-brand-500',
+                    !typeId && 'text-slate-400',
+                  )}
+                >
+                  <option value="" disabled>
+                    Escolha
+                  </option>
                   {s.vehicle_types.map((t) => (
-                    <button
-                      key={t.id}
-                      onClick={() => {
-                        setTypeId(t.id)
-                        setServices([])
-                        setSlot(null)
-                      }}
-                      className={clsx(
-                        'min-h-14 rounded-xl px-3 py-2 text-base leading-tight font-semibold',
-                        typeId === t.id ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line',
-                      )}
-                    >
+                    <option key={t.id} value={t.id} className="text-ink">
                       {t.name}
-                    </button>
+                    </option>
                   ))}
-                </div>
-              </div>
+                </select>
+              </label>
             </Section>
 
-            <Section n={2} title="Serviços" done={services.length > 0} locked={!typeId} lockedText="Escolha o tipo do veículo acima.">
+            <Section n={2} title="Serviços" done={services.length > 0} locked={!typeId} lockedText="Escolha o tipo de veículo acima.">
               <div className="flex flex-col gap-2">
                 {offered.map((sv) => {
                   const on = services.includes(sv.id)
@@ -213,15 +215,15 @@ export function BookingPage() {
                         setSlot(null)
                       }}
                       aria-pressed={on}
-                      className={clsx('flex items-center gap-3 rounded-xl p-3.5 text-left ring-2', on ? 'bg-brand-50 ring-brand-500' : 'bg-white ring-line')}
+                      className={clsx('flex items-center gap-3 rounded-xl px-3 py-2.5 text-left ring-2', on ? 'bg-brand-50 ring-brand-500' : 'bg-white ring-line')}
                     >
                       <span className={clsx('grid size-6 shrink-0 place-items-center rounded-md', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
                         {on && <Check className="size-4" />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-bold">{sv.name}</p>
-                        {sv.description && <p className="text-sm text-muted">{sv.description}</p>}
-                        <p className="text-sm text-muted">cerca de {sv.minutes} min</p>
+                        {/* A descrição aparece ao escolher: a lista fica curta e cabe na tela. */}
+                        {on && sv.description && <p className="text-sm leading-snug text-muted">{sv.description}</p>}
                       </div>
                       <span className="tabular font-extrabold">{money(sv.prices[typeId] ?? 0)}</span>
                     </button>
@@ -244,7 +246,7 @@ export function BookingPage() {
                       }}
                       aria-pressed={d === day}
                       className={clsx(
-                        'flex h-[4.5rem] w-[4.25rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl',
+                        'flex h-16 w-[3.75rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl',
                         d === day ? 'bg-brand-600 text-white' : 'bg-slate-50 ring-1 ring-line',
                       )}
                     >
@@ -258,13 +260,13 @@ export function BookingPage() {
               {slots.isLoading ? (
                 <PageLoader />
               ) : slots.data?.slots.length ? (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-4 gap-2">
                   {slots.data.slots.map((t) => (
                     <button
                       key={t}
                       onClick={() => setSlot(t)}
                       aria-pressed={slot === t}
-                      className={clsx('tabular h-14 rounded-xl text-lg font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+                      className={clsx('tabular h-12 rounded-xl text-base font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
                     >
                       {clock(t)}
                     </button>
@@ -273,28 +275,26 @@ export function BookingPage() {
               ) : (
                 <p className="rounded-xl bg-slate-50 p-4 text-center text-muted">Sem horários livres neste dia. Escolha outro.</p>
               )}
-              <p className="text-sm text-muted">Tempo estimado: {minutes} min.</p>
             </Section>
 
             <Section n={4} title="Seus dados" done={step4}>
-              <Field label="Seu nome" autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} />
-              <Field
-                label="WhatsApp"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="(43) 99999-0000"
-                value={who.whatsapp}
-                onChange={(e) => setWho({ ...who, whatsapp: maskPhone(e.target.value) })}
-              />
-              <Field
-                label="E-mail"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                hint="Para avisar se o horário for confirmado."
-                value={who.email}
-                onChange={(e) => setWho({ ...who, email: e.target.value })}
-              />
+              {(
+                [
+                  ['Nome', 'name', { autoComplete: 'name' }],
+                  ['WhatsApp', 'whatsapp', { inputMode: 'tel', autoComplete: 'tel', placeholder: '(43) 99999-0000' }],
+                  ['E-mail', 'email', { type: 'email', inputMode: 'email', autoComplete: 'email', placeholder: 'para avisar a confirmação' }],
+                ] as const
+              ).map(([label, k, props]) => (
+                <label key={k} className="flex items-center gap-3">
+                  <span className="w-24 shrink-0 font-semibold text-slate-700">{label}</span>
+                  <input
+                    {...props}
+                    value={who[k]}
+                    onChange={(e) => setWho({ ...who, [k]: k === 'whatsapp' ? maskPhone(e.target.value) : e.target.value })}
+                    className="h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
+                  />
+                </label>
+              ))}
             </Section>
 
             {ready && slot && (
@@ -315,19 +315,18 @@ export function BookingPage() {
 
       {s.online_enabled && (
         <div className="fixed inset-x-0 bottom-0 border-t border-line bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-          <div className="mx-auto flex max-w-xl items-center gap-3">
-            <div className="min-w-0 flex-1 text-sm">
-              {services.length > 0 ? (
-                <p>
-                  Total <span className="tabular text-xl font-extrabold">{money(total)}</span>
-                </p>
-              ) : (
-                <p className="text-muted">Preencha os 4 passos</p>
-              )}
-              {!ready && missing && <p className="truncate text-muted">Falta: {missing}</p>}
-            </div>
-            <Button size="lg" variant="success" disabled={!ready} loading={book.isPending} onClick={() => book.mutate()} icon={<CalendarCheck className="size-5" />}>
-              Pedir horário
+          {/* Botão na largura toda; o total vai dentro dele. */}
+          <div className="mx-auto max-w-xl">
+            <Button
+              size="lg"
+              block
+              variant="success"
+              disabled={!ready}
+              loading={book.isPending}
+              onClick={() => book.mutate()}
+              icon={<CalendarCheck className="size-5" />}
+            >
+              Pedir horário{services.length > 0 && <span className="tabular font-extrabold"> · {money(total)}</span>}
             </Button>
           </div>
         </div>

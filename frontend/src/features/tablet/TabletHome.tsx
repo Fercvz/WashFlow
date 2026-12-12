@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Car, ChevronDown, CircleCheckBig, HandCoins, Plus, Search, X } from 'lucide-react'
+import { ChevronDown, CircleCheckBig, HandCoins, Plus, Search, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
@@ -225,11 +225,6 @@ export function TabletHome() {
 
       {nothingFound && (
         <p className="mt-6 text-center text-lg text-slate-500">Nenhum carro com “{query.trim()}” hoje.</p>
-      )}
-      {onYard === 0 && !searching && (
-        <p className="mt-10 flex items-center justify-center gap-2 text-center text-lg text-slate-400">
-          <Car className="size-6 shrink-0" /> Toque em Nova entrada quando o próximo carro chegar.
-        </p>
       )}
 
       {/* Botão no rodapé, na largura toda: fácil de alcançar com o polegar. */}

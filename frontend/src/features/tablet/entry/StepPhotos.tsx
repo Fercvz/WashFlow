@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Trash2 } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CarDiagram } from '@/features/orders/CarDiagram'
 import { BELONGINGS, CaptureButton, DamageSheet } from '@/features/orders/inspection'
@@ -19,15 +19,16 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
       <div className="flex flex-col gap-6">
         <section>
-          <h3 className="mb-3 text-lg font-bold">Fotos do carro</h3>
-          <div className="grid grid-cols-2 gap-3">
+          <h3 className="mb-2 text-lg font-bold">Fotos do carro</h3>
+          <div className="grid grid-cols-2 gap-2">
             <CaptureButton
-              label={draft.photos.some((p) => !p.isVideo) ? 'Mais fotos' : 'Adicionar fotos'}
+              label={draft.photos.some((p) => !p.isVideo) ? 'Mais fotos' : 'Fotos'}
               multiple
+              compact
               done={draft.photos.some((p) => !p.isVideo)}
               onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))}
             />
-            <CaptureButton label="Vídeo (60 s)" video onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))} />
+            <CaptureButton label="Vídeo (60 s)" video compact onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))} />
           </div>
           {draft.photos.length > 0 && (
             <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -57,17 +58,23 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
         </section>
 
         <section>
-          <h3 className="mb-3 text-lg font-bold">Pertences deixados no carro</h3>
-          <div className="flex flex-wrap gap-2">
+          <h3 className="mb-2 text-lg font-bold">Pertences deixados no carro</h3>
+          {/* Grade de 3 colunas: os 6 itens cabem em duas linhas. */}
+          <div className="grid grid-cols-3 gap-1.5">
             {BELONGINGS.map((b) => {
               const on = draft.belongings.split(', ').includes(b)
               return (
                 <button
                   key={b}
                   onClick={() => toggleBelonging(b)}
-                  className={clsx('h-12 rounded-xl px-4 font-semibold', on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+                  aria-pressed={on}
+                  className={clsx(
+                    'flex h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-sm font-semibold transition active:scale-[0.97]',
+                    on ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
+                  )}
                 >
-                  {b}
+                  {on && <Check className="size-4 shrink-0" strokeWidth={3} />}
+                  <span className="truncate">{b}</span>
                 </button>
               )
             })}

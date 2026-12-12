@@ -12,7 +12,7 @@ import { BottomBar } from '@/shared/ui/BottomBar'
 import { Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { RejectSheet, RequestCard, StatusBadge, TodayCard } from './AppointmentCards'
+import { RejectSheet, RequestCard, StatusDot, TodayCard } from './AppointmentCards'
 import {
   addMonths,
   dayLabel,
@@ -91,9 +91,6 @@ function AgendaTab() {
       )}
 
       <section ref={listTop} className="scroll-mt-20">
-        <SectionTitle action={day !== today && <Button variant="ghost" onClick={() => setDay(today)}>Voltar para hoje</Button>}>
-          {day === today ? 'Próximos 7 dias' : `A partir de ${dateBR(day)}`}
-        </SectionTitle>
         {upcoming.isLoading ? (
           <PageLoader />
         ) : groups.length === 0 ? (
@@ -113,8 +110,8 @@ function AgendaTab() {
                   </p>
                   {shown.map((a) =>
                     a.status === 'confirmed' ? (
-                      <div key={a.id} className="flex flex-col gap-1">
-                        <TodayCard a={a} entryPath="/patio/entrada" />
+                      <div key={a.id} className="flex flex-col">
+                        <TodayCard a={a} entryPath="/patio/entrada" compact />
                         <div className="flex flex-wrap gap-1 px-1">
                           <Button size="md" variant="ghost" onClick={() => reminder(a)} icon={<MessageCircle className="size-5" />}>
                             Lembrete
@@ -130,15 +127,15 @@ function AgendaTab() {
                         </div>
                       </div>
                     ) : (
-                      <Card key={a.id} className="flex items-center gap-4 p-4">
-                        <span className="tabular text-xl font-extrabold">{clock(a.starts_at)}</span>
+                      <Card key={a.id} className="flex items-center gap-3 px-3 py-2.5">
+                        <span className="tabular shrink-0 text-base font-extrabold">{clock(a.starts_at)}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-bold">{a.customer_name}</p>
                           <p className="truncate text-sm text-muted">
                             {a.items.map((i) => i.description).join(', ')} · {money(a.total_cents)}
                           </p>
                         </div>
-                        <StatusBadge status={a.status} />
+                        <StatusDot status={a.status} />
                       </Card>
                     ),
                   )}
@@ -384,7 +381,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
       type="time"
       aria-label={label}
       disabled={!canEdit}
-      className="tabular h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+      className="tabular h-9 w-full min-w-0 rounded-lg bg-white px-1 text-sm ring-1 ring-line focus:ring-2 focus:ring-brand-500"
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -392,31 +389,31 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className="flex flex-col gap-4 p-4 sm:p-5">
-        <label className="flex cursor-pointer items-center gap-3 text-lg font-semibold">
+      <Card className="flex flex-col gap-3 p-4 sm:p-5">
+        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-lg font-semibold">
+          Agendamento liberado
           <input
             type="checkbox"
-            className="size-6 shrink-0 accent-brand-600"
+            className="size-7 shrink-0 accent-brand-600"
             disabled={!canEdit}
             checked={settings.online_enabled}
             onChange={(e) => setSettings({ ...settings, online_enabled: e.target.checked })}
           />
-          Clientes podem agendar pela página do lava-rápido
         </label>
-        <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-          <span className="font-semibold">Página para divulgar</span>
-          <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 break-all text-slate-700">{config.data.public_url}</span>
-            <Button
-              size="md"
-              variant="secondary"
-              className="shrink-0"
-              icon={<Copy className="size-4" />}
+        <div className="flex flex-col gap-1 rounded-xl bg-slate-50 py-1 pr-1 pl-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold">Página para divulgar</span>
+            <button
+              type="button"
+              className="grid size-11 shrink-0 place-items-center rounded-xl text-brand-700 hover:bg-white active:bg-white"
+              aria-label="Copiar endereço"
+              title="Copiar endereço"
               onClick={() => navigator.clipboard.writeText(config.data.public_url).then(() => toast.success('Endereço copiado.'))}
             >
-              Copiar
-            </Button>
+              <Copy className="size-5" />
+            </button>
           </div>
+          <span className="pr-2 pb-2 break-all text-slate-700">{config.data.public_url}</span>
         </div>
       </Card>
 
@@ -424,8 +421,8 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
         <SectionTitle>Regras</SectionTitle>
         <Card className="divide-y divide-line">
           {settingRows.map(([key, label, min, step]) => (
-            <label key={key} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
-              <span className="font-medium text-slate-700">{label}</span>
+            <label key={key} className="flex items-center justify-between gap-3 px-4 py-1.5 sm:px-5">
+              <span className="text-sm font-medium text-slate-700 sm:text-base">{label}</span>
               <input
                 type="number"
                 min={min}
@@ -434,7 +431,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
                 disabled={!canEdit}
                 value={settings[key] as number}
                 onChange={num(key)}
-                className="tabular h-11 w-20 shrink-0 rounded-lg bg-white px-2 text-center text-lg font-bold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+                className="tabular h-9 w-16 shrink-0 rounded-lg bg-white px-1 text-center text-base font-bold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
               />
             </label>
           ))}
@@ -454,7 +451,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
                   disabled={!canEdit}
                   onClick={() => setDay(d, h ? null : {})}
                   aria-pressed={!!h}
-                  className="flex min-h-14 w-full items-center gap-3 px-4 text-left sm:px-5"
+                  className="flex min-h-12 w-full items-center gap-3 px-4 text-left sm:px-5"
                 >
                   <span
                     className={clsx(
@@ -464,7 +461,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
                   >
                     {h && <Check className="size-5" strokeWidth={3} />}
                   </span>
-                  <span className={clsx('flex-1 text-lg font-semibold', !h && 'text-slate-400')}>{name}</span>
+                  <span className={clsx('flex-1 text-base font-semibold', !h && 'text-slate-400')}>{name}</span>
                   {h && (
                     <span className="tabular text-sm text-muted">
                       {h.opens} às {h.closes}
@@ -472,21 +469,21 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
                   )}
                 </button>
                 {h && (
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 pb-4 sm:grid-cols-4 sm:px-5">
-                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+                  <div className="grid grid-cols-4 gap-x-1.5 px-3 pb-3 sm:gap-x-3 sm:px-5">
+                    <label className="flex min-w-0 flex-col gap-0.5 text-xs font-semibold text-slate-500">
                       Abre
                       {time(h.opens, (v) => setDay(d, { opens: v }), `${name}: abre`)}
                     </label>
-                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+                    <label className="flex min-w-0 flex-col gap-0.5 text-xs font-semibold text-slate-500">
                       Fecha
                       {time(h.closes, (v) => setDay(d, { closes: v }), `${name}: fecha`)}
                     </label>
-                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
-                      Pausa (início)
+                    <label className="flex min-w-0 flex-col gap-0.5 text-xs font-semibold text-slate-500">
+                      Pausa de
                       {time(h.break_start, (v) => setDay(d, { break_start: v || null }), `${name}: início da pausa`)}
                     </label>
-                    <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
-                      Pausa (fim)
+                    <label className="flex min-w-0 flex-col gap-0.5 text-xs font-semibold text-slate-500">
+                      Pausa até
                       {time(h.break_end, (v) => setDay(d, { break_end: v || null }), `${name}: fim da pausa`)}
                     </label>
                   </div>

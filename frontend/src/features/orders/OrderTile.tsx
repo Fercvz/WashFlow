@@ -89,10 +89,13 @@ export function OrderTile({
           </div>
           <div className="flex items-center gap-3">
             <PlateBadge plate={order.plate} />
-            <p className="min-w-0 text-lg leading-tight font-bold">
-              {order.vehicle_model} <span className="font-medium text-muted">· {order.vehicle_color}</span>
-              <span className="block text-sm font-medium text-slate-400">OS {order.number}</span>
-            </p>
+            <div className="min-w-0 flex-1 leading-tight">
+              {/* Modelo e cor numa linha só, em letra menor, para não cortar. */}
+              <p className="truncate text-[15px] font-bold" title={`${order.vehicle_model} · ${order.vehicle_color}`}>
+                {order.vehicle_model} <span className="font-medium text-muted">· {order.vehicle_color}</span>
+              </p>
+              <p className="text-sm font-medium text-slate-400">OS {order.number}</p>
+            </div>
           </div>
         </Link>
         {onDragStart && (

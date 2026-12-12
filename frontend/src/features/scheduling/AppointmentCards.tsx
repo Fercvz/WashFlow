@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { CalendarCheck, CalendarX, Check, Clock, MessageCircle, UserX, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -7,7 +8,7 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, Field, PlateBadge } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { beep, STATUS_LABEL, useAppointmentActions, usePendingAppointments, type Appointment } from './api'
+import { beep, isoDay, STATUS_LABEL, useAppointmentActions, usePendingAppointments, type Appointment } from './api'
 
 const TONE = {
   requested: 'progress',
@@ -23,16 +24,40 @@ export function StatusBadge({ status }: { status: Appointment['status'] }) {
   return <Badge tone={TONE[status]}>{STATUS_LABEL[status]}</Badge>
 }
 
-function Summary({ a, withDate }: { a: Appointment; withDate?: boolean }) {
+const DOT = {
+  requested: 'bg-brand-500',
+  confirmed: 'bg-brand-500',
+  arrived: 'bg-emerald-500',
+  rejected: 'bg-red-500',
+  expired: 'bg-red-500',
+  cancelled: 'bg-red-500',
+  no_show: 'bg-red-500',
+} as const
+
+/** Bolinha no lugar do texto: verde = cliente veio, vermelha = não veio (ou cancelado). */
+export function StatusDot({ status }: { status: Appointment['status'] }) {
+  return (
+    <span className={clsx('size-3 shrink-0 rounded-full', DOT[status])} title={STATUS_LABEL[status]} role="img" aria-label={STATUS_LABEL[status]} />
+  )
+}
+
+function Summary({ a, withDate, compact }: { a: Appointment; withDate?: boolean; compact?: boolean }) {
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3">
-      <span className="tabular grid h-14 min-w-16 place-items-center rounded-xl bg-slate-100 px-2 text-xl font-extrabold">
+      <span
+        className={clsx(
+          'tabular grid shrink-0 place-items-center font-extrabold',
+          compact ? 'h-6 text-base' : 'h-14 min-w-16 rounded-xl bg-slate-100 px-2 text-xl',
+        )}
+      >
         {withDate ? dateTime(a.starts_at) : clock(a.starts_at)}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-lg font-bold">{a.customer_name}</p>
-        <p className="truncate text-slate-600">{a.items.map((i) => i.description).join(', ')} · {money(a.total_cents)}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+        <p className={clsx('truncate font-bold', !compact && 'text-lg')}>{a.customer_name}</p>
+        <p className={clsx('truncate', compact ? 'text-sm text-muted' : 'text-slate-600')}>
+          {a.items.map((i) => i.description).join(', ')} · {money(a.total_cents)}
+        </p>
+        <div className={clsx('mt-1 flex-wrap items-center gap-2 text-sm text-muted', compact ? 'hidden' : 'flex')}>
           {a.plate && <PlateBadge plate={a.plate} size="sm" />}
           {a.vehicle_model && <span>{a.vehicle_model}</span>}
           <span>{phoneBR(a.whatsapp)}</span>
@@ -111,7 +136,7 @@ export function RequestCard({ a, actor, onReject }: { a: Appointment; actor?: st
 }
 
 /** Agendamento confirmado de hoje: Chegou abre a entrada já preenchida. */
-export function TodayCard({ a, entryPath }: { a: Appointment; entryPath: string }) {
+export function TodayCard({ a, entryPath, compact }: { a: Appointment; entryPath: string; compact?: boolean }) {
   const navigate = useNavigate()
   const actions = useAppointmentActions()
   const toast = useToast()
@@ -124,16 +149,19 @@ export function TodayCard({ a, entryPath }: { a: Appointment; entryPath: string 
     }
   }
   return (
-    <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-      <Summary a={a} />
-      <div className="flex gap-2">
-        <Button size="lg" onClick={() => navigate(`${entryPath}?agendamento=${a.id}`)} icon={<CalendarCheck className="size-6" />}>
-          Chegou
-        </Button>
-        <Button size="lg" variant="secondary" loading={actions.noShow.isPending} onClick={noShow} icon={<UserX className="size-6" />}>
-          Não veio
-        </Button>
-      </div>
+    <Card className={clsx('flex flex-col sm:flex-row sm:items-center', compact ? 'gap-2 px-3 py-2.5' : 'gap-4 p-4')}>
+      <Summary a={a} compact={compact} />
+      {/* Na agenda (compacta), Chegou e Não veio só aparecem a partir do dia do agendamento. */}
+      {(!compact || isoDay(new Date(a.starts_at)) <= isoDay(new Date())) && (
+        <div className="flex gap-2">
+          <Button size={compact ? 'md' : 'lg'} onClick={() => navigate(`${entryPath}?agendamento=${a.id}`)} icon={<CalendarCheck className="size-6" />}>
+            Chegou
+          </Button>
+          <Button size={compact ? 'md' : 'lg'} variant="secondary" loading={actions.noShow.isPending} onClick={noShow} icon={<UserX className="size-6" />}>
+            Não veio
+          </Button>
+        </div>
+      )}
     </Card>
   )
 }

@@ -181,7 +181,7 @@ def test_admin_creates_shop_and_owner_logs_in() -> None:
     )
     assert res.status_code == 200, res.text
     catalog = owner.get("/api/catalog").json()
-    assert len(catalog["vehicle_types"]) == 5 and len(catalog["services"]) == 6
+    assert len(catalog["vehicle_types"]) == 5 and len(catalog["services"]) == 10
     assert owner.get("/api/scheduling/config").json()["hours"]
 
 

@@ -9,6 +9,7 @@ from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import Role
 from app.modules.customers.rules import normalize_whatsapp
 from app.modules.tenants.models import Tenant
+from app.modules.tenants.rules import instagram_handle
 
 router = APIRouter(prefix="/api/establishment", tags=["establishment"])
 
@@ -21,6 +22,7 @@ class EstablishmentOut(Schema):
     cnpj: str | None
     address: str | None
     google_review_url: str | None
+    instagram: str | None
     send_welcome_email: bool
 
 
@@ -30,6 +32,7 @@ class EstablishmentIn(Schema):
     cnpj: str | None = Field(default=None, max_length=18)
     address: str | None = Field(default=None, max_length=200)
     google_review_url: str | None = Field(default=None, max_length=300, pattern=r"^(https://.*)?$")
+    instagram: str | None = Field(default=None, max_length=100)
     send_welcome_email: bool = True
 
 
@@ -49,6 +52,7 @@ def update_establishment(body: EstablishmentIn, ctx: Ctx = Depends(require(Role.
     tenant.cnpj = (body.cnpj or "").strip().upper() or None
     tenant.address = body.address
     tenant.google_review_url = body.google_review_url or None
+    tenant.instagram = instagram_handle(body.instagram)
     tenant.send_welcome_email = body.send_welcome_email
     record(
         ctx.db,

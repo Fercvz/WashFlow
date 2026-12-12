@@ -56,6 +56,7 @@ from app.modules.service_orders.schemas import (
     ReadyOut,
 )
 from app.modules.tenants.models import Tenant
+from app.modules.tenants.rules import instagram_text
 
 
 def _now() -> datetime:
@@ -462,6 +463,7 @@ def thanks_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, st
             "modelo": order.vehicle_model,
             "lava-rápido": tenant.name,
             "avaliação": tenant.google_review_url,
+            "instagram": instagram_text(tenant.instagram),
             "link": portal.link_url(db, tenant, order.customer_id, base),
         },
     )

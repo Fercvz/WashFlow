@@ -30,6 +30,13 @@ describe('serviços na entrada', () => {
     expect(s).toEqual(['completa', 'motor', 'banco'])
     expect(toggleService(s, 'completa', services)).toEqual(['motor', 'banco'])
   })
+  it('lavagem de motor na categoria Lavagem soma com a lavagem escolhida', () => {
+    const list = [...services, { id: 'lav-motor', category: 'Lavagem', name: 'Lavagem de motor' }]
+    let s = toggleService(['simples'], 'lav-motor', list)
+    expect(s).toEqual(['simples', 'lav-motor'])
+    s = toggleService(s, 'completa', list)
+    expect(s).toEqual(['lav-motor', 'completa'])
+  })
 })
 
 describe('busca de marca, modelo e cor', () => {

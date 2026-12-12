@@ -28,7 +28,8 @@ DEFAULT_TEMPLATES: dict[str, str] = {
     ),
     THANKS: (
         "Obrigado pela preferência, {nome}! Foi um prazer cuidar do seu {modelo}.\n"
-        "Se puder, deixe sua avaliação no Google. Ajuda muito o {lava-rápido}: {avaliação}\n"
+        "⭐ Avalie o {lava-rápido} no Google: {avaliação}\n"
+        "📸 Siga no Instagram: {instagram}\n"
         "Suas lavagens e fotos ficam aqui: {link}"
     ),
     APPT_CONFIRMED: (
@@ -83,7 +84,7 @@ TEMPLATE_LABELS: dict[str, str] = {
 PLACEHOLDERS: dict[str, list[str]] = {
     READY: ["nome", "modelo", "placa", "lava-rápido", "valor", "link"],
     EXTRA: ["nome", "modelo", "placa", "serviço", "valor", "observação", "link"],
-    THANKS: ["nome", "modelo", "lava-rápido", "avaliação", "link"],
+    THANKS: ["nome", "modelo", "lava-rápido", "avaliação", "instagram", "link"],
     APPT_CONFIRMED: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],
     APPT_REJECTED: ["nome", "data", "hora", "motivo", "sugestão", "agendar"],
     APPT_REMINDER: ["nome", "lava-rápido", "data", "hora", "serviços", "link"],

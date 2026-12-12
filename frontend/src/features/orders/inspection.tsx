@@ -7,7 +7,7 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 
 export const DAMAGE_TYPES = ['Risco', 'Amassado', 'Trinca', 'Pintura queimada', 'Arranhão no para-choque', 'Roda raspada']
-export const BELONGINGS = ['Óculos', 'Celular', 'Documentos', 'Carteira', 'Cadeirinha', 'Som/eletrônico']
+export const BELONGINGS = ['Óculos', 'Celular', 'Documentos', 'Carteira', 'Cadeirinha', 'Eletrônicos']
 
 export type Captured = { blob: Blob; preview: string; angle: string; fileName: string; isVideo: boolean }
 
@@ -115,14 +115,15 @@ export function DamageSheet({ open, onClose, onSave }: { open: boolean; onClose:
         </Button>
       }
     >
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         {DAMAGE_TYPES.map((t) => (
           <button
             key={t}
             onClick={() => setType(t === type ? null : t)}
+            aria-pressed={t === type}
             className={clsx(
-              'h-12 rounded-xl px-4 font-semibold',
-              t === type ? 'bg-red-600 text-white' : 'bg-white ring-1 ring-line',
+              'flex h-12 min-w-0 items-center justify-center rounded-xl px-2 text-sm leading-tight font-semibold transition active:scale-[0.97]',
+              t === type ? 'bg-red-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
             )}
           >
             {t}
@@ -133,7 +134,7 @@ export function DamageSheet({ open, onClose, onSave }: { open: boolean; onClose:
         value={detail}
         onChange={(e) => setDetail(e.target.value)}
         placeholder="Detalhe (opcional): ex. porta do motorista"
-        className="mt-4 h-12 w-full rounded-xl px-4 ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+        className="mt-3 h-12 w-full rounded-xl px-4 ring-1 ring-line focus:ring-2 focus:ring-brand-500"
       />
     </Sheet>
   )

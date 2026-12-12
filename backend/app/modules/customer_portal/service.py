@@ -119,6 +119,7 @@ def view(db: Session, tenant: Tenant, customer: Customer) -> PortalOut:
             whatsapp=tenant.whatsapp,
             address=tenant.address,
             google_review_url=tenant.google_review_url,
+            instagram=tenant.instagram,
         ),
         profile=PortalProfile(
             name=customer.name,

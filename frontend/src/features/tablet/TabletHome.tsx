@@ -78,7 +78,8 @@ function Column({
         <h2 className="text-lg font-bold sm:text-xl">{title}</h2>
         {/* Contagem e Recolher juntos à direita, em letra pequena. */}
         <span className="tabular ml-auto grid min-w-7 place-items-center rounded-full bg-slate-200/70 px-2 text-sm font-bold text-slate-600">{count}</span>
-        <span className="flex items-center gap-0.5 text-sm font-semibold text-slate-500">
+        {/* Largura fixa: os números das três seções ficam alinhados. */}
+        <span className="flex w-[5.25rem] shrink-0 items-center justify-end gap-0.5 text-sm font-semibold text-slate-500">
           {collapsed ? 'Mostrar' : 'Recolher'}
           <ChevronDown className={clsx('size-4 transition', !collapsed && 'rotate-180')} />
         </span>
@@ -111,7 +112,6 @@ export function TabletHome() {
   })
 
   if (board.isLoading || !board.data) return <PageLoader />
-  const onYard = board.data.in_progress.length + board.data.ready.length
   const pick = (list: OrderCard[]) => list.filter((o) => matchesSearch(o, query))
   const in_progress = pick(board.data.in_progress)
   const ready = pick(board.data.ready)
@@ -139,9 +139,6 @@ export function TabletHome() {
   return (
     <div className="mx-auto max-w-[1400px] px-4 pt-5 pb-32 sm:px-5 lg:px-8">
       <div className="mb-3 flex flex-col gap-3 md:mb-5 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-          {onYard === 0 ? 'Pátio livre' : `${onYard} ${onYard === 1 ? 'carro' : 'carros'} no pátio`}
-        </h1>
         {/* Busca sempre à mostra, mesmo com o pátio livre (os retirados de hoje também contam). */}
         <div className="relative md:w-96">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-400" />

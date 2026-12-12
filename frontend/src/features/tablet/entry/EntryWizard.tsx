@@ -202,9 +202,6 @@ export function EntryWizard() {
             </Button>
           )}
           <div className={clsx('min-w-0 text-center', step === 0 ? 'flex-1' : 'hidden')}>
-            {step === 0 && missing.length > 0 && (draft.plate.length >= 7 || draft.noPlate) && (
-              <p className="text-sm leading-tight font-medium text-muted sm:text-base">Falta: {missing.join(', ')}</p>
-            )}
           </div>
           {step < 3 && (
             <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className={clsx('shrink-0 flex-row-reverse px-5 sm:px-6', step > 0 && 'flex-1')}>

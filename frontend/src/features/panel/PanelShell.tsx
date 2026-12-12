@@ -102,7 +102,7 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
           })}
         </ul>
         <div className="shrink-0 border-t border-line p-2">
-          <Link to="/patio" onClick={onClose} className="flex h-12 items-center gap-3 rounded-xl bg-slate-900 px-3 text-lg font-semibold text-white">
+          <Link to="/patio" onClick={onClose} className="flex h-12 items-center justify-center gap-3 rounded-xl bg-slate-900 px-3 text-lg font-semibold text-white">
             <MonitorSmartphone className="size-6" /> Abrir modo pátio
           </Link>
         </div>

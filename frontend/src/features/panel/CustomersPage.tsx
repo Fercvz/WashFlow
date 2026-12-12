@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, Mail, Phone, Plus, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Mail, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
@@ -32,10 +32,7 @@ const customerColumns: Column<CustomerRow>[] = [
     filter: { kind: 'text' },
     minWidth: 150,
     render: (c) => (
-      <span className="flex items-center gap-3 font-bold">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm text-brand-700">{c.name.slice(0, 1)}</span>
-        {c.name}
-      </span>
+      <span className="font-bold">{c.name}</span>
     ),
   },
   { key: 'whatsapp', title: 'WhatsApp', value: (c) => c.whatsapp, filter: { kind: 'text' }, minWidth: 124, render: (c) => <span className="whitespace-nowrap">{phoneBR(c.whatsapp)}</span> },
@@ -82,17 +79,15 @@ const customerColumns: Column<CustomerRow>[] = [
   },
 ]
 
-/** Cliente no celular: nome, WhatsApp, carros e números principais num cartão. */
+/** Cliente no celular: nome e números principais num cartão. */
 function CustomerCardRow({ c }: { c: CustomerRow }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{c.name.slice(0, 1)}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate font-bold">{c.name}</p>
           {c.stats.receivable_cents > 0 && <Badge tone="receivable">deve {money(c.stats.receivable_cents)}</Badge>}
         </div>
-        <p className="truncate text-sm text-slate-600">{phoneBR(c.whatsapp)}</p>
         <p className="text-sm text-muted">
           {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · {money(c.stats.total_spent_cents)}
         </p>
@@ -163,24 +158,32 @@ export function CustomerPage() {
       {/* Uma coluna só, na ordem do dia a dia: dados e números, carros, histórico, link e LGPD. */}
       <div className="flex flex-col gap-5">
         <Card className="p-4 sm:p-6">
-          <div className="flex items-center gap-4">
-            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-600 text-2xl font-bold text-white">{c.name.slice(0, 1)}</span>
-            <div className="min-w-0">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-extrabold break-words">{c.name}</h1>
               <p className="text-muted">Cliente desde {dateBR(c.created_at)}</p>
             </div>
+            {!editing && (
+              <button
+                onClick={() => setEditing(true)}
+                className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50 active:bg-slate-100"
+                aria-label="Editar dados"
+                title="Editar dados"
+              >
+                <Pencil className="size-5" />
+              </button>
+            )}
           </div>
           {editing ? (
             <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />
           ) : (
             <>
-              <ul className="mt-5 flex flex-col gap-2.5 text-[15px]">
+              <ul className="mt-3 flex flex-col gap-1 text-[15px]">
                 <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
                 <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email}</span></li>
                 <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}</li>
                 <li className="text-muted">CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
               </ul>
-              <Button variant="secondary" className="mt-5" onClick={() => setEditing(true)}>Editar dados</Button>
             </>
           )}
         </Card>

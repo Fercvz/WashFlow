@@ -16,6 +16,7 @@ from app.modules.scheduling import rules as ag
 from app.modules.scheduling.rules import AppointmentStatus, DayHours
 from app.modules.service_orders import rules as o
 from app.modules.service_orders.models import OrderStatus, PaymentMethod, PaymentStatus
+from app.modules.tenants.rules import instagram_handle, instagram_text
 
 
 @pytest.mark.parametrize(
@@ -510,3 +511,25 @@ def test_report_text_fits_its_column() -> None:
     lines = wrap(pdf, "palavra " * 40, "Helvetica", 12, 150)
     assert len(lines) > 1
     assert all(pdf.stringWidth(line, "Helvetica", 12) <= 150 for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("raw", "handle"),
+    [
+        ("@gwlavacar.londrina", "gwlavacar.londrina"),
+        ("gwlavacar.londrina", "gwlavacar.londrina"),
+        ("https://www.instagram.com/gwlavacar.londrina/", "gwlavacar.londrina"),
+        ("instagram.com/GW_Lava?igsh=abc", "gw_lava"),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_instagram_handle(raw: str | None, handle: str | None) -> None:
+    assert instagram_handle(raw) == handle
+
+
+def test_instagram_handle_rejects_invalid_and_text_shows_at_and_address() -> None:
+    with pytest.raises(DomainError):
+        instagram_handle("meu perfil")
+    assert instagram_text("gw") == "@gw (instagram.com/gw)"
+    assert instagram_text(None) is None

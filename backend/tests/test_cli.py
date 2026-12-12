@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 
 from app import cli
 from app.core.db import SessionLocal, set_tenant
-from app.modules.catalog.models import Service
+from app.modules.catalog.models import Service, ServicePrice, VehicleType
 from app.modules.scheduling.models import BusinessHours, SchedulingSettings
 from app.modules.tenants.models import Tenant
 from app.modules.tenants.service import create_tenant
@@ -68,3 +68,43 @@ def test_add_starter_keeps_existing_schedule_rules() -> None:
         )
     cli._add_starter("dono-regras@x.com")
     assert _counts("lava-regras")[1:] == (6, 1)
+
+
+def test_update_services_creates_and_updates_by_name() -> None:
+    with SessionLocal.begin() as db:
+        create_tenant(
+            db,
+            name="Lava Servicos",
+            owner_name="Dono",
+            owner_email="dono-servicos@x.com",
+            owner_password="senha-forte-123",
+        )
+    with SessionLocal.begin() as db:
+        tenant_id = db.scalar(select(Tenant.id).where(Tenant.slug == "lava-servicos"))
+        assert tenant_id is not None
+        set_tenant(db, tenant_id)
+        db.add(Service(name="Lavagem simples", category="Outros", estimated_minutes=10))
+        db.add(Service(name="Ducha", category="Lavagem"))
+
+    cli._update_services("dono-servicos@x.com")
+    cli._update_services("dono-servicos@x.com")  # rodar de novo não duplica
+
+    with SessionLocal.begin() as db:
+        set_tenant(db, tenant_id)
+        services = {s.name: s for s in db.scalars(select(Service))}
+        assert len(services) == 11  # 10 da lista + a Ducha, que ficou como estava
+        simples = services["Lavagem simples"]
+        assert simples.category == "Lavagem" and simples.description
+        prices = {
+            t.name: p.price_cents
+            for p, t in db.execute(
+                select(ServicePrice, VehicleType)
+                .join(VehicleType, VehicleType.id == ServicePrice.vehicle_type_id)
+                .where(ServicePrice.service_id == simples.id)
+            ).all()
+        }
+        assert set(prices.values()) == {3000} and "Moto" in prices
+        vidros = services["Cristalização de vidros"]
+        n_vidros = db.scalar(select(func.count()).where(ServicePrice.service_id == vidros.id))
+        assert n_vidros == 4  # moto fica de fora
+        assert services["Ducha"].category == "Lavagem"

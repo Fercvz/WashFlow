@@ -1,13 +1,11 @@
-import { createElement, useState } from 'react'
-import { Heart } from 'lucide-react'
+import { useState } from 'react'
 import type { OrderCard, PaymentMethod } from '@/api/client'
-import { PAYMENT_LABELS } from '@/lib/format'
 import { useToast } from '@/shared/ui/Toast'
 import { messages, openWhatsApp, useOrderActions } from './api'
 
 type Target = Pick<OrderCard, 'id' | 'number' | 'plate' | 'total_cents' | 'version'>
 
-/** Pronto e pago com um toque, e "Desfazer" no aviso em vez de "Tem certeza?". */
+/** Pronto e pago com um toque, sem "Tem certeza?". Pronto tem "Desfazer" no aviso; o pagamento se corrige na OS pelo painel. */
 export function useQuickActions() {
   const actions = useOrderActions()
   const toast = useToast()
@@ -34,15 +32,10 @@ export function useQuickActions() {
     if (!paying) return
     const o = paying
     try {
-      const order = await actions.pay.mutateAsync({ id: o.id, version: o.version, method, benefit })
+      await actions.pay.mutateAsync({ id: o.id, version: o.version, method, benefit })
       setPaying(null)
-      const label = method === 'later' ? 'ficou em A receber' : `paga no ${PAYMENT_LABELS[method]}`
-      toast.success(
-        `OS ${o.number} ${label}.`,
-        () => actions.undoPay.mutate({ id: o.id, version: order.version }, { onError: (e) => toast.error(e.message) }),
-        { label: 'Agradecer', icon: createElement(Heart, { className: 'size-5' }), onClick: () => thank(o.id) },
-        `order:${o.id}`,
-      )
+      // Sem aviso depois do pagamento (pedido do Fernando): o cartão já muda para Pago/A receber.
+      // Para corrigir, o painel tem "Corrigir pagamento" na OS.
     } catch (e) {
       toast.error((e as Error).message)
     }

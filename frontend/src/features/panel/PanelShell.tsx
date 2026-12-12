@@ -27,27 +27,42 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
-  if (!open) return null
+  // Mantém o menu montado durante a animação de saída.
+  const [visible, setVisible] = useState(open)
+  useEffect(() => {
+    if (open) setVisible(true)
+  }, [open])
+  if (!open && !visible) return null
   const aba = new URLSearchParams(search).get('aba')
 
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
-      <button className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} aria-label="Fechar menu" />
-      <nav className="absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-float animate-up">
+    <div className={clsx('fixed inset-0 z-50', !open && 'pointer-events-none')} role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={!open}>
+      <button
+        className={clsx('absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]', open ? 'animate-fade-in' : 'animate-fade-out')}
+        onClick={onClose}
+        aria-label="Fechar menu"
+      />
+      <nav
+        onAnimationEnd={() => !open && setVisible(false)}
+        className={clsx(
+          'absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col overflow-y-auto bg-white pb-[env(safe-area-inset-bottom)] shadow-float',
+          open ? 'animate-drawer-in' : 'animate-drawer-out',
+        )}
+      >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4">
           <Logo />
           <button onClick={onClose} className="grid size-11 place-items-center rounded-xl text-slate-500" aria-label="Fechar menu">
             <X className="size-6" />
           </button>
         </div>
-        <ul className="flex flex-col gap-1 p-3">
+        <ul className="flex flex-col gap-0.5 p-2">
           {nav.map((section) => {
             const Icon = section.icon
             const isActive = active?.to === section.to
             const hasTabs = (section.tabs?.length ?? 0) > 1
             const isOpen = expanded === section.to
             const rowClass = clsx(
-              'flex h-14 w-full items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold',
+              'flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-lg font-semibold',
               isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-700 active:bg-slate-50',
             )
             return (
@@ -63,7 +78,7 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
                   </Link>
                 )}
                 {hasTabs && isOpen && (
-                  <ul className="mt-1 mb-2 ml-6 flex flex-col gap-0.5 border-l-2 border-line pl-3">
+                  <ul className="mb-1 ml-6 flex flex-col border-l-2 border-line pl-3">
                     {section.tabs!.map((t) => {
                       const on = isActive && currentTab(section.tabs!, aba).slug === t.slug
                       return (
@@ -72,7 +87,7 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
                             to={tabHref(section, t)}
                             onClick={onClose}
                             className={clsx(
-                              'flex h-12 items-center rounded-lg px-3 text-base font-medium',
+                              'flex h-10 items-center rounded-lg px-3 text-base font-medium',
                               on ? 'bg-slate-900 font-semibold text-white' : 'text-slate-600 active:bg-slate-50',
                             )}
                           >
@@ -87,11 +102,11 @@ function MobileMenu({ nav, open, onClose }: { nav: NavSection[]; open: boolean; 
             )
           })}
         </ul>
-        <div className="mt-auto flex flex-col gap-3 border-t border-line p-3">
-          <Link to="/patio" onClick={onClose} className="flex h-14 items-center gap-3 rounded-xl bg-slate-900 px-3 text-lg font-semibold text-white">
+        <div className="mt-auto flex flex-col gap-2 border-t border-line p-2">
+          <Link to="/patio" onClick={onClose} className="flex h-12 items-center gap-3 rounded-xl bg-slate-900 px-3 text-lg font-semibold text-white">
             <MonitorSmartphone className="size-6" /> Abrir modo pátio
           </Link>
-          <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+          <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-2">
             <span className="grid size-10 place-items-center rounded-full bg-brand-600 font-bold text-white">{me?.name.slice(0, 1)}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold">{me?.name}</p>
@@ -127,7 +142,8 @@ export function PanelShell() {
             aria-expanded={menuOpen}
           >
             <Menu className="size-6 shrink-0" />
-            <span className="truncate text-lg">{active?.label ?? 'Menu'}</span>
+            {/* Na tela inicial (Hoje) o ☰ fica sozinho: a saudação já diz onde a pessoa está. */}
+            {!active?.end && <span className="truncate text-lg">{active?.label ?? 'Menu'}</span>}
           </button>
           <span className="hidden truncate text-sm font-semibold text-slate-400 md:block">· {me?.tenant.name}</span>
           <div className="ml-auto flex items-center gap-1">

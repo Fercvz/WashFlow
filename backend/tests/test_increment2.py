@@ -360,6 +360,24 @@ def test_thanks_message_after_payment_with_google_review(shop: Shop) -> None:
     owner.put("/api/establishment", json={**est, "google_review_url": ""})
     msg = tablet.get(f"/api/orders/{paid['id']}/thanks-message").json()["message"]
     assert "Google" not in msg
+    assert "Instagram" not in msg  # sem Instagram cadastrado, a linha também some
+
+
+def test_thanks_message_with_instagram(shop: Shop) -> None:
+    owner = login(shop.owner_email)
+    est = owner.get("/api/establishment").json()
+    res = owner.put(
+        "/api/establishment",
+        json={**est, "instagram": "https://www.instagram.com/GWlavacar.londrina/"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["instagram"] == "gwlavacar.londrina"
+    bad = owner.put("/api/establishment", json={**est, "instagram": "nome com espaço"})
+    assert bad.status_code == 400
+    tablet = login(shop.tablet_email)
+    paid = _pay(tablet, _ready(tablet, _order(tablet, shop))["order"])
+    msg = tablet.get(f"/api/orders/{paid['id']}/thanks-message").json()["message"]
+    assert "Siga no Instagram: @gwlavacar.londrina (instagram.com/gwlavacar.londrina)" in msg
 
 
 def test_new_templates_are_listed_and_editable(shop: Shop) -> None:

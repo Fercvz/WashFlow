@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Check, Clock3, Lightbulb, Minus, Plus } from 'lucide-react'
+import { Check, Lightbulb, Minus, Plus } from 'lucide-react'
 import type { Catalog, VehicleCard } from '@/api/client'
 import { money } from '@/lib/format'
 import { isSingleChoice } from './draft'
@@ -62,16 +62,11 @@ export function StepServices({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-base leading-tight font-bold">{s.name}</span>
-                      <span className={clsx('flex flex-wrap items-center gap-x-2 text-xs', on ? 'text-white/80' : 'text-muted')}>
-                        <span className="flex items-center gap-1">
-                          <Clock3 className="size-3.5" /> {s.estimated_minutes} min
+                      {days != null && (
+                        <span className={clsx('flex items-center gap-1 text-xs font-semibold', on ? 'text-amber-200' : 'text-amber-700')}>
+                          <Lightbulb className="size-3.5" /> última há {days} dias
                         </span>
-                        {days != null && (
-                          <span className={clsx('flex items-center gap-1 font-semibold', on ? 'text-amber-200' : 'text-amber-700')}>
-                            <Lightbulb className="size-3.5" /> última há {days} dias
-                          </span>
-                        )}
-                      </span>
+                      )}
                     </span>
                     <span className="tabular shrink-0 text-lg font-extrabold">{money(s.prices[vehicleTypeId] ?? 0)}</span>
                   </button>

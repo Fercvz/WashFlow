@@ -17,7 +17,6 @@ import { StepPlate } from './StepPlate'
 import { StepServices } from './StepServices'
 
 const STEPS = ['Placa', 'Serviços', 'Fotos', 'Quem atende']
-const COLORS = ['bg-sky-500', 'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-teal-500', 'bg-indigo-500']
 
 /** Entrada do carro em 4 telas. O último toque (quem atende) já salva a OS. */
 export function EntryWizard() {
@@ -150,6 +149,13 @@ export function EntryWizard() {
             <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}
           </p>
         )}
+        {step >= 1 && (
+          // O total fica na tela (não no rodapé), para nunca ser cortado.
+          <div className="mb-4 flex items-baseline justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-900/[0.04]">
+            <span className="text-lg font-semibold text-slate-600">Total</span>
+            <span className="tabular text-2xl font-extrabold sm:text-3xl">{money(total)}</span>
+          </div>
+        )}
         {step === 0 && <StepPlate draft={draft} set={set} types={catalog.data.vehicle_types} />}
         {step === 1 && (
           <StepServices
@@ -166,18 +172,14 @@ export function EntryWizard() {
         {step === 3 && (
           <div className="mx-auto max-w-3xl">
             <h2 className="text-center text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
-            <p className="mt-2 text-center text-lg text-muted">Toque no seu nome para abrir a OS.</p>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4">
-              {(employees.data ?? []).map((e, i) => (
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+              {(employees.data ?? []).map((e) => (
                 <button
                   key={e.id}
                   onClick={() => submit(e.id)}
                   disabled={actions.create.isPending}
-                  className="flex h-32 flex-col items-center justify-center gap-3 rounded-3xl px-2 text-center sm:h-36 bg-white text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50"
+                  className="flex min-h-20 items-center justify-center rounded-3xl bg-white px-3 py-3 text-center text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.97] disabled:opacity-50 sm:min-h-24"
                 >
-                  <span className={clsx('grid size-16 place-items-center rounded-full text-2xl text-white', COLORS[i % COLORS.length])}>
-                    {e.name.slice(0, 1).toUpperCase()}
-                  </span>
                   {e.name}
                 </button>
               ))}
@@ -201,12 +203,6 @@ export function EntryWizard() {
           <div className="min-w-0 flex-1 text-center">
             {step === 0 && missing.length > 0 && (draft.plate.length >= 7 || draft.noPlate) && (
               <p className="text-sm leading-tight font-medium text-muted sm:text-base">Falta: {missing.join(', ')}</p>
-            )}
-            {step >= 1 && (
-              <p className="flex flex-col leading-tight sm:block">
-                <span className="text-sm text-muted sm:text-lg sm:text-ink">Total</span>
-                <span className="tabular text-2xl font-extrabold sm:ml-2 sm:text-3xl">{money(total)}</span>
-              </p>
             )}
           </div>
           {step < 3 && (

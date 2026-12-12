@@ -101,14 +101,19 @@ const norm = (s: string) =>
 
 export const isSingleChoice = (category: string) => SINGLE_CHOICE.includes(norm(category))
 
+type ServiceRef = { id: string; category: string; name?: string }
+
+/** Lavagem de motor fica na categoria Lavagem, mas é outra parte do carro: soma com a lavagem. */
+const isExclusive = (s: ServiceRef) => isSingleChoice(s.category) && !norm(s.name ?? '').includes('motor')
+
 /**
  * Marca ou desmarca um serviço. Em "Lavagem" e "Acabamento", escolher um troca o que estava
- * marcado na mesma categoria; nas outras categorias dá para somar vários.
+ * marcado na mesma categoria (menos a lavagem de motor, que soma); nas outras dá para somar vários.
  */
-export function toggleService(selected: string[], id: string, services: { id: string; category: string }[]): string[] {
+export function toggleService(selected: string[], id: string, services: ServiceRef[]): string[] {
   if (selected.includes(id)) return selected.filter((s) => s !== id)
-  const category = services.find((s) => s.id === id)?.category ?? ''
-  if (!isSingleChoice(category)) return [...selected, id]
-  const sameCategory = new Set(services.filter((s) => norm(s.category) === norm(category)).map((s) => s.id))
-  return [...selected.filter((s) => !sameCategory.has(s)), id]
+  const service = services.find((s) => s.id === id)
+  if (!service || !isExclusive(service)) return [...selected, id]
+  const rivals = new Set(services.filter((s) => norm(s.category) === norm(service.category) && isExclusive(s)).map((s) => s.id))
+  return [...selected.filter((s) => !rivals.has(s)), id]
 }

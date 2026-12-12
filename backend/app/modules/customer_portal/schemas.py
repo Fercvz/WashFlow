@@ -19,6 +19,7 @@ class PortalShop(Schema):
     whatsapp: str | None
     address: str | None
     google_review_url: str | None
+    instagram: str | None
 
 
 class PortalProfile(Schema):

@@ -341,10 +341,11 @@ function ShopForm({ initial }: { initial: Establishment }) {
     cnpj: initial.cnpj ?? '',
     address: initial.address ?? '',
     google_review_url: initial.google_review_url ?? '',
+    instagram: initial.instagram ? `@${initial.instagram}` : '',
     send_welcome_email: initial.send_welcome_email,
   })
   const save = useSave(
-    () => unwrap(api.PUT('/api/establishment', { body: { ...v, whatsapp: v.whatsapp || null, cnpj: v.cnpj || null, address: v.address || null, google_review_url: v.google_review_url || null } })),
+    () => unwrap(api.PUT('/api/establishment', { body: { ...v, whatsapp: v.whatsapp || null, cnpj: v.cnpj || null, address: v.address || null, google_review_url: v.google_review_url || null, instagram: v.instagram || null } })),
     ['establishment'],
   )
   return (
@@ -360,6 +361,14 @@ function ShopForm({ initial }: { initial: Establishment }) {
         hint="Vai na mensagem de agradecimento e na página do cliente. Começa com https://"
         value={v.google_review_url}
         onChange={(e) => setV({ ...v, google_review_url: e.target.value })}
+      />
+      <Field
+        label="Instagram"
+        hint="Vai na mensagem de agradecimento e na página do cliente. Ex.: @gwlavacar.londrina"
+        placeholder="@seuperfil"
+        autoCapitalize="none"
+        value={v.instagram}
+        onChange={(e) => setV({ ...v, instagram: e.target.value })}
       />
       <label className="flex min-h-12 items-center gap-3 font-medium">
         <input

@@ -110,7 +110,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-xl font-extrabold sm:text-2xl">
+            <p className="mt-1 truncate text-lg font-extrabold sm:text-2xl">
               {o.vehicle_model} <span className="font-semibold text-muted">· {o.vehicle_color}</span>
             </p>
             <div className="mt-1 flex flex-col gap-0.5 text-slate-600 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">

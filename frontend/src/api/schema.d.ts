@@ -2736,6 +2736,8 @@ export interface components {
             address?: string | null;
             /** Google Review Url */
             google_review_url?: string | null;
+            /** Instagram */
+            instagram?: string | null;
             /**
              * Send Welcome Email
              * @default true
@@ -2761,6 +2763,8 @@ export interface components {
             address: string | null;
             /** Google Review Url */
             google_review_url: string | null;
+            /** Instagram */
+            instagram: string | null;
             /** Send Welcome Email */
             send_welcome_email: boolean;
         };
@@ -3576,6 +3580,8 @@ export interface components {
             address: string | null;
             /** Google Review Url */
             google_review_url: string | null;
+            /** Instagram */
+            instagram: string | null;
         };
         /** PortalVehicle */
         PortalVehicle: {

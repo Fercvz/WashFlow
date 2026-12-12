@@ -32,7 +32,7 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
       onClick={onSelect}
       disabled={open}
       className={clsx(
-        'flex w-full flex-col gap-3 rounded-2xl bg-white p-4 text-left ring-2 transition animate-pop',
+        'flex w-full min-w-0 flex-col gap-3 rounded-2xl bg-white p-4 text-left ring-2 ring-inset transition animate-pop',
         selected ? 'ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
         open && 'opacity-70',
       )}
@@ -47,7 +47,7 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
             <User className="size-4 shrink-0" /> <span className="truncate">{card.customer_name}</span>
           </p>
         </div>
-        {selected && <BadgeCheck className="size-8 text-brand-600" />}
+        {selected && <BadgeCheck className="size-8 shrink-0 text-brand-600" />}
       </div>
       <div className="flex flex-wrap gap-2 text-sm font-semibold">
         {open ? (
@@ -100,35 +100,34 @@ export function StepPlate({
   const setCustomer = (p: Partial<Draft['customer']>) => set((d) => ({ ...d, customer: { ...d.customer, ...p } }))
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8">
-      <div className="flex flex-col gap-5">
-        <label className="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-card focus-within:ring-2 focus-within:ring-brand-500 sm:p-5">
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold text-muted">Placa</span>
-            {draft.noPlate ? (
-              <span className="font-mono text-4xl font-bold tracking-[0.12em] sm:text-5xl">SEM PLACA</span>
-            ) : (
-              <input
-                autoFocus
-                value={plate}
-                onChange={(e) => set((d) => ({ ...d, plate: cleanPlate(e.target.value) }))}
-                placeholder="ABC1D23"
-                aria-label="Placa"
-                autoCapitalize="characters"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-                maxLength={8}
-                className="tabular w-full min-w-0 bg-transparent font-mono text-4xl font-bold tracking-[0.12em] uppercase placeholder:text-slate-300 sm:text-5xl sm:tracking-[0.18em]"
-              />
-            )}
-          </span>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* Campo no formato da placa Mercosul: dá para ver na hora o que foi digitado. */}
+        <label className="relative block overflow-hidden rounded-2xl bg-white shadow-card ring-2 ring-slate-800 focus-within:ring-[3px] focus-within:ring-brand-500">
+          <span className="flex h-7 items-center justify-center bg-[#1E40AF] text-xs font-bold tracking-[0.35em] text-white">BRASIL</span>
+          {draft.noPlate ? (
+            <span className="flex h-20 items-center justify-center font-mono text-3xl font-bold tracking-[0.12em] sm:h-24 sm:text-4xl">SEM PLACA</span>
+          ) : (
+            <input
+              autoFocus
+              value={plate}
+              onChange={(e) => set((d) => ({ ...d, plate: cleanPlate(e.target.value) }))}
+              placeholder="ABC1D23"
+              aria-label="Placa"
+              autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              maxLength={8}
+              className="tabular block h-20 w-full min-w-0 bg-transparent px-14 text-center font-mono text-4xl font-bold tracking-[0.12em] uppercase placeholder:text-slate-300 sm:h-24 sm:text-5xl sm:tracking-[0.18em]"
+            />
+          )}
           {(plate || draft.noPlate) && (
             <button
               type="button"
               onClick={() => set((d) => ({ ...d, plate: '', noPlate: false, card: null }))}
-              className="grid size-12 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500"
+              className="absolute right-3 bottom-4 grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500 sm:bottom-6"
               aria-label="Limpar placa"
             >
               <X className="size-6" />
@@ -138,29 +137,20 @@ export function StepPlate({
         <button
           onClick={() => set((d) => ({ ...d, noPlate: !d.noPlate, plate: '', card: null }))}
           className={clsx(
-            'flex h-12 items-center justify-center gap-2 rounded-xl text-base font-semibold',
-            draft.noPlate ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200' : 'text-slate-500',
+            'flex h-14 items-center justify-center gap-2 rounded-xl text-base font-semibold transition active:scale-[0.98]',
+            draft.noPlate ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-300' : 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-300',
           )}
         >
           <CarFront className="size-5" /> {draft.noPlate ? 'Voltar a digitar a placa' : 'Carro sem placa (zero km)'}
         </button>
       </div>
 
-      <div className="flex flex-col gap-4">
-        {!draft.noPlate && plate.length < 3 && (
-          <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 p-6 text-center text-lg text-slate-400 lg:min-h-48">
-            <CarFront className="size-10" />
-            Digite a placa. A partir da 3ª letra o sistema procura o carro.
-          </div>
-        )}
+      <div className="flex min-w-0 flex-col gap-4">
         {!draft.noPlate &&
           plate.length >= 3 &&
           matches.map((m) => (
             <KnownCar key={m.vehicle.id} card={m} selected={draft.card?.vehicle.id === m.vehicle.id} onSelect={() => set((d) => ({ ...d, card: m }))} />
           ))}
-        {!draft.noPlate && !draft.card && matches.length > 0 && !exact && (
-          <p className="px-1 text-base font-medium text-muted">Toque no carro para escolher, ou termine de digitar a placa.</p>
-        )}
         {!draft.noPlate && plate.length >= 3 && !isNew && matches.length === 0 && !lookup.isFetching && (
           <p className="rounded-2xl bg-white p-5 text-lg text-muted shadow-sm">Nenhum carro com essa placa ainda. Termine de digitar.</p>
         )}

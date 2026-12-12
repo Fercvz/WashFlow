@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Car, Check, ChevronDown, Gift, MapPin, MessageCircle, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
+import { Car, Check, ChevronDown, Gift, Instagram, MapPin, MessageCircle, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, unwrap, type Portal, type PortalExtra, type PortalOrder } from '@/api/client'
@@ -100,6 +100,17 @@ export function PortalPage() {
               </Button>
             </a>
           </Card>
+        )}
+
+        {p.shop.instagram && (
+          <a
+            href={`https://www.instagram.com/${p.shop.instagram}/`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-lg font-bold text-pink-700 shadow-card"
+          >
+            <Instagram className="size-6" /> Siga @{p.shop.instagram}
+          </a>
         )}
 
         <ProfileCard portal={p} slug={slug} token={token} onDone={set} />

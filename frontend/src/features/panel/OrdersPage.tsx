@@ -85,11 +85,14 @@ const columns: Column<OrderCard>[] = [
 function OrderCardRow({ o }: { o: OrderCard }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
         <PlateBadge plate={o.plate} size="sm" />
-        <span className="min-w-0 flex-1 truncate font-bold">{o.vehicle_model}</span>
         <span className="tabular shrink-0 font-extrabold">{money(o.total_cents)}</span>
       </div>
+      {/* O carro fica sozinho na linha para o nome não ser cortado. */}
+      <p className="font-bold">
+        {o.vehicle_model} {o.vehicle_color && <span className="font-medium text-muted">· {o.vehicle_color}</span>}
+      </p>
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="min-w-0 truncate text-slate-600">
           OS {o.number} · {o.customer_name}

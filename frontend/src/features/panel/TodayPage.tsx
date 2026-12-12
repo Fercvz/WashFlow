@@ -64,12 +64,7 @@ export function TodayPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Olá, {me?.name.split(' ')[0]}</h1>
-        <p className="pb-1 font-medium text-muted first-letter:uppercase">
-          {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
-        </p>
-      </div>
+      <h1 className="mb-6 text-2xl font-extrabold tracking-tight lg:text-3xl">Olá, {me?.name.split(' ')[0]}</h1>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Faturamento hoje" value={money(d.revenue_today_cents)} sub={`${money(d.revenue_month_cents)} no mês`} icon={<TrendingUp className="size-5" />} tone="bg-emerald-50 text-ready" />

@@ -16,5 +16,7 @@ class Tenant(IdMixin, TimestampMixin, Base):
     address: Mapped[str | None] = mapped_column(String(200))
     timezone: Mapped[str] = mapped_column(String(40), default="America/Sao_Paulo")
     google_review_url: Mapped[str | None] = mapped_column(String(300))
+    # Perfil do Instagram, sem o @ (ex.: gwlavacar.londrina).
+    instagram: Mapped[str | None] = mapped_column(String(30))
     # E-mail de boas-vindas com o link pessoal para cada cliente novo.
     send_welcome_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())

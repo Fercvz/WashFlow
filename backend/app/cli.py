@@ -2,6 +2,7 @@
 
 uv run python -m app.cli create-tenant "Nome do Lava-Rápido" "Nome do dono" dono@email.com SENHA
 uv run python -m app.cli add-starter dono@email.com   # serviços e horário comuns, se faltarem
+uv run python -m app.cli update-services dono@email.com   # lista de serviços padrão (pelo nome)
 uv run python -m app.cli seed-demo     # lava-rápido de demonstração com dados fictícios
 uv run python -m app.cli vapid-keys    # chaves das notificações push (vão no .env)
 uv run python -m app.cli secret-key    # chave secreta do servidor (vai no .env)
@@ -44,7 +45,7 @@ from app.modules.service_orders.models import (
 )
 from app.modules.tenants.models import Tenant
 from app.modules.tenants.service import create_tenant
-from app.modules.tenants.starter import add_starter_catalog, add_starter_hours
+from app.modules.tenants.starter import add_starter_catalog, add_starter_hours, update_services
 
 DEMO_PASSWORD = "washflow123"
 
@@ -99,6 +100,18 @@ def _add_starter(email: str) -> None:
             print("Horário de funcionamento adicionado.")
         else:
             print("Já tem horário cadastrado (mantido).")
+
+
+def _update_services(email: str) -> None:
+    """Cadastra (ou atualiza pelo nome) a lista de serviços padrão, com preço e descrição."""
+    with SessionLocal.begin() as db:
+        tenant_id = db.scalar(select(User.tenant_id).where(User.email == email.strip().lower()))
+        if tenant_id is None:
+            print("Nenhum login com esse e-mail.")
+            return
+        set_tenant(db, tenant_id)
+        created, updated = update_services(db)
+        print(f"Serviços: {created} cadastrados, {updated} atualizados. Os outros ficaram iguais.")
 
 
 def _seed_demo() -> None:
@@ -305,6 +318,8 @@ def main() -> None:
         _create(args)
     elif command == "add-starter" and len(args) == 1:
         _add_starter(args[0])
+    elif command == "update-services" and len(args) == 1:
+        _update_services(args[0])
     elif command == "seed-demo":
         _seed_demo()
     elif command == "vapid-keys":

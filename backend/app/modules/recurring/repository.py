@@ -61,6 +61,19 @@ def active_subscription_for_vehicle(db: Session, vehicle_id: uuid.UUID) -> Subsc
     )
 
 
+def active_subscription_for_customer(db: Session, customer_id: uuid.UUID) -> Subscription | None:
+    """A assinatura ativa mais recente do cliente (qualquer carro)."""
+    return db.scalar(
+        select(Subscription)
+        .where(
+            Subscription.customer_id == customer_id,
+            Subscription.status == SubscriptionStatus.ACTIVE,
+        )
+        .order_by(Subscription.created_at.desc())
+        .limit(1)
+    )
+
+
 def subscriptions(db: Session, active_only: bool = True) -> list[Subscription]:
     q = select(Subscription).order_by(Subscription.created_at.desc())
     if active_only:

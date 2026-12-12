@@ -47,10 +47,34 @@ export function EmptyState({ icon, title, text, action }: { icon: ReactNode; tit
   )
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string | null; big?: boolean }
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  hint?: string
+  error?: string | null
+  big?: boolean
+  /** Rótulo e campo na mesma linha (o campo fica à direita, com largura fixa). */
+  inline?: boolean
+}
 
-export function Field({ label, hint, error, big, className, id, ...rest }: FieldProps) {
+export function Field({ label, hint, error, big, inline, className, id, ...rest }: FieldProps) {
   const inputId = id ?? `f-${label.replace(/\s+/g, '-').toLowerCase()}`
+  if (inline)
+    return (
+      <label htmlFor={inputId} className={clsx('flex items-center gap-3', className)}>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-slate-700">
+          {label}
+          {hint && <span className="ml-1.5 font-normal text-muted">{hint}</span>}
+        </span>
+        <input
+          id={inputId}
+          {...rest}
+          className={clsx(
+            'h-11 w-32 shrink-0 rounded-xl bg-white px-3 text-right text-base ring-1 ring-line transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500',
+            error && 'ring-2 ring-red-400',
+          )}
+        />
+      </label>
+    )
   return (
     <label htmlFor={inputId} className={clsx('flex flex-col gap-1.5', className)}>
       <span className="text-sm font-semibold text-slate-700">{label}</span>

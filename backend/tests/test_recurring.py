@@ -119,6 +119,9 @@ def test_subscription_revenue_is_the_monthly_fee_only(shop: Shop) -> None:
     base = _revenue(owner)  # 7000 da primeira lavagem
     sub = _subscribe(owner, _plan(owner, shop), first["vehicle_id"], _today())
     assert sub["state"] == "ok" and len(sub["charges"]) == 1
+    # A ficha do cliente (sem carro escolhido) mostra a assinatura recém-criada.
+    card = owner.get(f"/api/customers/{first['customer_id']}/benefits").json()
+    assert card["subscription"]["id"] == sub["id"]
     _pay_charge(owner, sub["charges"][0]["id"])
     assert _revenue(owner) == base + 10000
 

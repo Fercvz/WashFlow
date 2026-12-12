@@ -666,7 +666,12 @@ def release_rewards(db: Session, order_id: uuid.UUID) -> None:
 
 
 def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) -> BenefitsOut:
-    sub = repo.active_subscription_for_vehicle(db, vehicle_id) if vehicle_id else None
+    # Na OS vale a do carro; na ficha do cliente (sem carro), a assinatura ativa dele.
+    sub = (
+        repo.active_subscription_for_vehicle(db, vehicle_id)
+        if vehicle_id
+        else repo.active_subscription_for_customer(db, customer_id)
+    )
     s = loyalty_of(db)
     return BenefitsOut(
         subscription=subscription_out(db, sub) if sub else None,

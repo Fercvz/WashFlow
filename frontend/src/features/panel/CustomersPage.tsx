@@ -146,6 +146,7 @@ export function CustomerPage() {
   })
   const [editing, setEditing] = useState(false)
   const [addingCar, setAddingCar] = useState(false)
+  const [allOrders, setAllOrders] = useState(false)
   const { data: me } = useMe()
   if (!detail.data) return <PageLoader />
   const { customer: c, vehicles, stats, orders } = detail.data
@@ -225,7 +226,7 @@ export function CustomerPage() {
         <Collapsible id="cliente.historico" title={`Histórico (${orders.length})`}>
           <Card className="divide-y divide-line">
             {orders.length === 0 && <p className="p-5 text-muted">Nenhuma lavagem ainda.</p>}
-            {orders.map((o) => (
+            {(allOrders ? orders : orders.slice(0, 3)).map((o) => (
               <Link key={o.id} to={`/painel/os/${o.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">OS {o.number} · {o.vehicle_model}</p>
@@ -237,6 +238,11 @@ export function CustomerPage() {
                 </div>
               </Link>
             ))}
+            {orders.length > 3 && (
+              <button type="button" onClick={() => setAllOrders(!allOrders)} className="flex h-12 w-full items-center justify-center font-semibold text-brand-700 hover:bg-slate-50">
+                {allOrders ? 'Mostrar só as últimas 3' : `Ver todas (${orders.length})`}
+              </button>
+            )}
           </Card>
         </Collapsible>
         <Collapsible id="cliente.beneficios" title="Benefícios do clube">

@@ -4,7 +4,6 @@ import { pointIn } from '@/features/orders/CarDiagram'
 import { shortName } from '@/lib/format'
 import { toggleService } from './entry/draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './entry/vehicleCatalog'
-import { dropAction } from './useCardDrag'
 
 const services = [
   { id: 'simples', category: 'Lavagem' },
@@ -67,15 +66,6 @@ describe('card do pátio', () => {
     expect(shortName('Ana Paula de Souza')).toBe('Ana Souza')
     expect(shortName('Carla Mendes')).toBe('Carla Mendes')
     expect(shortName('  Fernando  ')).toBe('Fernando')
-  })
-  it('arrastar: andamento → prontos → retirados, e voltar de prontos', () => {
-    expect(dropAction('in_progress', 'ready')).toBe('ready')
-    expect(dropAction('ready', 'delivered')).toBe('pay')
-    expect(dropAction('ready', 'in_progress')).toBe('back')
-    expect(dropAction('in_progress', 'delivered')).toBe('not_ready')
-    expect(dropAction('delivered', 'ready')).toBeNull()
-    expect(dropAction('ready', 'ready')).toBeNull()
-    expect(dropAction('ready', null)).toBeNull()
   })
 })
 

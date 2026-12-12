@@ -29,6 +29,10 @@ export const clock = (iso: string) =>
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
+/** dd/mm/aaaa no fuso do aparelho. */
+export const dayBR = (iso: string) =>
+  new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
 export const dateBR = (iso: string) => new Date(iso + (iso.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('pt-BR')
 
 export function phoneBR(digits: string): string {

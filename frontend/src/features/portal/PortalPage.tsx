@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Car, Check, ChevronDown, Gift, Instagram, MapPin, MessageCircle, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
+import { ArrowLeft, Car, Check, ChevronDown, Gift, Instagram, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api, unwrap, type Portal, type PortalExtra, type PortalOrder } from '@/api/client'
 import { CarDiagram } from '@/features/orders/CarDiagram'
 import { dateBR, firstName, money, phoneBR } from '@/lib/format'
@@ -12,7 +12,10 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 
 /** Página do cliente, aberta pelo link pessoal do WhatsApp (sem senha). */
-export function PortalPage() {
+const RECENT = 3
+
+/** Página do cliente; com `history`, a tela com todas as lavagens. */
+export function PortalPage({ history = false }: { history?: boolean }) {
   const { slug = '', token = '' } = useParams()
   const base = { params: { path: { slug, token } } }
   const qc = useQueryClient()
@@ -39,13 +42,33 @@ export function PortalPage() {
     )
 
   const p = page.data
+  const home = `/c/${slug}/m/${token}`
+  if (history)
+    return (
+      <div className="min-h-full bg-surface pb-16">
+        <header className="sticky top-0 z-10 border-b border-line bg-white/95 px-4 py-2 backdrop-blur">
+          <div className="mx-auto flex max-w-2xl items-center gap-2">
+            <Link to={home} className="flex h-11 items-center gap-2 pr-3 font-semibold text-slate-600">
+              <ArrowLeft className="size-5" /> Voltar
+            </Link>
+            <h1 className="text-lg font-bold">Todas as lavagens</h1>
+          </div>
+        </header>
+        <main className="mx-auto flex max-w-2xl flex-col gap-3 px-4 pt-4">
+          {p.orders.length === 0 ? (
+            <Card className="p-6 text-muted">Nenhuma lavagem ainda.</Card>
+          ) : (
+            p.orders.map((o) => <OrderRow key={o.id} order={o} media={media} showCar={p.vehicles.length > 1} />)
+          )}
+        </main>
+      </div>
+    )
   return (
     <div className="min-h-full bg-surface pb-16">
       <header className="bg-gradient-to-br from-brand-700 via-brand-600 to-aqua-500 px-5 pt-8 pb-20 text-white">
         <div className="mx-auto max-w-2xl">
           <p className="text-sm font-semibold tracking-wide text-white/80 uppercase">{p.shop.name}</p>
           <h1 className="mt-1 text-3xl font-extrabold">Olá, {firstName(p.profile.name)}!</h1>
-          <p className="mt-1 text-white/85">Suas lavagens, as fotos da inspeção e seus dados, num lugar só.</p>
         </div>
       </header>
 
@@ -65,6 +88,32 @@ export function PortalPage() {
           </div>
         </Card>
 
+        {(p.shop.google_review_url || p.shop.instagram) && (
+          // Avaliar e seguir logo de cara; lado a lado quando cabe.
+          <div className="grid gap-2 sm:grid-cols-2">
+            {p.shop.google_review_url && (
+              <a
+                href={p.shop.google_review_url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-base font-bold whitespace-nowrap text-amber-700 shadow-card"
+              >
+                <Star className="size-5 fill-amber-400 text-amber-400" /> Avaliar no Google
+              </a>
+            )}
+            {p.shop.instagram && (
+              <a
+                href={`https://www.instagram.com/${p.shop.instagram}/`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-base font-bold whitespace-nowrap text-pink-700 shadow-card"
+              >
+                <Instagram className="size-5" /> Seguir no Instagram
+              </a>
+            )}
+          </div>
+        )}
+
         {p.loyalty?.enabled && <LoyaltyStamps card={p.loyalty} />}
         {p.referral_code && <ReferralShare code={p.referral_code} discount={p.referral_discount_cents} shop={p.shop.name} />}
 
@@ -78,58 +127,23 @@ export function PortalPage() {
             <Card className="p-6 text-muted">Nenhuma lavagem ainda.</Card>
           ) : (
             <div className="flex flex-col gap-3">
-              {p.orders.map((o) => (
+              {p.orders.slice(0, RECENT).map((o) => (
                 <OrderRow key={o.id} order={o} media={media} showCar={p.vehicles.length > 1} />
               ))}
+              {p.orders.length > RECENT && (
+                <Link
+                  to={`${home}/historico`}
+                  className="flex min-h-14 items-center justify-center rounded-2xl bg-white text-base font-bold text-brand-700 shadow-card"
+                >
+                  Ver todos ({p.orders.length})
+                </Link>
+              )}
             </div>
           )}
         </section>
 
-        {p.shop.google_review_url && (
-          <Card className="flex flex-col items-center gap-3 p-6 text-center">
-            <div className="flex gap-1 text-amber-400">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Star key={i} className="size-7 fill-current" />
-              ))}
-            </div>
-            <p className="text-lg font-bold">Gostou do serviço?</p>
-            <p className="text-muted">Sua avaliação no Google ajuda o {p.shop.name} a crescer.</p>
-            <a href={p.shop.google_review_url} target="_blank" rel="noreferrer" className="w-full">
-              <Button size="lg" block icon={<Star className="size-5" />}>
-                Avaliar no Google
-              </Button>
-            </a>
-          </Card>
-        )}
-
-        {p.shop.instagram && (
-          <a
-            href={`https://www.instagram.com/${p.shop.instagram}/`}
-            target="_blank"
-            rel="noreferrer"
-            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-lg font-bold text-pink-700 shadow-card"
-          >
-            <Instagram className="size-6" /> Siga @{p.shop.instagram}
-          </a>
-        )}
-
         <ProfileCard portal={p} slug={slug} token={token} onDone={set} />
 
-        <Card className="flex flex-col gap-3 p-6">
-          <p className="font-bold">{p.shop.name}</p>
-          {p.shop.address && (
-            <p className="flex items-start gap-2 text-slate-600">
-              <MapPin className="mt-0.5 size-5 shrink-0" /> {p.shop.address}
-            </p>
-          )}
-          {p.shop.whatsapp && (
-            <a href={`https://wa.me/${p.shop.whatsapp}`} target="_blank" rel="noreferrer">
-              <Button variant="secondary" size="lg" block icon={<MessageCircle className="size-5 text-emerald-600" />}>
-                Falar no WhatsApp
-              </Button>
-            </a>
-          )}
-        </Card>
         <p className="text-center text-xs text-muted">Este link é pessoal. Não encaminhe para outras pessoas.</p>
       </main>
     </div>

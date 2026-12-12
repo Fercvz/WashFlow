@@ -115,14 +115,14 @@ export function EntryWizard() {
 
   return (
     <div className="flex min-h-[calc(100vh-68px)] flex-col">
-      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur sm:px-5 sm:py-4 lg:px-8">
+      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur sm:px-5 sm:py-2 lg:px-8">
         <div className="mx-auto flex max-w-[1400px] items-center gap-3 sm:gap-4">
           <button
             onClick={() => navigate('/patio')}
-            className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-line"
+            className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-line"
             aria-label="Cancelar entrada"
           >
-            <X className="size-6" />
+            <X className="size-5" />
           </button>
           <ol className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             {STEPS.map((label, i) => (
@@ -201,10 +201,9 @@ export function EntryWizard() {
               <span className="hidden sm:inline">Voltar</span>
             </Button>
           )}
-          <div className={clsx('min-w-0 text-center', step === 0 ? 'flex-1' : 'hidden')}>
-          </div>
+          <div className="flex-1" />
           {step < 3 && (
-            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className={clsx('shrink-0 flex-row-reverse px-5 sm:px-6', step > 0 && 'flex-1')}>
+            <Button size="lg" onClick={() => setStep(step + 1)} disabled={!canNext} icon={<ArrowRight className="size-5" />} className="w-48 shrink-0 flex-row-reverse whitespace-nowrap px-4">
               {step === 2 ? (draft.photos.length || draft.damages.length ? 'Continuar' : 'Pular fotos') : 'Continuar'}
             </Button>
           )}

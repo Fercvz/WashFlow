@@ -24,7 +24,7 @@ import { api, unwrap, type Order } from '@/api/client'
 import { isStaff, useMe } from '@/features/auth/useMe'
 import { StepServices } from '@/features/tablet/entry/StepServices'
 import { toggleService } from '@/features/tablet/entry/draft'
-import { centsToInput, dateTime, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
+import { centsToInput, dayBR, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Badge, Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
@@ -87,7 +87,15 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const fail = (e: Error) => toast.error(e.message)
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
+    <div className={clsx('mx-auto max-w-6xl px-4 py-5 sm:px-5 sm:py-6 lg:px-8', o.status === 'in_progress' && 'pb-28 sm:pb-28')}>
+      {o.status === 'in_progress' && (
+        // Pronto no rodapé, na largura toda: fácil de alcançar com o polegar.
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
+          <Button size="lg" variant="success" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<CircleCheckBig className="size-6" />}>
+            Pronto
+          </Button>
+        </div>
+      )}
       <button onClick={() => navigate(backTo)} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
         <ArrowLeft className="size-5" /> Voltar
       </button>
@@ -119,7 +127,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 {staff && <span className="text-muted">· {phoneBR(o.customer_whatsapp)}</span>}
               </span>
               <span>Atendido por {o.employee_name}</span>
-              <span className="text-muted">Entrada {dateTime(o.created_at)}</span>
+              <span className="text-muted">Entrada {dayBR(o.created_at)}</span>
             </div>
           </div>
           <div className="ml-auto text-right">
@@ -128,13 +136,8 @@ export function OrderDetail({ backTo }: { backTo: string }) {
           </div>
         </div>
 
-        {open && (
+        {o.status === 'ready' && (
           <div className="flex flex-wrap gap-3 border-t border-line p-4 sm:p-5">
-            {o.status === 'in_progress' ? (
-              <Button size="xl" variant="success" className="flex-1" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<CircleCheckBig className="size-7" />}>
-                Pronto
-              </Button>
-            ) : (
               <>
                 <Button size="xl" className="flex-1" onClick={() => quick.openPay(o)} icon={<HandCoins className="size-7" />}>
                   Pago e retirado
@@ -152,7 +155,6 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                   Reenviar aviso
                 </Button>
               </>
-            )}
           </div>
         )}
         {o.status === 'delivered' && o.payment_status === 'receivable' && staff && (
@@ -164,9 +166,8 @@ export function OrderDetail({ backTo }: { backTo: string }) {
           </div>
         )}
         {o.status === 'delivered' && (
-          <div className="flex flex-wrap items-center gap-3 border-t border-line p-5">
-            <p className="flex-1 text-slate-600">Agradeça e peça uma avaliação no Google: é o que mais traz cliente novo.</p>
-            <Button size="lg" variant="secondary" onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
+          <div className="flex border-t border-line p-4 sm:p-5">
+            <Button size="lg" variant="secondary" className="flex-1 sm:flex-none" onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
               Agradecer no WhatsApp
             </Button>
           </div>
@@ -179,17 +180,17 @@ export function OrderDetail({ backTo }: { backTo: string }) {
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.15fr_1fr]">
         <div className="flex flex-col gap-6">
           <Card className="p-4 sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between">
               <h2 className="text-lg font-bold">Serviços e produtos</h2>
               {open && (
-                <button onClick={() => setSheet('services')} className="flex h-10 items-center gap-1.5 rounded-xl px-3 font-semibold text-brand-700 hover:bg-brand-50">
-                  <Pencil className="size-4" /> Alterar
+                <button onClick={() => setSheet('services')} className="grid size-11 place-items-center rounded-xl text-brand-700 hover:bg-brand-50" aria-label="Alterar serviços">
+                  <Pencil className="size-5" />
                 </button>
               )}
             </div>
             <ul className="divide-y divide-line">
               {o.items.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 py-3">
+                <li key={i.id} className="flex items-center justify-between gap-3 py-1.5">
                   <span className="flex items-center gap-2 font-medium">
                     {i.kind === 'product' && <Package className="size-4 text-slate-400" />}
                     {i.quantity > 1 && <span className="text-muted">{i.quantity}×</span>} {i.description}
@@ -210,12 +211,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 <span className="tabular">{money(o.total_cents)}</span>
               </p>
               {o.payment && (
-                <p className="flex justify-between text-sm text-muted">
-                  <span>
-                    Pago no {PAYMENT_LABELS[o.payment.method]} · registrado por {o.payment.recorded_by}
-                  </span>
-                  <span>{dateTime(o.payment.created_at)}</span>
-                </p>
+                <p className="text-sm text-muted">Pago no {PAYMENT_LABELS[o.payment.method]}</p>
               )}
             </div>
             {open && (
@@ -230,7 +226,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
 
           <Card className="p-4 sm:p-6">
             <h2 className="mb-3 text-lg font-bold">Fotos e vídeos</h2>
-            <div className="mb-4 flex gap-2">
+            <div className={clsx('flex gap-2', o.media.length + pendingUploads.length > 0 && 'mb-4')}>
               {open && (
                 <>
                   <CaptureButton
@@ -256,9 +252,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 <FileText className="size-6 sm:size-5" /> Relatório PDF
               </button>
             </div>
-            {o.media.length + pendingUploads.length === 0 ? (
-              <p className="text-muted">Nenhuma foto registrada.</p>
-            ) : (
+            {o.media.length + pendingUploads.length > 0 && (
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {o.media.map((m) => (
                   <a key={m.id} href={`/api/media/${m.id}`} target="_blank" rel="noreferrer" className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
@@ -285,8 +279,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
 
         <div className="flex flex-col gap-6">
           <Card className="p-4 sm:p-6">
-            <h2 className="text-lg font-bold">Danos registrados</h2>
-            {!open && <p className="mb-2 text-muted">Situação do carro na entrada.</p>}
+            <h2 className="mb-2 text-lg font-bold">Danos registrados</h2>
             <div className="flex justify-center">
               <div className="w-full max-w-[260px]">
                 <CarDiagram marks={o.damage_points} onTap={open ? (x, y) => setDamageAt({ x, y }) : undefined} />

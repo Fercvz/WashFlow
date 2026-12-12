@@ -4,6 +4,9 @@ export type DamageMark = { x: number; y: number; description: string; id?: strin
 
 const W = 240
 const H = 420
+/** Folga acima e abaixo do desenho para "FRENTE" e "TRASEIRA" não encostarem no carro. */
+const PAD = 14
+const VH = H + PAD * 2
 
 /**
  * Ponto do toque no desenho (0 a 1). O desenho mantém a proporção dentro da área, então sobra
@@ -11,9 +14,9 @@ const H = 420
  */
 export function tapPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
   const rect = svg.getBoundingClientRect()
-  const scale = Math.min(rect.width / W, rect.height / H)
+  const scale = Math.min(rect.width / W, rect.height / VH)
   const left = rect.left + (rect.width - W * scale) / 2
-  const top = rect.top + (rect.height - H * scale) / 2
+  const top = rect.top + (rect.height - VH * scale) / 2 + PAD * scale
   return pointIn(clientX - left, clientY - top, W * scale, H * scale)
 }
 
@@ -39,9 +42,9 @@ export function CarDiagram({
   }
   return (
     <svg
-      viewBox="0 0 240 420"
+      viewBox={`0 ${-PAD} ${W} ${VH}`}
       onClick={handle}
-      className="h-full max-h-[420px] w-full cursor-crosshair touch-manipulation select-none"
+      className="h-full max-h-[448px] w-full cursor-crosshair touch-manipulation select-none"
       role="img"
       aria-label="Desenho do carro visto de cima"
     >
@@ -52,7 +55,7 @@ export function CarDiagram({
           <stop offset="1" stopColor="#e2e8f0" />
         </linearGradient>
       </defs>
-      <text x="120" y="14" textAnchor="middle" fontSize="11" fill="#94a3b8" fontWeight="600">FRENTE</text>
+      <text x="120" y="2" textAnchor="middle" fontSize="11" fill="#94a3b8" fontWeight="600">FRENTE</text>
       <rect x="22" y="72" width="22" height="58" rx="8" fill="#334155" />
       <rect x="196" y="72" width="22" height="58" rx="8" fill="#334155" />
       <rect x="22" y="290" width="22" height="58" rx="8" fill="#334155" />
@@ -68,7 +71,7 @@ export function CarDiagram({
       <path d="M72 290 Q120 282 168 290 L174 330 Q120 342 66 330 Z" fill="#bfdbfe" stroke="#64748b" strokeWidth="2" />
       <line x1="40" y1="200" x2="40" y2="250" stroke="#94a3b8" strokeWidth="2" />
       <line x1="200" y1="200" x2="200" y2="250" stroke="#94a3b8" strokeWidth="2" />
-      <text x="120" y="414" textAnchor="middle" fontSize="11" fill="#94a3b8" fontWeight="600">TRASEIRA</text>
+      <text x="120" y="428" textAnchor="middle" fontSize="11" fill="#94a3b8" fontWeight="600">TRASEIRA</text>
       {marks.map((m, i) => (
         <g
           key={m.id ?? i}

@@ -63,6 +63,7 @@ export function App() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/c/:slug" element={<BookingPage />} />
           <Route path="/c/:slug/m/:token" element={<PortalPage />} />
+          <Route path="/c/:slug/m/:token/historico" element={<PortalPage history />} />
           <Route path="/c/:slug/a/:token" element={<AppointmentPage />} />
           <Route path="/agenda" element={<AgendaRedirect />} />
           <Route path="/os/:id" element={<OrderRedirect />} />

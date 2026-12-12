@@ -10,10 +10,10 @@ import { Sheet } from '@/shared/ui/Sheet'
 type Choice = { method: PaymentMethod | 'later'; label: string; icon: ReactNode; tone: string }
 
 const CHOICES: Choice[] = [
-  { method: 'pix', label: 'Pix', icon: <QrCode className="size-8" />, tone: 'text-teal-600 bg-teal-50' },
-  { method: 'debit', label: 'Débito', icon: <CreditCard className="size-8" />, tone: 'text-brand-600 bg-brand-50' },
-  { method: 'credit', label: 'Crédito', icon: <Wallet className="size-8" />, tone: 'text-violet-600 bg-violet-50' },
-  { method: 'cash', label: 'Dinheiro', icon: <Banknote className="size-8" />, tone: 'text-emerald-600 bg-emerald-50' },
+  { method: 'pix', label: 'Pix', icon: <QrCode className="size-6" />, tone: 'text-teal-600 bg-teal-50' },
+  { method: 'debit', label: 'Débito', icon: <CreditCard className="size-6" />, tone: 'text-brand-600 bg-brand-50' },
+  { method: 'credit', label: 'Crédito', icon: <Wallet className="size-6" />, tone: 'text-violet-600 bg-violet-50' },
+  { method: 'cash', label: 'Dinheiro', icon: <Banknote className="size-6" />, tone: 'text-emerald-600 bg-emerald-50' },
 ]
 
 /** Na retirada: um toque na forma de pagamento finaliza a OS. */
@@ -94,15 +94,16 @@ export function PaymentSheet({
           ))}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
+      {/* As quatro formas lado a lado, numa linha só. */}
+      <div className="grid grid-cols-4 gap-2">
         {CHOICES.map((c) => (
           <button
             key={c.method}
             disabled={busy}
             onClick={() => onPick(c.method)}
-            className="flex h-32 flex-col items-center justify-center gap-3 rounded-2xl bg-white text-lg font-bold ring-1 ring-line transition hover:ring-brand-300 active:scale-[0.98] disabled:opacity-50"
+            className="flex h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-bold ring-1 ring-line transition hover:ring-brand-300 active:scale-[0.98] disabled:opacity-50"
           >
-            <span className={clsx('grid size-14 place-items-center rounded-2xl', c.tone)}>{c.icon}</span>
+            <span className={clsx('grid size-11 place-items-center rounded-xl', c.tone)}>{c.icon}</span>
             {c.label}
           </button>
         ))}
@@ -116,7 +117,6 @@ export function PaymentSheet({
           <Clock3 className="size-6" /> Pagar depois (fica em A receber)
         </button>
       )}
-      <p className="mt-4 text-center text-sm text-muted">O pagamento é feito na maquininha; aqui você só registra a forma.</p>
     </Sheet>
   )
 }

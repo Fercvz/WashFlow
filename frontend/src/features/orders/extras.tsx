@@ -40,10 +40,7 @@ export function ExtrasCard({ order }: { order: Order }) {
   return (
     <Card className="p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold">Serviço extra</h2>
-          {editable && <p className="text-muted">Viu algo que vale fazer? Mande para o cliente aprovar.</p>}
-        </div>
+        <h2 className="text-lg font-bold">Serviço extra</h2>
         {editable && (
           <Button variant="secondary" onClick={() => setOpen(true)} icon={<Sparkles className="size-5 text-brand-600" />}>
             Sugerir serviço

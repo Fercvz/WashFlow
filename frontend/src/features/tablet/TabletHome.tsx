@@ -10,11 +10,10 @@ import { TabletAppointments } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
 import { Button } from '@/shared/ui/Button'
 import { CarWashIcon } from '@/shared/ui/icons'
-import { PageLoader, PlateBadge } from '@/shared/ui/primitives'
-import { useToast } from '@/shared/ui/Toast'
-import { shortName } from '@/lib/format'
+import { PageLoader } from '@/shared/ui/primitives'
 import { matchesSearch } from './search'
-import { dropAction, useCardDrag, type Lane } from './useCardDrag'
+
+type Lane = 'in_progress' | 'ready' | 'delivered'
 
 const COLLAPSED_KEY = 'washflow.patio.recolhido'
 
@@ -43,8 +42,6 @@ function Column({
   icon,
   empty,
   children,
-  laneRef,
-  highlight,
   collapsed,
   onToggle,
 }: {
@@ -56,18 +53,9 @@ function Column({
   icon: ReactNode
   empty: string
   children: ReactNode
-  laneRef: (el: HTMLElement | null) => void
-  highlight: 'ok' | 'no' | null
 }) {
   return (
-    <section
-      ref={laneRef}
-      className={clsx(
-        'flex min-w-0 flex-col gap-2 rounded-2xl p-1 transition md:gap-4 md:p-2',
-        highlight === 'ok' && 'bg-brand-50 ring-2 ring-brand-300 ring-dashed',
-        highlight === 'no' && 'bg-slate-100',
-      )}
-    >
+    <section className="flex min-w-0 flex-col gap-2 rounded-2xl p-1 md:gap-4 md:p-2">
       <button
         type="button"
         onClick={onToggle}
@@ -95,21 +83,13 @@ function Column({
   )
 }
 
-/** Início do tablet: três colunas, cada carro com o botão da próxima ação (ou arrastado). */
+/** Início do tablet: três colunas, cada carro com o botão da próxima ação. */
 export function TabletHome() {
   const board = useBoard()
   const navigate = useNavigate()
   const quick = useQuickActions()
-  const toast = useToast()
   const [query, setQuery] = useState('')
   const { collapsed, toggle } = useCollapsed()
-  const { drag, start, laneRef } = useCardDrag((order, from, to) => {
-    const action = dropAction(from, to)
-    if (action === 'ready') void quick.markReady(order)
-    if (action === 'pay') quick.openPay(order)
-    if (action === 'back') quick.backToProgress(order)
-    if (action === 'not_ready') toast.error('Primeiro arraste para Prontos.')
-  })
 
   if (board.isLoading || !board.data) return <PageLoader />
   const pick = (list: OrderCard[]) => list.filter((o) => matchesSearch(o, query))
@@ -118,7 +98,7 @@ export function TabletHome() {
   const delivered = pick(board.data.delivered)
   const searching = query.trim().length > 0
   const nothingFound = searching && in_progress.length + ready.length + delivered.length === 0
-  const tile = (lane: Lane) => (o: OrderCard) => (
+  const tile = (o: OrderCard) => (
     <OrderTile
       key={o.id}
       order={o}
@@ -126,15 +106,8 @@ export function TabletHome() {
       busy={quick.readyBusy || quick.payBusy}
       onReady={() => quick.markReady(o)}
       onPay={() => quick.openPay(o)}
-      onDragStart={lane === 'delivered' ? undefined : start(o, lane)}
-      dragging={drag?.order.id === o.id}
     />
   )
-  const highlight = (lane: Lane): 'ok' | 'no' | null => {
-    if (!drag || drag.over !== lane || lane === drag.from) return null
-    const action = dropAction(drag.from, lane)
-    return action && action !== 'not_ready' ? 'ok' : 'no'
-  }
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pt-5 pb-32 sm:px-5 lg:px-8">
@@ -175,10 +148,8 @@ export function TabletHome() {
           empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro sendo lavado'}
           collapsed={collapsed.includes('in_progress')}
           onToggle={() => toggle('in_progress')}
-          laneRef={laneRef('in_progress')}
-          highlight={highlight('in_progress')}
         >
-          {in_progress.map(tile('in_progress'))}
+          {in_progress.map(tile)}
         </Column>
         <Column
           title="Prontos"
@@ -188,10 +159,8 @@ export function TabletHome() {
           empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro aguardando retirada'}
           collapsed={collapsed.includes('ready')}
           onToggle={() => toggle('ready')}
-          laneRef={laneRef('ready')}
-          highlight={highlight('ready')}
         >
-          {ready.map(tile('ready'))}
+          {ready.map(tile)}
         </Column>
         <Column
           title="Retirados hoje"
@@ -201,23 +170,11 @@ export function TabletHome() {
           empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro retirado hoje'}
           collapsed={collapsed.includes('delivered')}
           onToggle={() => toggle('delivered')}
-          laneRef={laneRef('delivered')}
-          highlight={highlight('delivered')}
         >
-          {delivered.map(tile('delivered'))}
+          {delivered.map(tile)}
         </Column>
       </div>
 
-      {drag && (
-        <div
-          className="pointer-events-none fixed z-50 w-72 -translate-x-1/2 -translate-y-1/2 rotate-2 rounded-2xl bg-white p-4 shadow-float ring-2 ring-brand-400"
-          style={{ left: drag.x, top: drag.y }}
-        >
-          <PlateBadge plate={drag.order.plate} size="sm" />
-          <p className="mt-2 font-bold">{drag.order.vehicle_model}</p>
-          <p className="text-sm text-muted">{shortName(drag.order.customer_name)}</p>
-        </div>
-      )}
 
       {nothingFound && (
         <p className="mt-6 text-center text-lg text-slate-500">Nenhum carro com “{query.trim()}” hoje.</p>

@@ -230,10 +230,12 @@ def public_page(response: Response, p: ShopCtx = Depends(public_shop)) -> Public
 @router.get("/api/public/{slug}/slots", response_model=SlotsOut)
 def public_slots(
     day: date,
-    vehicle_type_id: uuid.UUID,
-    service_ids: list[uuid.UUID] = Query(min_length=1),
+    vehicle_type_id: uuid.UUID | None = None,
+    service_ids: list[uuid.UUID] = Query(default=[]),
     p: ShopCtx = Depends(public_shop),
 ) -> SlotsOut:
+    """Horários livres. Sem serviço escolhido (o cliente escolhe o dia e a hora primeiro),
+    usa a duração de um horário; o pedido confere de novo com os serviços."""
     if not service.settings_of(p.db).online_enabled:
         return SlotsOut(day=day, duration_minutes=0, slots=[])
     return service.available_slots(p.db, p.tenant, day, vehicle_type_id, service_ids, online=True)

@@ -1335,7 +1335,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Public Slots */
+        /**
+         * Public Slots
+         * @description Horários livres. Sem serviço escolhido (o cliente escolhe o dia e a hora primeiro),
+         *     usa a duração de um horário; o pedido confere de novo com os serviços.
+         */
         get: operations["public_slots_api_public__slug__slots_get"];
         put?: never;
         post?: never;
@@ -7068,8 +7072,8 @@ export interface operations {
         parameters: {
             query: {
                 day: string;
-                vehicle_type_id: string;
-                service_ids: string[];
+                vehicle_type_id?: string | null;
+                service_ids?: string[];
             };
             header?: never;
             path: {

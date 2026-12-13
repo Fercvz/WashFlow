@@ -197,7 +197,7 @@ def available_slots(
     db: Session,
     tenant: Tenant,
     day: date,
-    vehicle_type_id: uuid.UUID,
+    vehicle_type_id: uuid.UUID | None,
     service_ids: list[uuid.UUID],
     *,
     online: bool,
@@ -205,8 +205,11 @@ def available_slots(
 ) -> SlotsOut:
     now = now or _now()
     s = settings_of(db)
-    items = _build_items(db, vehicle_type_id, service_ids)
-    duration = rules.duration_of([i.minutes for i in items], s.slot_minutes)
+    if vehicle_type_id is None or not service_ids:
+        duration = s.slot_minutes
+    else:
+        items = _build_items(db, vehicle_type_id, service_ids)
+        duration = rules.duration_of([i.minutes for i in items], s.slot_minutes)
     candidates = _valid_starts(db, tenant, s, day, duration)
     if not candidates:
         return SlotsOut(day=day, duration_minutes=duration, slots=[])

@@ -150,6 +150,23 @@ def test_public_page_and_switch_off(shop: Shop) -> None:
     assert TestClient(app).get("/api/public/nao-existe").status_code == 404
 
 
+def test_customer_sees_times_before_choosing_services(shop: Shop) -> None:
+    _setup(shop)
+    public = TestClient(app)
+    first = public.get(f"/api/public/{shop.slug}/slots", params={"day": _day().isoformat()})
+    assert first.status_code == 200, first.text
+    assert first.json()["duration_minutes"] == 30
+    local = {datetime.fromisoformat(s).astimezone(SP).isoformat() for s in first.json()["slots"]}
+    assert _at(_day(), 10) in local
+    # Com o serviço escolhido, a conta passa a usar a duração dele.
+    params = {
+        "day": _day().isoformat(),
+        "vehicle_type_id": str(shop.type_small),
+        "service_ids": [str(shop.service_wash)],
+    }
+    assert public.get(f"/api/public/{shop.slug}/slots", params=params).status_code == 200
+
+
 def test_customer_books_without_email_plate_or_model(shop: Shop) -> None:
     _setup(shop)
     body = _booking(shop, _at(_day(), 10))

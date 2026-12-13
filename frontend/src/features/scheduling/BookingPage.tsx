@@ -157,15 +157,14 @@ export function BookingPage() {
   const extraDay = !openDays.includes(day)
   const rows = (VEHICLE_LAYOUT as string) === 'linhas'
   const groups = GROUPS.filter((g) => s.vehicle_types.some((t) => vehicleGroup(t.name) === g.id))
-  const inGroup = group ? s.vehicle_types.filter((t) => vehicleGroup(t.name) === group) : []
   const pickType = (id: string) => {
     setTypeId(id)
     setServices([])
   }
   const pickGroup = (g: VehicleGroup) => {
-    const types = s.vehicle_types.filter((t) => vehicleGroup(t.name) === g)
+    // Sem escolher tamanho: usa o primeiro tipo cadastrado no grupo (preço dele).
     setGroup(g)
-    pickType(types.length === 1 ? (types[0]?.id ?? '') : '')
+    pickType(s.vehicle_types.find((t) => vehicleGroup(t.name) === g)?.id ?? '')
   }
 
   return (
@@ -291,30 +290,6 @@ export function BookingPage() {
                 )
               })}
             </div>
-            {/* Mais de um tamanho no grupo (ex.: carro pequeno e médio) ou "Outro": mostra os tipos. */}
-            {(inGroup.length > 1 || group === 'outro') && (
-              <div className="mt-3 flex flex-col gap-2">
-                <p className="px-1 text-sm font-semibold text-muted">{group === 'outro' ? 'Qual tipo?' : 'Qual tamanho?'}</p>
-                {inGroup.map((t) => {
-                  const on = t.id === typeId
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => pickType(t.id)}
-                      aria-pressed={on}
-                      className={clsx(
-                        'flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-base font-semibold transition',
-                        on ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-600' : 'bg-white text-slate-700 ring-1 ring-line',
-                      )}
-                    >
-                      <span className="flex-1">{t.name}</span>
-                      <Dot on={on} />
-                    </button>
-                  )
-                })}
-              </div>
-            )}
 
             <Title>O que vamos fazer hoje?</Title>
             {!typeId ? (

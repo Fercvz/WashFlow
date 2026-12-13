@@ -51,9 +51,6 @@ function Dot({ on }: { on: boolean }) {
   )
 }
 
-/** Veículo em grade de 4 ('grade') ou uma linha para cada ('linhas'). */
-const VEHICLE_LAYOUT: 'grade' | 'linhas' = 'grade'
-
 const input =
   'h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500'
 
@@ -155,7 +152,6 @@ export function BookingPage() {
     }
   }
   const extraDay = !openDays.includes(day)
-  const rows = (VEHICLE_LAYOUT as string) === 'linhas'
   const groups = GROUPS.filter((g) => s.vehicle_types.some((t) => vehicleGroup(t.name) === g.id))
   const pickType = (id: string) => {
     setTypeId(id)
@@ -267,7 +263,7 @@ export function BookingPage() {
             )}
 
             <Title>Qual é o seu veículo?</Title>
-            <div className={clsx(rows ? 'flex flex-col gap-2' : 'grid grid-cols-4 gap-2')}>
+            <div className="grid grid-cols-4 gap-2">
               {groups.map((g) => {
                 const Icon = groupIcon[g.id]
                 const on = g.id === group
@@ -278,14 +274,12 @@ export function BookingPage() {
                     onClick={() => pickGroup(g.id)}
                     aria-pressed={on}
                     className={clsx(
-                      'rounded-2xl transition',
-                      rows ? 'flex min-h-14 items-center gap-3 px-4 text-left' : 'flex min-h-24 flex-col items-center justify-center gap-1.5 px-1 py-2 text-center',
+                      'flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2 text-center transition',
                       on ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-600' : 'bg-white text-slate-600 ring-1 ring-line',
                     )}
                   >
-                    <Icon className={clsx(rows ? 'size-7' : 'size-9', on ? 'text-brand-600' : 'text-slate-400')} strokeWidth={1.75} />
-                    <span className={clsx('font-semibold', rows ? 'flex-1 text-base' : 'text-[13px] tracking-tight')}>{g.label}</span>
-                    {rows && <Dot on={on} />}
+                    <Icon className={clsx('size-9', on ? 'text-brand-600' : 'text-slate-400')} strokeWidth={1.75} />
+                    <span className="text-[13px] font-semibold tracking-tight">{g.label}</span>
                   </button>
                 )
               })}

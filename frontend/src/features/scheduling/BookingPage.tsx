@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Bike, Bus, CalendarCheck, CalendarDays, Car, Check, Droplets, Gem, MapPin, MessageCircle, Sparkles, SprayCan, Truck } from 'lucide-react'
+import { Bike, CalendarCheck, CalendarDays, Car, Check, MapPin, MessageCircle, Plus, Truck } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, newKey, unwrap } from '@/api/client'
@@ -18,27 +18,41 @@ const dayParts = (day: string) => {
   return { week: week.charAt(0).toUpperCase() + week.slice(1), num: d.getDate(), weekday: (d.getDay() + 6) % 7 }
 }
 
-/** Ícone do tipo de veículo pelo nome (moto, caminhonete, van...). */
-export function vehicleIcon(name: string) {
+export type VehicleGroup = 'moto' | 'carro' | 'caminhonete' | 'outro'
+
+/** Grupo do tipo de veículo pelo nome: a página mostra só Moto, Carro, Caminhonete e Outro. */
+export function vehicleGroup(name: string): VehicleGroup {
   const n = name.toLowerCase()
-  if (/moto/.test(n)) return Bike
-  if (/van|ônibus|onibus|extra/.test(n)) return Bus
-  if (/caminhonete|pick|suv|grande/.test(n)) return Truck
-  return Car
+  if (/moto/.test(n)) return 'moto'
+  if (/van|ônibus|onibus|extra|caminhão|caminhao/.test(n)) return 'outro'
+  if (/caminhonete|pick|suv|grande/.test(n)) return 'caminhonete'
+  if (/carro|hatch|sed|pequeno|médio|medio|passeio/.test(n)) return 'carro'
+  return 'outro'
 }
 
-/** Ícone do serviço pelo nome. */
-export function serviceIcon(name: string) {
-  const n = name.toLowerCase()
-  if (/premium|vitrifica|cristaliza/.test(n)) return Gem
-  if (/higieniza|banco|interna/.test(n)) return SprayCan
-  if (/polimento|encera|estética|estetica/.test(n)) return Sparkles
-  return Droplets
-}
+export const GROUPS: { id: VehicleGroup; label: string }[] = [
+  { id: 'moto', label: 'Moto' },
+  { id: 'carro', label: 'Carro' },
+  { id: 'caminhonete', label: 'Caminhonete' },
+  { id: 'outro', label: 'Outro' },
+]
+
+const groupIcon = { moto: Bike, carro: Car, caminhonete: Truck, outro: Plus }
 
 function Title({ children }: { children: ReactNode }) {
   return <h2 className="mt-5 mb-2.5 px-1 text-[17px] font-bold text-ink first:mt-0">{children}</h2>
 }
+
+function Dot({ on }: { on: boolean }) {
+  return (
+    <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+      {on && <Check className="size-4" strokeWidth={3} />}
+    </span>
+  )
+}
+
+/** Veículo em grade de 4 ('grade') ou uma linha para cada ('linhas'). */
+const VEHICLE_LAYOUT: 'grade' | 'linhas' = 'grade'
 
 const input =
   'h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500'
@@ -57,6 +71,7 @@ export function BookingPage() {
   })
   const [day, setDay] = useState(() => isoDay(new Date()))
   const [slot, setSlot] = useState<string | null>(null)
+  const [group, setGroup] = useState<VehicleGroup | null>(null)
   const [typeId, setTypeId] = useState('')
   const [services, setServices] = useState<string[]>([])
   const [who, setWho] = useState({ name: '', whatsapp: '' })
@@ -140,6 +155,18 @@ export function BookingPage() {
     }
   }
   const extraDay = !openDays.includes(day)
+  const rows = (VEHICLE_LAYOUT as string) === 'linhas'
+  const groups = GROUPS.filter((g) => s.vehicle_types.some((t) => vehicleGroup(t.name) === g.id))
+  const inGroup = group ? s.vehicle_types.filter((t) => vehicleGroup(t.name) === group) : []
+  const pickType = (id: string) => {
+    setTypeId(id)
+    setServices([])
+  }
+  const pickGroup = (g: VehicleGroup) => {
+    const types = s.vehicle_types.filter((t) => vehicleGroup(t.name) === g)
+    setGroup(g)
+    pickType(types.length === 1 ? (types[0]?.id ?? '') : '')
+  }
 
   return (
     <div className="min-h-full bg-surface pb-28">
@@ -241,38 +268,62 @@ export function BookingPage() {
             )}
 
             <Title>Qual é o seu veículo?</Title>
-            <div className="grid grid-cols-3 gap-2">
-              {s.vehicle_types.map((t) => {
-                const Icon = vehicleIcon(t.name)
-                const on = t.id === typeId
+            <div className={clsx(rows ? 'flex flex-col gap-2' : 'grid grid-cols-4 gap-2')}>
+              {groups.map((g) => {
+                const Icon = groupIcon[g.id]
+                const on = g.id === group
                 return (
                   <button
-                    key={t.id}
+                    key={g.id}
                     type="button"
-                    onClick={() => {
-                      setTypeId(t.id)
-                      setServices([])
-                    }}
+                    onClick={() => pickGroup(g.id)}
                     aria-pressed={on}
                     className={clsx(
-                      'flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2 text-center transition',
+                      'rounded-2xl transition',
+                      rows ? 'flex min-h-14 items-center gap-3 px-4 text-left' : 'flex min-h-24 flex-col items-center justify-center gap-1.5 px-1 py-2 text-center',
                       on ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-600' : 'bg-white text-slate-600 ring-1 ring-line',
                     )}
                   >
-                    <Icon className={clsx('size-9', on ? 'text-brand-600' : 'text-slate-400')} strokeWidth={1.75} />
-                    <span className="w-full text-[13px] leading-tight font-semibold [overflow-wrap:anywhere]">{t.name}</span>
+                    <Icon className={clsx(rows ? 'size-7' : 'size-9', on ? 'text-brand-600' : 'text-slate-400')} strokeWidth={1.75} />
+                    <span className={clsx('font-semibold', rows ? 'flex-1 text-base' : 'text-[13px] tracking-tight')}>{g.label}</span>
+                    {rows && <Dot on={on} />}
                   </button>
                 )
               })}
             </div>
+            {/* Mais de um tamanho no grupo (ex.: carro pequeno e médio) ou "Outro": mostra os tipos. */}
+            {(inGroup.length > 1 || group === 'outro') && (
+              <div className="mt-3 flex flex-col gap-2">
+                <p className="px-1 text-sm font-semibold text-muted">{group === 'outro' ? 'Qual tipo?' : 'Qual tamanho?'}</p>
+                {inGroup.map((t) => {
+                  const on = t.id === typeId
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => pickType(t.id)}
+                      aria-pressed={on}
+                      className={clsx(
+                        'flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-base font-semibold transition',
+                        on ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-600' : 'bg-white text-slate-700 ring-1 ring-line',
+                      )}
+                    >
+                      <span className="flex-1">{t.name}</span>
+                      <Dot on={on} />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
 
             <Title>O que vamos fazer hoje?</Title>
             {!typeId ? (
               <p className="rounded-2xl bg-white p-4 text-center text-muted ring-1 ring-line">Escolha o seu veículo para ver os serviços e preços.</p>
+            ) : offered.length === 0 ? (
+              <p className="text-muted">Nenhum serviço para este veículo.</p>
             ) : (
-              <div className="flex flex-col gap-2">
+              <Card className="divide-y divide-line overflow-hidden p-0">
                 {offered.map((sv) => {
-                  const Icon = serviceIcon(sv.name)
                   const on = services.includes(sv.id)
                   return (
                     <button
@@ -281,27 +332,18 @@ export function BookingPage() {
                       role="checkbox"
                       aria-checked={on}
                       onClick={() => setServices(on ? services.filter((x) => x !== sv.id) : [...services, sv.id])}
-                      className={clsx(
-                        'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition',
-                        on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-1 ring-line',
-                      )}
+                      className={clsx('flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition', on && 'bg-brand-50')}
                     >
-                      <span className={clsx('grid size-11 shrink-0 place-items-center rounded-xl', on ? 'bg-white text-brand-600' : 'bg-brand-50 text-brand-600')}>
-                        <Icon className="size-6" />
-                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-base leading-tight font-bold">{sv.name}</span>
-                        {sv.description && <span className="mt-0.5 line-clamp-1 block text-sm leading-snug text-muted">{sv.description}</span>}
-                        <span className="tabular mt-0.5 block text-sm font-bold text-slate-700">{money(sv.prices[typeId] ?? 0)}</span>
+                        <span className="block text-base leading-tight font-semibold">{sv.name}</span>
+                        {sv.description && <span className="mt-0.5 line-clamp-1 text-sm leading-snug text-muted">{sv.description}</span>}
                       </span>
-                      <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
-                        {on && <Check className="size-4" strokeWidth={3} />}
-                      </span>
+                      <span className="tabular shrink-0 text-base font-bold text-slate-700">{money(sv.prices[typeId] ?? 0)}</span>
+                      <Dot on={on} />
                     </button>
                   )
                 })}
-                {offered.length === 0 && <p className="text-muted">Nenhum serviço para este veículo.</p>}
-              </div>
+              </Card>
             )}
 
             <Title>Seus dados</Title>

@@ -146,7 +146,13 @@ def search(
     limit: int,
     offset: int,
 ) -> list[ServiceOrder]:
-    stmt = select(ServiceOrder).order_by(ServiceOrder.created_at.desc()).limit(limit).offset(offset)
+    stmt = (
+        select(ServiceOrder)
+        .where(ServiceOrder.deleted_at.is_(None))
+        .order_by(ServiceOrder.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     if status:
         stmt = stmt.where(ServiceOrder.status == status)
     if payment_status:

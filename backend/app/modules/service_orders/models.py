@@ -128,6 +128,9 @@ class ServiceOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_reason: Mapped[str | None] = mapped_column(Text)
+    # Excluída pelo dono: some das listas, mas o registro fica (com autor e hora).
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_by: Mapped[str | None] = mapped_column(String(80))
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
 
     # Controle de concorrência: tablet e celular mexendo na mesma OS.

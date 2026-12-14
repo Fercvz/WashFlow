@@ -479,3 +479,71 @@ def test_recurring_never_crosses_tenants(shop: Shop, other_shop: Shop) -> None:
     # A mensalidade de um não entra no faturamento do outro.
     _pay_charge(owner, sub["charges"][0]["id"])
     assert _revenue(other_owner) == 0
+
+
+# ---- Excluir OS (só o dono) ------------------------------------------------------------
+
+
+def test_owner_deletes_paid_order_and_benefits_come_back(shop: Shop) -> None:
+    owner, tablet = login(shop.owner_email), login(shop.tablet_email)
+    _loyalty(owner, shop, washes_required=5)
+    first = _order(tablet, shop)
+    paid = _pay(tablet, first).json()
+    customer = first["customer_id"]
+    assert tablet.get(f"/api/customers/{customer}/benefits").json()["loyalty"]["stamps"] == 1
+    base = _revenue(owner)
+
+    # Só o dono exclui; atendente e tablet não.
+    body = {"version": paid["version"]}
+    for who in (tablet, login(shop.attendant_email)):
+        assert who.post(f"/api/orders/{first['id']}/delete", json=body).status_code == 403
+    stale = owner.post(f"/api/orders/{first['id']}/delete", json={"version": 1})
+    assert stale.status_code == 409
+
+    gone = owner.post(f"/api/orders/{first['id']}/delete", json=body)
+    assert gone.status_code == 200, gone.text
+    out = gone.json()
+    assert out["status"] == "cancelled" and out["deleted_at"] and out["payment"] is None
+    assert _revenue(owner) == base - 7000  # o pix anulado sai do faturamento
+    assert tablet.get(f"/api/customers/{customer}/benefits").json()["loyalty"]["stamps"] == 0
+    assert all(x["id"] != first["id"] for x in owner.get("/api/orders").json())
+    again = owner.post(f"/api/orders/{first['id']}/delete", json={"version": out["version"]})
+    assert again.status_code == 409 and again.json()["error"]["code"] == "already_deleted"
+
+    # Lavagem de pacote excluída volta para o saldo do pacote.
+    plan = owner.post(
+        "/api/package-plans",
+        json={
+            "name": "2 lavagens",
+            "service_id": str(shop.service_wash),
+            "vehicle_type_id": str(shop.type_small),
+            "quantity": 2,
+            "price_cents": 12000,
+        },
+    ).json()
+    sold = owner.post(
+        "/api/customer-packages",
+        json={
+            "idempotency_key": uuid.uuid4().hex,
+            "package_plan_id": plan["id"],
+            "customer_id": customer,
+            "method": "pix",
+        },
+    ).json()
+    wash = _again(tablet, shop, first["vehicle_id"])
+    used = _pay(tablet, wash, "package", sold["id"]).json()
+    packages = tablet.get(f"/api/customers/{customer}/benefits").json()["packages"]
+    assert packages[0]["balance"] == 1
+    res = owner.post(f"/api/orders/{wash['id']}/delete", json={"version": used["version"]})
+    assert res.status_code == 200, res.text
+    packages = tablet.get(f"/api/customers/{customer}/benefits").json()["packages"]
+    assert packages[0]["balance"] == 2
+
+
+def test_delete_order_never_crosses_tenants(shop: Shop, other_shop: Shop) -> None:
+    order = _order(login(shop.tablet_email), shop)
+    other_owner = login(other_shop.owner_email)
+    res = other_owner.post(f"/api/orders/{order['id']}/delete", json={"version": order["version"]})
+    assert res.status_code == 404
+    mine = login(shop.owner_email).get(f"/api/orders/{order['id']}").json()
+    assert mine["deleted_at"] is None and mine["status"] == "in_progress"

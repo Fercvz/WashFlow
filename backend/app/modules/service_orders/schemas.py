@@ -231,6 +231,7 @@ class OrderOut(OrderCard):
     paid_at: datetime | None
     cancelled_at: datetime | None
     cancel_reason: str | None
+    deleted_at: datetime | None
     items: list[ItemOut]
     payment: PaymentOut | None
     media: list[MediaOut]

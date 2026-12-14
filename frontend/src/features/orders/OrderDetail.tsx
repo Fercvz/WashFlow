@@ -13,6 +13,7 @@ import {
   Percent,
   Pencil,
   RotateCcw,
+  Trash2,
   TriangleAlert,
   User,
   Wallet,
@@ -21,7 +22,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
-import { isStaff, useMe } from '@/features/auth/useMe'
+import { isOwner, isStaff, useMe } from '@/features/auth/useMe'
 import { StepServices } from '@/features/tablet/entry/StepServices'
 import { toggleService } from '@/features/tablet/entry/draft'
 import { centsToInput, dayBR, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
@@ -37,7 +38,8 @@ import { PaymentSheet } from './PaymentSheet'
 import { useUploads } from './uploads'
 import { useQuickActions } from './useQuickActions'
 
-export function StatusBadge({ order }: { order: Pick<Order, 'status' | 'payment_status'> }) {
+export function StatusBadge({ order }: { order: Pick<Order, 'status' | 'payment_status'> & { deleted_at?: string | null } }) {
+  if (order.deleted_at) return <Badge tone="danger">Excluída</Badge>
   if (order.status === 'cancelled') return <Badge tone="danger">Cancelada</Badge>
   if (order.status === 'in_progress') return <Badge tone="progress">Em andamento</Badge>
   if (order.status === 'ready') return <Badge tone="ready">Pronta</Badge>
@@ -70,6 +72,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const navigate = useNavigate()
   const { data: me } = useMe()
   const staff = isStaff(me)
+  const owner = isOwner(me)
   const order = useOrder(id)
   const catalog = useCatalog()
   const employees = useEmployees()
@@ -77,7 +80,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const uploads = useUploads()
   const quick = useQuickActions()
   const toast = useToast()
-  const [sheet, setSheet] = useState<null | 'services' | 'discount' | 'cancel' | 'settle'>(null)
+  const [sheet, setSheet] = useState<null | 'services' | 'discount' | 'cancel' | 'settle' | 'delete'>(null)
   const [damageAt, setDamageAt] = useState<{ x: number; y: number } | null>(null)
 
   if (order.isLoading || !order.data) return <PageLoader />
@@ -172,8 +175,11 @@ export function OrderDetail({ backTo }: { backTo: string }) {
             </Button>
           </div>
         )}
-        {o.status === 'cancelled' && (
+        {o.status === 'cancelled' && !o.deleted_at && (
           <p className="border-t border-line bg-red-50 p-5 font-medium text-red-700">Cancelada: {o.cancel_reason}</p>
+        )}
+        {o.deleted_at && (
+          <p className="border-t border-line bg-red-50 p-5 font-medium text-red-700">Excluída em {dayBR(o.deleted_at)}</p>
         )}
       </Card>
 
@@ -333,6 +339,11 @@ export function OrderDetail({ backTo }: { backTo: string }) {
               Corrigir pagamento
             </Button>
           )}
+          {owner && !o.deleted_at && (
+            <Button variant="danger" className="self-start" onClick={() => setSheet('delete')} icon={<Trash2 className="size-4" />}>
+              Excluir OS
+            </Button>
+          )}
         </div>
       </div>
 
@@ -362,6 +373,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
       )}
       <DiscountSheet key={`d${o.version}`} order={o} open={sheet === 'discount'} onClose={() => setSheet(null)} employees={staff ? [] : (employees.data ?? [])} />
       <CancelSheet order={o} staff={staff} open={sheet === 'cancel'} onClose={() => setSheet(null)} />
+      <DeleteSheet order={o} open={sheet === 'delete'} onClose={() => setSheet(null)} onDone={() => navigate(backTo)} />
     </div>
   )
 }
@@ -490,6 +502,53 @@ function CancelSheet({ order, staff, open, onClose }: { order: Order; staff: boo
   )
 }
 
+/** O que a exclusão desfaz, em uma linha cada. */
+function deleteEffects(order: Order): string[] {
+  const p = order.payment
+  const lines: string[] = []
+  if (p?.method === 'package') lines.push('A lavagem volta para o pacote do cliente.')
+  else if (p?.method === 'subscription') lines.push('A lavagem volta para a assinatura do cliente.')
+  else if (p?.method === 'loyalty') lines.push('Os carimbos voltam para a cartela do cliente.')
+  else if (p) lines.push(`${money(p.amount_cents)} em ${PAYMENT_LABELS[p.method] ?? p.method} saem do caixa.`)
+  if (order.payment_status === 'receivable') lines.push(`${money(order.total_cents)} saem do A receber.`)
+  if (order.discount_by?.includes('Indicação')) lines.push('O desconto de indicação volta para o cliente.')
+  lines.push('A OS some das listas e dos números.')
+  return lines
+}
+
+function DeleteSheet({ order, open, onClose, onDone }: { order: Order; open: boolean; onClose: () => void; onDone: () => void }) {
+  const actions = useOrderActions()
+  const toast = useToast()
+  const submit = () =>
+    actions.remove.mutate(
+      { id: order.id, version: order.version },
+      {
+        onSuccess: () => (onClose(), toast.success(`OS ${order.number} excluída.`), onDone()),
+        onError: (e) => toast.error(e.message),
+      },
+    )
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={`Excluir OS ${order.number}?`}
+      footer={
+        <Button variant="danger" size="lg" block onClick={submit} loading={actions.remove.isPending} icon={<Trash2 className="size-5" />}>
+          Excluir OS
+        </Button>
+      }
+    >
+      <ul className="flex flex-col gap-2.5">
+        {deleteEffects(order).map((line) => (
+          <li key={line} className="flex items-start gap-2.5">
+            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-red-500" />
+            <span>{line}</span>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  )
+}
 
 /** Desconto ganho por indicação: um toque aplica na OS. */
 function ReferralReward({ order }: { order: Order }) {

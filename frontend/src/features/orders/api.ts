@@ -113,6 +113,18 @@ export function useOrderActions() {
     cancel: useOrderMutation(({ id, reason }: { id: string; reason: string }) =>
       unwrap(api.POST('/api/orders/{order_id}/cancel', { ...path(id), body: { reason } })),
     ),
+    remove: useMutation({
+      mutationFn: ({ id, version }: { id: string; version: number }) =>
+        unwrap(api.POST('/api/orders/{order_id}/delete', { ...path(id), body: { version } })),
+      onSuccess: (o) => {
+        qc.setQueryData(keys.order(o.id), o)
+        qc.invalidateQueries({ queryKey: keys.board })
+        qc.invalidateQueries({ queryKey: keys.dashboard })
+        qc.invalidateQueries({ queryKey: ['orders'] })
+        qc.invalidateQueries({ queryKey: ['cancel-requests'] })
+        qc.invalidateQueries({ queryKey: ['customers'] })
+      },
+    }),
     requestCancel: useMutation({
       mutationFn: ({ id, reason, actor }: { id: string; reason: string; actor?: string | null }) =>
         unwrap(api.POST('/api/orders/{order_id}/cancel-request', { ...path(id), body: { reason, acting_employee_id: actor ?? null } })),

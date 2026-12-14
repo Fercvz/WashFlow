@@ -1,6 +1,7 @@
 """Regras puras da OS: totais, desconto e mudanças de situação permitidas."""
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from app.core.errors import Conflict, DomainError
 from app.modules.service_orders.models import ExtraStatus, OrderStatus, PaymentMethod, PaymentStatus
@@ -74,6 +75,12 @@ def check_can_cancel(status: OrderStatus) -> None:
             "Só OS em andamento ou prontas podem ser canceladas. "
             "Para OS finalizadas, corrija o pagamento.",
         )
+
+
+def check_can_delete(deleted_at: datetime | None) -> None:
+    """O dono pode excluir OS em qualquer situação, uma vez só."""
+    if deleted_at is not None:
+        raise Conflict("already_deleted", "Esta OS já foi excluída.")
 
 
 def check_version(current: int, sent: int) -> None:

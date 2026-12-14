@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.schemas import Ok, Schema
 from app.modules.auth.deps import Ctx, require
-from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES
+from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES, Role
 from app.modules.service_orders import repository as repo
 from app.modules.service_orders import rules, service
 from app.modules.service_orders.models import CancelStatus, OrderStatus, PaymentStatus
@@ -36,6 +36,7 @@ from app.modules.service_orders.schemas import (
 router = APIRouter(prefix="/api", tags=["orders"])
 op = require(*OPERATION_ROLES)
 staff = require(*STAFF_ROLES)
+owner = require(Role.OWNER)
 
 
 class RetainIn(Schema):
@@ -164,6 +165,11 @@ def request_cancel(order_id: uuid.UUID, body: CancelRequestIn, ctx: Ctx = Depend
 @router.post("/orders/{order_id}/cancel", response_model=OrderOut)
 def cancel(order_id: uuid.UUID, body: CancelIn, ctx: Ctx = Depends(staff)) -> OrderOut:
     return service.to_out(ctx.db, service.cancel(ctx, order_id, body.reason))
+
+
+@router.post("/orders/{order_id}/delete", response_model=OrderOut)
+def delete(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(owner)) -> OrderOut:
+    return service.to_out(ctx.db, service.delete_order(ctx, order_id, body.version))
 
 
 @router.put("/orders/{order_id}/retain-media", response_model=OrderOut)

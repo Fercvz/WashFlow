@@ -4262,6 +4262,8 @@ export interface components {
             cycle_end: string;
             /** Charges */
             charges: components["schemas"]["ChargeOut"][];
+            /** Service Ids */
+            service_ids?: string[];
         };
         /** SubscriptionPlanIn */
         SubscriptionPlanIn: {

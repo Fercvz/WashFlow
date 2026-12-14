@@ -44,11 +44,12 @@ export function PaymentSheet({
   })
   const b = benefits.data
   const sub = b?.subscription
-  const covered: { key: string; label: string; detail: string; icon: ReactNode; method: PaymentMethod; id: string | null; off?: string }[] = []
+  const covered: { key: string; kind: string; label: string; detail: string; icon: ReactNode; method: PaymentMethod; id: string | null; off?: string }[] = []
   if (sub)
     covered.push({
       key: 'sub',
-      label: `Assinatura · ${sub.plan_name}`,
+      kind: 'Assinatura',
+      label: sub.plan_name,
       detail: sub.washes_per_cycle ? `${sub.used_in_cycle} de ${sub.washes_per_cycle} lavagens no mês` : 'Lavagens ilimitadas',
       icon: <Repeat className="size-7" />,
       method: 'subscription',
@@ -56,11 +57,12 @@ export function PaymentSheet({
       off: sub.state === 'overdue' ? 'Mensalidade atrasada' : undefined,
     })
   for (const p of b?.packages ?? [])
-    covered.push({ key: p.id, label: `Pacote · ${p.name}`, detail: `Restam ${p.balance} de ${p.quantity}`, icon: <Package className="size-7" />, method: 'package', id: p.id })
+    covered.push({ key: p.id, kind: 'Pacote', label: p.name, detail: `Restam ${p.balance} de ${p.quantity}`, icon: <Package className="size-7" />, method: 'package', id: p.id })
   if (b?.loyalty.enabled && b.loyalty.rewards_available > 0)
     covered.push({
       key: 'loyalty',
-      label: `Lavagem grátis${b.loyalty.reward_name ? ` · ${b.loyalty.reward_name}` : ''}`,
+      kind: 'Lavagem grátis',
+      label: b.loyalty.reward_name || 'Fidelidade',
       detail: `${b.loyalty.stamps} carimbos`,
       icon: <Gift className="size-7" />,
       method: 'loyalty',
@@ -82,14 +84,14 @@ export function PaymentSheet({
               key={c.key}
               disabled={busy || !!c.off}
               onClick={() => onPick(c.method, c.id)}
-              className="flex h-[72px] items-center gap-4 rounded-2xl bg-emerald-50 px-4 text-left ring-1 ring-emerald-200 active:scale-[0.99] disabled:opacity-50"
+              className="flex min-h-[72px] items-center gap-4 rounded-2xl bg-emerald-50 px-4 py-3 text-left ring-1 ring-emerald-200 active:scale-[0.99] disabled:opacity-50"
             >
               <span className="text-ready">{c.icon}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-lg font-bold">{c.label}</span>
+                <span className="block text-sm font-bold text-ready">{c.kind} · sem cobrança</span>
+                <span className="block text-lg leading-snug font-bold break-words">{c.label}</span>
                 <span className="block text-sm text-slate-600">{c.off ?? c.detail}</span>
               </span>
-              <span className="font-bold text-ready">Sem cobrança</span>
             </button>
           ))}
         </div>

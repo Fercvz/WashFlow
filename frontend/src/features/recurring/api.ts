@@ -42,6 +42,19 @@ export const useBenefits = (customerId: string) =>
     queryFn: () => unwrap(api.GET('/api/customers/{customer_id}/benefits', { params: { path: { customer_id: customerId } } })),
   })
 
+/** Na entrada do carro: assinatura deste carro, pacotes e cartela do cliente. */
+export const useEntryBenefits = (customerId: string | undefined, vehicleId: string | undefined) =>
+  useQuery({
+    queryKey: [...rkeys.benefits(customerId ?? ''), vehicleId],
+    enabled: !!customerId && !!vehicleId,
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/customers/{customer_id}/benefits', {
+          params: { path: { customer_id: customerId ?? '' }, query: { vehicle_id: vehicleId } },
+        }),
+      ),
+  })
+
 /** Toda mudança na receita recorrente atualiza as listas e o painel. */
 export function useRecurringActions() {
   const qc = useQueryClient()

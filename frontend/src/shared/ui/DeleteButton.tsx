@@ -13,6 +13,7 @@ export function DeleteButton({
   loading,
   size = 'lg',
   icon,
+  block,
 }: {
   label?: string
   armedLabel?: string
@@ -20,6 +21,7 @@ export function DeleteButton({
   loading?: boolean
   size?: 'md' | 'lg'
   icon?: ReactNode
+  block?: boolean
 }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
@@ -30,6 +32,7 @@ export function DeleteButton({
   return (
     <Button
       size={size}
+      block={block}
       variant="danger"
       className={armed ? '!bg-red-600 !text-white' : undefined}
       loading={loading}

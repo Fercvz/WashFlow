@@ -8,7 +8,7 @@ import { openWhatsApp, useCatalog } from '@/features/orders/api'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { DeleteButton } from '@/shared/ui/DeleteButton'
-import { Badge, Card, PlateBadge } from '@/shared/ui/primitives'
+import { Badge, Card } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { MONEY_METHODS, useBenefits, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type Subscription } from './api'
@@ -49,7 +49,7 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
           </h3>
           {subs.length === 0 && <p className="text-muted">Nenhuma assinatura.</p>}
           {subs.map((s) => (
-            <SubscriptionRow key={s.id} s={s} onReceive={(chargeId, amount) => setReceiving({ sub: s, chargeId, amount })} />
+            <SubscriptionRow key={s.id} s={s} manyCars={subs.length > 1} onReceive={(chargeId, amount) => setReceiving({ sub: s, chargeId, amount })} />
           ))}
         </section>
         <section className="flex flex-col gap-2 p-4">
@@ -67,29 +67,21 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
             </div>
           ))}
         </section>
-        {(b.loyalty.enabled || b.referral_code) && (
+        {b.loyalty.enabled && (
           <section className="flex flex-col gap-2 p-4">
             <h3 className="flex items-center gap-2 font-bold">
-              <Gift className="size-5 text-brand-600" /> Fidelidade e indicação
+              <Gift className="size-5 text-brand-600" /> Fidelidade
             </h3>
-            {b.loyalty.enabled && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  Cartela: {b.loyalty.stamps} de {b.loyalty.required}
-                </span>
-                {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
-              </div>
-            )}
-            {b.referral_code && (
-              <p className="text-sm">
-                Código de indicação: <span className="font-mono font-bold tracking-wider">{b.referral_code}</span>
-                {b.referral_rewards.length > 0 && ` · ${b.referral_rewards.length} desconto(s) para usar`}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                Cartela: {b.loyalty.stamps} de {b.loyalty.required}
+              </span>
+              {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+            </div>
           </section>
         )}
       </Card>
-      <p className="text-sm text-muted">Na entrada do carro, a assinatura, o pacote e a lavagem grátis aparecem sozinhos na hora de pagar.</p>
+      <p className="text-sm text-muted">Na entrada do carro, a assinatura, o pacote e a lavagem grátis já aparecem na escolha dos serviços e na hora de pagar.</p>
       {sheet === 'package' && <SellPackageSheet customerId={customerId} vehicles={vehicles} onClose={() => setSheet(null)} />}
       {sheet === 'subscribe' && <SubscribeSheet vehicles={free} onClose={() => setSheet(null)} />}
       {receiving && <ReceiveSheet {...receiving} onClose={() => setReceiving(null)} />}
@@ -97,7 +89,7 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
   )
 }
 
-function SubscriptionRow({ s, onReceive }: { s: Subscription; onReceive: (chargeId: string, amount: number) => void }) {
+function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars: boolean; onReceive: (chargeId: string, amount: number) => void }) {
   const actions = useRecurringActions()
   const toast = useToast()
   const due = openCharge(s)
@@ -116,13 +108,14 @@ function SubscriptionRow({ s, onReceive }: { s: Subscription; onReceive: (charge
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <PlateBadge plate={s.plate} size="sm" />
         <span className="font-semibold">{s.plan_name}</span>
         <Badge tone={STATE[s.state][1]}>{STATE[s.state][0]}</Badge>
       </div>
       <p className="text-sm text-slate-600">
-        {money(s.price_cents)} por mês · vence todo dia {s.due_day}
-        {s.washes_per_cycle ? ` · usou ${s.used_in_cycle} de ${s.washes_per_cycle} neste mês` : ` · usou ${s.used_in_cycle} neste mês`}
+        {money(s.price_cents)} por mês{manyCars ? ` · ${s.vehicle_model}` : ''}
+      </p>
+      <p className="text-sm font-semibold text-slate-700">
+        {s.washes_per_cycle ? `Usou ${s.used_in_cycle} de ${s.washes_per_cycle} lavagens neste mês` : `Usou ${s.used_in_cycle} lavagens neste mês`}
       </p>
       {due ? (
         <div className="flex flex-col gap-2 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
@@ -141,9 +134,7 @@ function SubscriptionRow({ s, onReceive }: { s: Subscription; onReceive: (charge
       ) : (
         <p className="text-sm font-semibold text-emerald-700">Mensalidade paga. Próxima em {dateBR(s.cycle_end)}.</p>
       )}
-      <div>
-        <DeleteButton size="md" icon={<XCircle className="size-5" />} label="Cancelar assinatura" armedLabel="Toque de novo para cancelar" loading={actions.cancelSubscription.isPending} onConfirm={cancel} />
-      </div>
+      <DeleteButton block size="lg" icon={<XCircle className="size-5" />} label="Cancelar assinatura" armedLabel="Toque de novo para cancelar" loading={actions.cancelSubscription.isPending} onConfirm={cancel} />
     </div>
   )
 }
@@ -299,14 +290,9 @@ function SubscribeSheet({ vehicles, onClose }: { vehicles: Vehicle[]; onClose: (
           <div className="flex flex-col gap-2">
             <p className="text-sm font-semibold text-slate-700">Carro</p>
             {vehicles.map((v) => (
-              <Option key={v.id} on={v.id === vehicleId} onClick={() => (setVehicleId(v.id), setPlanId(''))} title={plateOf(v)} detail={v.model} price="" />
+              <Option key={v.id} on={v.id === vehicleId} onClick={() => (setVehicleId(v.id), setPlanId(''))} title={v.model || plateOf(v)} detail={v.model ? plateOf(v) : ''} price="" />
             ))}
           </div>
-        )}
-        {vehicles.length === 1 && vehicle && (
-          <p className="flex items-center gap-2">
-            <PlateBadge plate={plateOf(vehicle)} size="sm" /> {vehicle.model}
-          </p>
         )}
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-slate-700">Plano</p>

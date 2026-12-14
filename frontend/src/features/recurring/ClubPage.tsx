@@ -9,7 +9,7 @@ import { WEEKDAYS } from '@/features/scheduling/api'
 import { centsToInput, dateBR, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
-import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
+import { Badge, Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { CheckList } from '@/shared/ui/CheckList'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
@@ -83,7 +83,6 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
             {overdue.data.map((o) => (
               <Card key={o.charge.id} className="flex flex-col gap-3 p-4 ring-2 ring-orange-200">
                 <div className="flex flex-wrap items-center gap-3">
-                  <PlateBadge plate={o.plate} size="sm" />
                   <span className="font-bold">{o.customer_name}</span>
                   <span className="text-muted">{o.plan_name}</span>
                   <Badge tone="receivable">{o.days_late} dias de atraso</Badge>
@@ -140,7 +139,7 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
             empty="Ninguém assinou ainda. Venda pela ficha do cliente."
           >
             {people.map((s) => (
-              <Person key={s.id} id={s.customer_id} name={s.customer_name} plate={s.plate}>
+              <Person key={s.id} id={s.customer_id} name={s.customer_name}>
                 <Badge tone={s.state === 'ok' ? 'ready' : 'receivable'}>{s.state === 'ok' ? 'Em dia' : 'Atrasada'}</Badge>
                 <span className="text-sm text-muted">
                   {s.washes_per_cycle ? `${s.used_in_cycle} de ${s.washes_per_cycle} no mês` : `${s.used_in_cycle} no mês`} · {money(s.price_cents)}
@@ -179,31 +178,40 @@ function Group({
   empty: string
   children: ReactNode
 }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Card className={clsx('overflow-hidden', muted && 'opacity-60')}>
-      <div className="flex items-center gap-3 bg-slate-50 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-bold">{title}</p>
-          <p className="text-sm text-muted">{detail}</p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-600 px-2.5 py-1 text-sm font-bold text-white">
-          <Users className="size-4" /> {count}
-        </span>
-        {onEdit && (
-          <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-white">
-            <Pencil className="size-5" />
-          </button>
-        )}
+    <Card className={clsx('flex items-center gap-3 px-4 py-3', muted && 'opacity-60')}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-lg font-bold">{title}</p>
+        <p className="text-sm text-muted">{detail}</p>
       </div>
-      <div className="divide-y divide-line">{count === 0 ? <p className="px-4 py-3 text-sm text-muted">{empty}</p> : children}</div>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Ver quem está em ${title}: ${count}`}
+        title="Ver as pessoas"
+        className={clsx(
+          'flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-base font-bold active:scale-95',
+          count > 0 ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500',
+        )}
+      >
+        <Users className="size-5" /> {count}
+      </button>
+      {onEdit && (
+        <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50">
+          <Pencil className="size-5" />
+        </button>
+      )}
+      <Sheet open={open} onClose={() => setOpen(false)} title={`${title} · ${count} ${count === 1 ? 'pessoa' : 'pessoas'}`}>
+        <div className="-mx-6 -mt-5 divide-y divide-line">{count === 0 ? <p className="px-6 py-3 text-muted">{empty}</p> : children}</div>
+      </Sheet>
     </Card>
   )
 }
 
-function Person({ id, name, plate, children }: { id: string; name: string; plate?: string | null; children?: ReactNode }) {
+function Person({ id, name, children }: { id: string; name: string; children?: ReactNode }) {
   return (
-    <Link to={`/painel/clientes/${id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 active:bg-slate-100">
-      {plate && <PlateBadge plate={plate} size="sm" />}
+    <Link to={`/painel/clientes/${id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-6 py-3 hover:bg-slate-50 active:bg-slate-100">
       <span className="font-semibold">{name}</span>
       {children}
     </Link>
@@ -428,8 +436,7 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
       )}
       {part === 'referral' && (
       <Card className="flex flex-col gap-3 p-5">
-        <Field label="Desconto para quem indica e para quem foi indicado (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
-        <p className="text-sm text-muted">Cada cliente tem um código no link pessoal. O cliente novo informa o código na primeira visita; os dois ganham o desconto na próxima lavagem.</p>
+        <Field label="Cupom de indicação (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
       </Card>
       )}
       {canEdit && (
@@ -491,7 +498,6 @@ function PromotionsTab({ canEdit }: { canEdit: boolean }) {
           </button>
         ))}
       </Card>
-      <p className="mt-3 text-sm text-muted">A promoção entra sozinha na entrada do carro e no agendamento, só sobre os serviços, para o público escolhido. Não acumula com outra promoção.</p>
       {editing && <PromotionSheet promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
   )

@@ -267,6 +267,12 @@ def test_sell_subscription_and_receive_first_month_in_one_step(shop: Shop) -> No
     assert owner.get("/api/dashboard").json()["revenue_today_cents"] == before + 10000
     benefits = owner.get(f"/api/customers/{order['customer_id']}/benefits").json()
     assert [s["id"] for s in benefits["subscriptions"]] == [sub["id"]]
+    # Na entrada do carro, o tablet já vê a assinatura e os serviços que ela cobre.
+    entry = tablet.get(
+        f"/api/customers/{order['customer_id']}/benefits",
+        params={"vehicle_id": order["vehicle_id"]},
+    ).json()
+    assert entry["subscription"]["service_ids"] == [str(shop.service_wash)]
     # Sem a chave da operação, não recebe.
     no_key = owner.post(
         "/api/subscriptions",

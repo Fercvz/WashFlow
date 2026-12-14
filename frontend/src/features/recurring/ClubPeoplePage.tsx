@@ -110,7 +110,7 @@ function PersonRow({ r, scope, required, showDebt }: { r: ClubRow; scope: ClubSc
     <Link to={`/painel/clientes/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 active:bg-slate-100">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate font-bold">{r.name}</span>
+          <span className="min-w-0 font-bold break-words">{r.name}</span>
           {debt > 0 && <Badge tone="receivable">deve {money(debt)}</Badge>}
           {sub && sub.state === 'ok' && !debt && <Badge tone="ready">Em dia</Badge>}
           {r.club?.rewards_available ? <Badge tone="ready">Grátis liberada</Badge> : null}

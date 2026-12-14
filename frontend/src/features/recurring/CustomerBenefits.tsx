@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Check, Gift, MessageCircle, Package, Repeat, XCircle } from 'lucide-react'
+import { Check, MessageCircle, Package, Repeat, XCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { newKey, type S } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
@@ -47,7 +47,7 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
       <Card className="divide-y divide-line">
         <section className="flex flex-col gap-3 p-4">
           <h3 className="flex items-center gap-2 font-bold">
-            <Repeat className="size-5 text-brand-600" /> Assinatura
+            <ClubIcon kind="subscription" /> Assinatura
           </h3>
           {subs.length === 0 && <p className="text-muted">Nenhuma assinatura.</p>}
           {subs.map((s) => (
@@ -56,7 +56,7 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
         </section>
         <section className="flex flex-col gap-2 p-4">
           <h3 className="flex items-center gap-2 font-bold">
-            <Package className="size-5 text-brand-600" /> Pacotes
+            <ClubIcon kind="package" /> Pacotes
           </h3>
           {b.packages.length === 0 && <p className="text-muted">Nenhum pacote com lavagens.</p>}
           {b.packages.map((p) => (
@@ -72,7 +72,7 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
         {b.loyalty.enabled && (
           <section className="flex flex-col gap-2 p-4">
             <h3 className="flex items-center gap-2 font-bold">
-              <Gift className="size-5 text-brand-600" /> Fidelidade
+              <ClubIcon kind="loyalty" /> Fidelidade
             </h3>
             <div className="flex flex-wrap items-center gap-2">
               <span>

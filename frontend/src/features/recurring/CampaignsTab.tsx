@@ -37,17 +37,19 @@ export function CampaignsTab({ inactiveDays }: { inactiveDays: number | null }) 
       )}
       {(list.data ?? []).map((c) => (
         <button key={c.id} onClick={() => setOpen(c.id)} className="text-left">
-          <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 transition hover:ring-brand-200 sm:p-5">
-            <div className="min-w-0 flex-1">
+          <Card className="flex flex-col gap-2 p-4 transition hover:ring-brand-200 sm:p-5">
+            <div className="min-w-0">
               <p className="text-lg font-bold">{c.name}</p>
               <p className="text-sm text-muted">
                 {dateBR(c.created_at)} · {c.created_by}
               </p>
             </div>
-            <Badge tone="progress">
-              {c.sent} de {c.recipients} enviadas
-            </Badge>
-            <Badge tone="ready">{c.returned} voltaram</Badge>
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="progress">
+                {c.sent} de {c.recipients} enviadas
+              </Badge>
+              <Badge tone="ready">{c.returned} voltaram</Badge>
+            </div>
           </Card>
         </button>
       ))}
@@ -73,9 +75,11 @@ function OnSale() {
             <ClubIcon kind="subscription" /> Assinaturas à venda
           </p>
           {subs.map((p) => (
-            <p key={p.id} className="flex justify-between gap-2 text-[15px]">
-              <span className="truncate">{p.name}</span>
-              <span className="tabular shrink-0 font-semibold">{from(p.prices.map((x) => x.price_cents))}/mês</span>
+            <p key={p.id} className="flex items-baseline justify-between gap-3 text-[15px]">
+              <span className="min-w-0 break-words">{p.name}</span>
+              <span className="tabular shrink-0 text-right font-semibold">
+                {from(p.prices.map((x) => x.price_cents)).replace('a partir de ', 'desde ')}/mês
+              </span>
             </p>
           ))}
         </div>
@@ -86,8 +90,8 @@ function OnSale() {
             <ClubIcon kind="package" /> Pacotes à venda
           </p>
           {pkgs.map((p) => (
-            <p key={p.id} className="flex justify-between gap-2 text-[15px]">
-              <span className="truncate">{p.name}</span>
+            <p key={p.id} className="flex items-baseline justify-between gap-3 text-[15px]">
+              <span className="min-w-0 break-words">{p.name}</span>
               <span className="tabular shrink-0 font-semibold">{money(p.price_cents)}</span>
             </p>
           ))}

@@ -36,12 +36,12 @@ function NumbersTab() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:px-0">
+        <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:gap-2">
         {PRESETS.map((p) => (
           <button
             key={p.key}
             onClick={() => pick(p.key)}
-            className={clsx('h-11 shrink-0 rounded-full px-4 font-semibold', preset === p.key ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
+            className={clsx('h-11 min-w-0 rounded-full px-1 text-sm leading-tight font-semibold sm:px-4 sm:text-base', preset === p.key ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
           >
             {p.label}
           </button>

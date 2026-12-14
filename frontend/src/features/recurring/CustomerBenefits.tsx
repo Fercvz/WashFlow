@@ -321,7 +321,7 @@ function SubscribeSheet({ vehicles, onClose }: { vehicles: Vehicle[]; onClose: (
             />
           ))}
           {plans.data && offered.length === 0 && (
-            <p className="text-muted">{isOwner(me) ? 'Nenhum plano para o tipo deste carro. Cadastre em Clube › Planos.' : 'Nenhum plano para o tipo deste carro.'}</p>
+            <p className="text-muted">{isOwner(me) ? 'Nenhum plano para o tipo deste carro. Cadastre em Clube › Assinaturas.' : 'Nenhum plano para o tipo deste carro.'}</p>
           )}
         </div>
         <label className="flex flex-col gap-1.5">

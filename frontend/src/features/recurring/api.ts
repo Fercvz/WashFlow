@@ -23,6 +23,8 @@ export const rkeys = {
   packagePlans: ['recurring', 'package-plans'] as const,
   loyalty: ['recurring', 'loyalty'] as const,
   promotions: ['recurring', 'promotions'] as const,
+  holders: ['recurring', 'holders'] as const,
+  members: ['recurring', 'members'] as const,
   benefits: (customerId: string) => ['recurring', 'benefits', customerId] as const,
 }
 
@@ -32,6 +34,8 @@ export const useOverdue = () => useQuery({ queryKey: rkeys.overdue, queryFn: () 
 export const usePackagePlans = () => useQuery({ queryKey: rkeys.packagePlans, queryFn: () => unwrap(api.GET('/api/package-plans')) })
 export const useLoyalty = () => useQuery({ queryKey: rkeys.loyalty, queryFn: () => unwrap(api.GET('/api/loyalty/settings')) })
 export const usePromotions = () => useQuery({ queryKey: rkeys.promotions, queryFn: () => unwrap(api.GET('/api/promotions')) })
+export const usePackageHolders = () => useQuery({ queryKey: rkeys.holders, queryFn: () => unwrap(api.GET('/api/customer-packages')) })
+export const useLoyaltyMembers = () => useQuery({ queryKey: rkeys.members, queryFn: () => unwrap(api.GET('/api/loyalty/members')) })
 export const useBenefits = (customerId: string) =>
   useQuery({
     queryKey: rkeys.benefits(customerId),

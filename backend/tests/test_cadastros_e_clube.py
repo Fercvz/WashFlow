@@ -275,3 +275,76 @@ def test_sell_subscription_and_receive_first_month_in_one_step(shop: Shop) -> No
     assert no_key.status_code in (400, 422)
     # O tablet não vende assinatura.
     assert tablet.post("/api/subscriptions", json=body).status_code == 403
+
+
+# ---- Quem está em cada benefício -------------------------------------------------------
+
+
+def _pay(client: TestClient, order: dict[str, Any]) -> None:
+    ready = client.post(
+        f"/api/orders/{order['id']}/ready", json={"version": order["version"]}
+    ).json()
+    res = client.post(
+        f"/api/orders/{order['id']}/pay",
+        json={
+            "version": ready["order"]["version"],
+            "idempotency_key": uuid.uuid4().hex,
+            "method": "pix",
+        },
+    )
+    assert res.status_code == 200, res.text
+
+
+def test_club_lists_who_has_each_package_and_loyalty(shop: Shop, other_shop: Shop) -> None:
+    owner, tablet = login(shop.owner_email), login(shop.tablet_email)
+    owner.put(
+        "/api/loyalty/settings",
+        json={
+            "enabled": True,
+            "washes_required": 5,
+            "reward_service_id": str(shop.service_wash),
+            "counted_service_ids": [str(shop.service_wash)],
+        },
+    )
+    order = _order(tablet, shop, customer={**CUSTOMER, "name": "ANA SOUZA"})
+    _pay(tablet, order)
+    plan = owner.post(
+        "/api/package-plans",
+        json={
+            "name": "5 lavagens",
+            "service_id": str(shop.service_wash),
+            "vehicle_type_id": str(shop.type_small),
+            "quantity": 5,
+            "price_cents": 30000,
+        },
+    ).json()
+    sold = owner.post(
+        "/api/customer-packages",
+        json={
+            "idempotency_key": uuid.uuid4().hex,
+            "package_plan_id": plan["id"],
+            "customer_id": order["customer_id"],
+            "method": "pix",
+        },
+    )
+    assert sold.status_code == 201, sold.text
+
+    attendant = login(shop.attendant_email)
+    holders = attendant.get("/api/customer-packages").json()
+    assert [(h["customer_name"], h["package_plan_id"], h["balance"]) for h in holders] == [
+        ("Ana Souza", plan["id"], 5)
+    ]
+    members = attendant.get("/api/loyalty/members").json()
+    assert members == [
+        {
+            "customer_id": order["customer_id"],
+            "customer_name": "Ana Souza",
+            "stamps": 1,
+            "rewards_available": 0,
+        }
+    ]
+    assert tablet.get("/api/customer-packages").status_code == 403
+    assert tablet.get("/api/loyalty/members").status_code == 403
+    other = login(other_shop.owner_email)
+    assert other.get("/api/customer-packages").json() == []
+    assert other.get("/api/loyalty/members").json() == []

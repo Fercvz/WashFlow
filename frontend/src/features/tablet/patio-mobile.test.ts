@@ -34,7 +34,7 @@ describe('menu do painel no celular', () => {
   it('a primeira sub-opção abre sem ?aba e as outras com', () => {
     const club = navFor(true).find((n) => n.label === 'Clube')!
     expect(tabHref(club, club.tabs![0]!)).toBe('/painel/clube')
-    expect(tabHref(club, club.tabs![1]!)).toBe('/painel/clube?aba=planos')
+    expect(tabHref(club, club.tabs![1]!)).toBe('/painel/clube?aba=pacotes')
   })
   it('acha a área aberta e a sub-opção pelo endereço', () => {
     const nav = navFor(true)

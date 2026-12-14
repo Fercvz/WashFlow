@@ -38,8 +38,10 @@ from app.modules.recurring.schemas import (
     ClubSubscriptionIn,
     CustomerPackageOut,
     LoyaltyCard,
+    LoyaltyMemberOut,
     LoyaltySettingsIO,
     OverdueOut,
+    PackageHolderOut,
     PackagePlanIn,
     PackageSaleIn,
     PlanPriceIO,
@@ -65,6 +67,10 @@ def _tz(db: Session, tenant_id: uuid.UUID) -> ZoneInfo:
     tenant = db.get(Tenant, tenant_id)
     assert tenant is not None
     return ZoneInfo(tenant.timezone)
+
+
+def today_of(db: Session, tenant_id: uuid.UUID) -> date:
+    return datetime.now(_tz(db, tenant_id)).date()
 
 
 def _local_start(d: date, tz: ZoneInfo) -> datetime:
@@ -445,6 +451,7 @@ def packages_out(db: Session, packages: list[CustomerPackage]) -> list[CustomerP
     return [
         CustomerPackageOut(
             id=p.id,
+            package_plan_id=p.package_plan_id,
             name=p.name,
             customer_id=p.customer_id,
             service_id=p.service_id,
@@ -699,6 +706,50 @@ def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) 
             ReferralRewardOut.model_validate(r) for r in repo.open_rewards(db, customer_id)
         ],
     )
+
+
+# ---- Quem está em cada benefício (listas do Clube) -------------------------------------
+
+
+def _people(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, Customer]:
+    """Clientes de verdade (o registro dos excluídos fica de fora das listas)."""
+    if not ids:
+        return {}
+    found = (db.get(Customer, i) for i in ids)
+    return {c.id: c for c in found if c is not None and not c.is_deleted_bucket}
+
+
+def package_holders(db: Session, today: date) -> list[PackageHolderOut]:
+    """Pacotes com lavagens sobrando, com o nome de quem comprou."""
+    packages = repo.open_packages(db)
+    people = _people(db, {p.customer_id for p in packages})
+    return [
+        PackageHolderOut(
+            **p.model_dump(),
+            customer_name=people[p.customer_id].name,
+            expired=bool(p.expires_on and p.expires_on < today),
+        )
+        for p in packages_out(db, [x for x in packages if x.customer_id in people])
+        if p.balance > 0
+    ]
+
+
+def loyalty_members(db: Session) -> list[LoyaltyMemberOut]:
+    """Quem tem carimbo na cartela, de quem está mais perto do prêmio para o mais longe."""
+    s = loyalty_of(db)
+    stamps = repo.stamps_by_customer(db, _now())
+    people = _people(db, set(stamps))
+    out = [
+        LoyaltyMemberOut(
+            customer_id=cid,
+            customer_name=people[cid].name,
+            stamps=n,
+            rewards_available=n // s.washes_required if s.enabled else 0,
+        )
+        for cid, n in stamps.items()
+        if cid in people
+    ]
+    return sorted(out, key=lambda m: (-m.stamps, m.customer_name))
 
 
 # ---- Catálogo: serviço ou tipo excluído ------------------------------------------------

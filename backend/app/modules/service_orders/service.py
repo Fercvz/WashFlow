@@ -142,6 +142,7 @@ def to_out(db: Session, order: ServiceOrder) -> OrderOut:
         paid_at=order.paid_at,
         cancelled_at=order.cancelled_at,
         cancel_reason=order.cancel_reason,
+        deleted_at=order.deleted_at,
         items=[ItemOut.model_validate(i) for i in repo.items_of(db, [order.id])],
         payment=PaymentOut.model_validate(payment) if payment else None,
         media=[MediaOut.model_validate(m) for m in repo.media_of(db, order.id)],
@@ -682,6 +683,49 @@ def cancel(ctx: Ctx, order_id: uuid.UUID, reason: str) -> ServiceOrder:
         total_cents=order.total_cents,
     )
     ctx.db.flush()
+    return order
+
+
+def delete_order(ctx: Ctx, order_id: uuid.UUID, version: int) -> ServiceOrder:
+    """Dono exclui a OS em qualquer situação. Nada some do banco: o pagamento é anulado, a
+    lavagem volta para a assinatura ou o pacote, o carimbo ganho sai, os carimbos e o desconto
+    de indicação usados voltam para o cliente, e a OS sai das listas e dos números."""
+    db = ctx.db
+    order = get_order(db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_can_delete(order.deleted_at)
+    now = _now()
+    payment = repo.active_payment(db, order.id)
+    if payment is not None:
+        payment.voided_at = now
+        payment.voided_by = ctx.me.name
+    recurring.on_payment_voided(db, order)
+    recurring.release_rewards(db, order.id)
+    pending = repo.pending_cancel_for(db, order.id)
+    if pending is not None:
+        pending.status = CancelStatus.APPROVED
+        pending.decided_by = ctx.me.name
+        pending.decided_at = now
+    record(
+        db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action="order.delete",
+        entity="service_order",
+        entity_id=order.id,
+        number=order.number,
+        previous_status=order.status.value,
+        previous_payment=order.payment_status.value,
+        method=payment.method.value if payment else None,
+        total_cents=order.total_cents,
+    )
+    if order.status != OrderStatus.CANCELLED:
+        order.status = OrderStatus.CANCELLED
+        order.cancelled_at = now
+        order.cancel_reason = "Excluída pelo dono"
+    order.deleted_at = now
+    order.deleted_by = ctx.me.name
+    db.flush()
     return order
 
 

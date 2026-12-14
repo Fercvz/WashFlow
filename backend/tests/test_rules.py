@@ -621,3 +621,10 @@ def test_render_drops_line_without_club_value() -> None:
     body = "Olá, {nome}!\nAinda restam {restam} neste mês.\n{assinaturas}"
     text = render(body, {"nome": "Ana", "restam": None, "assinaturas": "• Ouro: R$ 99,90/mês"})
     assert text == "Olá, Ana!\n• Ouro: R$ 99,90/mês"
+
+
+def test_owner_deletes_order_only_once() -> None:
+    o.check_can_delete(None)
+    with pytest.raises(DomainError) as err:
+        o.check_can_delete(datetime.now(UTC))
+    assert err.value.code == "already_deleted"

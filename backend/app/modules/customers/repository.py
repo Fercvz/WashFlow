@@ -141,7 +141,7 @@ def orders_of(db: Session, customer_id: uuid.UUID, limit: int = 50) -> list[Serv
     return list(
         db.scalars(
             select(ServiceOrder)
-            .where(ServiceOrder.customer_id == customer_id)
+            .where(ServiceOrder.customer_id == customer_id, ServiceOrder.deleted_at.is_(None))
             .order_by(ServiceOrder.created_at.desc())
             .limit(limit)
         )

@@ -2,6 +2,7 @@ import { CalendarClock, Gift, MessageCircle, Repeat, UserRoundCheck, Wallet } fr
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { openWhatsApp } from '@/features/orders/api'
+import { isOwner, useMe } from '@/features/auth/useMe'
 import { useOverdue } from '@/features/recurring/api'
 import { usePendingAppointments } from '@/features/scheduling/api'
 import { clock, money } from '@/lib/format'
@@ -13,8 +14,10 @@ import { useContacted, useDailyActions, type ActionItem } from './api'
 /** Itens das Ações do dia que vêm do agendamento, do clube e das sugestões de contato. */
 export function useDailyActionCount() {
   const pending = usePendingAppointments()
-  const overdue = useOverdue()
-  const acts = useDailyActions()
+  // Cobrança e sugestões de contato são gestão do clube: só o dono vê.
+  const owner = isOwner(useMe().data)
+  const overdue = useOverdue(owner)
+  const acts = useDailyActions(owner)
   const a = acts.data
   return (
     (pending.data?.requested ?? 0) +
@@ -45,8 +48,10 @@ const ICONS: Record<string, { icon: ReactNode; tone: string; title: (name: strin
 
 export function DailyActions() {
   const pending = usePendingAppointments()
-  const overdue = useOverdue()
-  const acts = useDailyActions()
+  // Cobrança e sugestões de contato são gestão do clube: só o dono vê.
+  const owner = isOwner(useMe().data)
+  const overdue = useOverdue(owner)
+  const acts = useDailyActions(owner)
   const contacted = useContacted()
   const toast = useToast()
   const contact = (a: ActionItem) => {

@@ -101,6 +101,17 @@ def marketing_customers(db: Session) -> list[Customer]:
     )
 
 
+def contactable_customers(db: Session) -> list[Customer]:
+    """Clientes de verdade, com contato (fora o registro dos excluídos e os apagados pela LGPD)."""
+    return list(
+        db.scalars(
+            select(Customer)
+            .where(Customer.is_deleted_bucket.is_(False), Customer.erased_at.is_(None))
+            .order_by(Customer.name)
+        )
+    )
+
+
 def search_customers(db: Session, q: str | None, limit: int, offset: int) -> list[Customer]:
     stmt = select(Customer).order_by(Customer.name).limit(limit).offset(offset)
     if q:
@@ -162,3 +173,33 @@ def last_use_per_service(
         .group_by(Service.id, Service.name)
     ).all()
     return [(r[0], r[1], r[2]) for r in rows]
+
+
+def paid_orders_of(
+    db: Session, customer_id: uuid.UUID
+) -> list[tuple[ServiceOrder, Payment | None]]:
+    """Lavagens pagas do cliente, com o pagamento (o que foi recebido de fato)."""
+    rows = db.execute(
+        select(ServiceOrder, Payment)
+        .outerjoin(Payment, and_(Payment.order_id == ServiceOrder.id, Payment.voided_at.is_(None)))
+        .where(
+            ServiceOrder.customer_id == customer_id,
+            ServiceOrder.payment_status == PaymentStatus.PAID,
+            _COUNTED,
+        )
+        .order_by(ServiceOrder.created_at.desc())
+    ).all()
+    return [(r[0], r[1]) for r in rows]
+
+
+def item_names(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+    if not order_ids:
+        return {}
+    out: dict[uuid.UUID, list[str]] = {}
+    for order_id, description in db.execute(
+        select(ServiceOrderItem.order_id, ServiceOrderItem.description).where(
+            ServiceOrderItem.order_id.in_(order_ids)
+        )
+    ).all():
+        out.setdefault(order_id, []).append(description)
+    return out

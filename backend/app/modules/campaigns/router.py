@@ -34,15 +34,15 @@ def _shop(ctx: Ctx) -> Tenant:
 def preview(body: CampaignFilterIO, ctx: Ctx = Depends(owner)) -> AudienceOut:
     shop = _shop(ctx)
     today = datetime.now(ZoneInfo(shop.timezone)).date()
-    return service.preview(ctx.db, body, today, shop.timezone)
+    return service.preview(ctx.db, body, today, shop)
 
 
 @router.post("", response_model=CampaignDetail, status_code=201)
 def create(body: CampaignIn, ctx: Ctx = Depends(owner)) -> CampaignDetail:
     shop = _shop(ctx)
     today = datetime.now(ZoneInfo(shop.timezone)).date()
-    c = service.create(ctx.db, body, today, shop.timezone, ctx.me.name, ctx.me.user_id)
-    return service.detail(ctx.db, c.id, shop)
+    c = service.create(ctx.db, body, today, shop, ctx.me.name, ctx.me.user_id)
+    return service.detail(ctx.db, c.id, shop, ctx.base_url)
 
 
 @router.get("", response_model=list[CampaignOut])
@@ -52,7 +52,7 @@ def list_campaigns(ctx: Ctx = Depends(staff)) -> list[CampaignOut]:
 
 @router.get("/{campaign_id}", response_model=CampaignDetail)
 def get_campaign(campaign_id: uuid.UUID, ctx: Ctx = Depends(staff)) -> CampaignDetail:
-    return service.detail(ctx.db, campaign_id, _shop(ctx))
+    return service.detail(ctx.db, campaign_id, _shop(ctx), ctx.base_url)
 
 
 @router.post("/{campaign_id}/recipients/{recipient_id}/sent", response_model=Ok)

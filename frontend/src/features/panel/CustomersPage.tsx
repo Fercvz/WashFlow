@@ -1,10 +1,17 @@
 import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, Mail, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, CalendarDays, ChevronRight, Mail, MessageCircle, Pencil, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
 import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
+import { useClubCustomers } from '@/features/recurring/api'
+import { applyClub, debtOf, EMPTY_FILTER, type ClubFilter } from '@/features/recurring/club'
+import { ClubIcons } from '@/features/recurring/ClubIcons'
+import { useClubNames } from '@/features/recurring/ClubPeoplePage'
+import { FilterBar, FilterSheet } from '@/features/recurring/FilterSheet'
+import { CLUB_MESSAGE_KEYS, SendMessagesSheet } from '@/features/recurring/SendMessagesSheet'
+import { SpendingSheet } from '@/features/recurring/SpendingSheet'
 import { PrivacyCard } from '@/features/privacy/PrivacyCard'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
@@ -16,7 +23,6 @@ import { BottomBar } from '@/shared/ui/BottomBar'
 import { Collapsible } from '@/shared/ui/Collapsible'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
-import type { Filters } from '@/shared/ui/tableFilters'
 import { useToast } from '@/shared/ui/Toast'
 import { CustomerLinkCard } from './CustomerLinkCard'
 import { AddVehicleSheet, NewCustomerSheet } from './CustomerForms'
@@ -33,7 +39,10 @@ const customerColumns: Column<CustomerRow>[] = [
     filter: { kind: 'text' },
     minWidth: 150,
     render: (c) => (
-      <span className="font-bold">{c.name}</span>
+      <span className="flex items-center gap-2">
+        <span className="font-bold">{c.name}</span>
+        <ClubIcons row={c} />
+      </span>
     ),
   },
   { key: 'whatsapp', title: 'WhatsApp', value: (c) => c.whatsapp, filter: { kind: 'text' }, minWidth: 124, render: (c) => <span className="whitespace-nowrap">{phoneBR(c.whatsapp)}</span> },
@@ -67,7 +76,7 @@ const customerColumns: Column<CustomerRow>[] = [
   {
     key: 'receivable',
     title: 'A receber',
-    value: (c) => (c.stats.receivable_cents > 0 ? 'deve' : 'em_dia'),
+    value: (c) => (debtOf(c) > 0 ? 'deve' : 'em_dia'),
     filter: {
       kind: 'select',
       options: [
@@ -76,18 +85,19 @@ const customerColumns: Column<CustomerRow>[] = [
       ],
     },
     minWidth: 96,
-    render: (c) => (c.stats.receivable_cents > 0 ? <Badge tone="receivable">{money(c.stats.receivable_cents)}</Badge> : <span className="text-muted">Em dia</span>),
+    render: (c) => (debtOf(c) > 0 ? <Badge tone="receivable">{money(debtOf(c))}</Badge> : <span className="text-muted">Em dia</span>),
   },
 ]
 
 /** Cliente no celular: nome e números principais num cartão. */
-function CustomerCardRow({ c }: { c: CustomerRow }) {
+function CustomerCardRow({ c, showDebt }: { c: CustomerRow; showDebt: boolean }) {
   return (
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate font-bold">{c.name}</p>
-          {c.stats.receivable_cents > 0 && <Badge tone="receivable">deve {money(c.stats.receivable_cents)}</Badge>}
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 truncate font-bold">{c.name}</p>
+          <ClubIcons row={c} />
+          {showDebt && debtOf(c) > 0 && <Badge tone="receivable" className="ml-auto shrink-0">deve {money(debtOf(c))}</Badge>}
         </div>
         <p className="text-sm text-muted">
           {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · {money(c.stats.total_spent_cents)}
@@ -100,15 +110,28 @@ function CustomerCardRow({ c }: { c: CustomerRow }) {
 
 export function CustomersPage() {
   const navigate = useNavigate()
+  const { data: me } = useMe()
   const [creating, setCreating] = useState(false)
-  const [filters, setFilters] = useState<Filters>({})
-  const list = useQuery({
-    queryKey: ['customers', 'table'],
-    queryFn: () => unwrap(api.GET('/api/customers', { params: { query: { limit: CUSTOMER_LIMIT } } })),
-  })
+  const [filter, setFilter] = useState<ClubFilter>(EMPTY_FILTER)
+  const [filtering, setFiltering] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [search, setSearch] = useState('')
+  const list = useClubCustomers()
+  const names = useClubNames()
+  const all = useMemo(() => list.data ?? [], [list.data])
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const found = q ? all.filter((c) => [c.name, c.whatsapp, ...c.vehicles].some((t) => t.toLowerCase().includes(q))) : all
+    return applyClub(found, filter, SCOPE_ALL)
+  }, [all, filter, search])
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
       <BottomBar>
+        {isOwner(me) && rows.length > 0 && (
+          <Button size="lg" variant="secondary" onClick={() => setSending(true)} icon={<MessageCircle className="size-6" />}>
+            Mensagem ({rows.length})
+          </Button>
+        )}
         <Button size="lg" onClick={() => setCreating(true)} icon={<UserPlus className="size-6" />}>
           Novo cliente
         </Button>
@@ -118,25 +141,43 @@ export function CustomersPage() {
         {list.isLoading ? (
           <PageLoader />
         ) : !list.data?.length ? (
-          <EmptyState icon={<Users className="size-7" />} title="Nenhum cliente cadastrado" text="Cadastre em Novo cliente ou na entrada do carro, pelo tablet." />
+          <EmptyState icon={<Users className="size-7" />} title="Nenhum cliente cadastrado" />
         ) : (
-          <DataTable
-            rows={list.data}
-            columns={customerColumns}
-            rowKey={(c) => c.id}
-            filters={filters}
-            onFiltersChange={setFilters}
-            onRowClick={(c) => navigate(`/painel/clientes/${c.id}`)}
-            initialSort={{ key: 'name', dir: 'asc' }}
-            mobileCard={(c) => <CustomerCardRow c={c} />}
-            empty={<EmptyState icon={<Users className="size-7" />} title="Nenhum cliente com esses filtros" />}
-            footer={list.data.length >= CUSTOMER_LIMIT ? `Mostrando os ${CUSTOMER_LIMIT} primeiros clientes.` : undefined}
-          />
+          <div className="flex flex-col gap-3">
+            <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names}>
+              <label className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Nome, telefone ou placa"
+                  aria-label="Buscar cliente"
+                  className="h-11 w-full rounded-xl bg-white pr-3 pl-10 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                />
+              </label>
+            </FilterBar>
+            <DataTable
+              hideFilters
+              rows={rows}
+              columns={isOwner(me) ? customerColumns : customerColumns.filter((col) => col.key !== 'receivable')}
+              rowKey={(c) => c.id}
+              filters={{}}
+              onFiltersChange={() => undefined}
+              onRowClick={(c) => navigate(`/painel/clientes/${c.id}`)}
+              mobileCard={(c) => <CustomerCardRow c={c} showDebt={isOwner(me)} />}
+              empty={<EmptyState icon={<Users className="size-7" />} title="Nenhum cliente com esses filtros" />}
+              footer={list.data.length >= CUSTOMER_LIMIT ? `Mostrando os ${CUSTOMER_LIMIT} primeiros clientes.` : undefined}
+            />
+          </div>
         )}
       </div>
+      <FilterSheet open={filtering} onClose={() => setFiltering(false)} value={filter} onApply={setFilter} rows={all} scope={SCOPE_ALL} names={names} manager={isOwner(me)} />
+      <SendMessagesSheet open={sending} onClose={() => setSending(false)} customerIds={rows.map((r) => r.id)} keys={CLUB_MESSAGE_KEYS.all} />
     </div>
   )
 }
+
+const SCOPE_ALL = { kind: 'all' } as const
 
 export function CustomerPage() {
   const { id = '' } = useParams()
@@ -148,11 +189,13 @@ export function CustomerPage() {
   const [editing, setEditing] = useState(false)
   const [addingCar, setAddingCar] = useState(false)
   const [allOrders, setAllOrders] = useState(false)
+  const [spending, setSpending] = useState(false)
   const { data: me } = useMe()
   if (!detail.data) return <PageLoader />
   const { customer: c, vehicles, stats, orders } = detail.data
   const owner = isOwner(me)
   const bucket = !!c.is_deleted_bucket
+  const owed = stats.receivable_cents + (owner ? (stats.overdue_cents ?? 0) : 0)
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
       <button onClick={() => navigate('/painel/clientes')} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
@@ -195,17 +238,25 @@ export function CustomerPage() {
           )}
         </Card>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {[
-            ['Gasto total', money(stats.total_spent_cents)],
-            ['Lavagens', String(stats.washes)],
-            ['A receber', money(stats.receivable_cents)],
-          ].map(([l, v], i) => (
-            <Card key={l} className={clsx('min-w-0 p-3 sm:p-5', i === 0 && 'col-span-2 sm:col-span-1')}>
-              <p className="text-sm text-muted">{l}</p>
-              <p className="tabular text-xl font-extrabold sm:text-2xl">{v}</p>
+          <button type="button" onClick={() => setSpending(true)} className="col-span-2 text-left sm:col-span-1" aria-label="Ver em que o cliente gastou">
+            <Card className="flex min-w-0 items-center gap-2 p-3 transition hover:ring-brand-200 active:bg-slate-50 sm:p-5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-muted">Gasto total</p>
+                <p className="tabular text-xl font-extrabold sm:text-2xl">{money(stats.total_spent_cents)}</p>
+              </div>
+              <ChevronRight className="size-5 shrink-0 text-slate-400" />
             </Card>
-          ))}
+          </button>
+          <Card className="min-w-0 p-3 sm:p-5">
+            <p className="text-sm text-muted">Lavagens</p>
+            <p className="tabular text-xl font-extrabold sm:text-2xl">{stats.washes}</p>
+          </Card>
+          <Card className={clsx('min-w-0 p-3 sm:p-5', owed > 0 && 'ring-2 ring-orange-200')}>
+            <p className="text-sm text-muted">{owed > 0 ? 'Devendo' : 'A receber'}</p>
+            <p className={clsx('tabular text-xl font-extrabold sm:text-2xl', owed > 0 && 'text-orange-700')}>{money(owed)}</p>
+          </Card>
         </div>
+        <SpendingSheet open={spending} onClose={() => setSpending(false)} customerId={c.id} />
         {!bucket && <Collapsible
           id="cliente.veiculos"
           title={`Veículos (${vehicles.length})`}
@@ -254,7 +305,7 @@ export function CustomerPage() {
         {!bucket && (
           <>
             <Collapsible id="cliente.beneficios" title="Clube">
-              <CustomerBenefits customerId={c.id} vehicles={vehicles} />
+              <CustomerBenefits customerId={c.id} vehicles={vehicles} canMessage={!c.erased_at} />
             </Collapsible>
             <Collapsible id="cliente.link" title="Link pessoal">
               <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />

@@ -4,6 +4,7 @@ from datetime import date, datetime
 from pydantic import EmailStr, Field, model_validator
 
 from app.core.schemas import Schema
+from app.modules.recurring.schemas import ClubFlags
 
 
 class CustomerIn(Schema):
@@ -66,9 +67,29 @@ class CustomerOut(Schema):
 
 class CustomerStats(Schema):
     washes: int
-    total_spent_cents: int
+    total_spent_cents: int  # lavagens pagas + mensalidades pagas + pacotes comprados
     last_visit: datetime | None
-    receivable_cents: int
+    receivable_cents: int  # lavagens a receber
+    overdue_cents: int = 0  # mensalidades vencidas
+
+
+class SpendingItem(Schema):
+    when: datetime
+    kind: str  # wash | subscription | package
+    title: str
+    detail: str | None
+    amount_cents: int
+    order_id: uuid.UUID | None = None
+
+
+class SpendingOut(Schema):
+    """Em que o cliente gastou: cada real aparece uma vez só."""
+
+    total_cents: int
+    washes_cents: int
+    subscriptions_cents: int
+    packages_cents: int
+    items: list[SpendingItem]
 
 
 class CustomerListItem(Schema):
@@ -78,6 +99,9 @@ class CustomerListItem(Schema):
     vehicles: list[str]
     stats: CustomerStats
     created_at: datetime  # cliente desde
+    accepts_marketing: bool = False
+    gender: str | None = None
+    club: ClubFlags = Field(default_factory=ClubFlags)
 
 
 class Suggestion(Schema):

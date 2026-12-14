@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { audienceFilters } from '@/features/insights/CampaignsTab'
+import { audienceFilters } from '@/features/recurring/CampaignsTab'
 import { pointIn } from '@/features/orders/CarDiagram'
 import { shortName } from '@/lib/format'
 import { toggleService } from './entry/draft'
@@ -70,7 +70,7 @@ describe('card do pátio', () => {
 })
 
 describe('campanha por público', () => {
-  const v = { days: '60', birthday: '7', washes: '5', spent: '300,00', from: '2026-11-01', to: '2026-11-30' }
+  const v = { days: '60', birthday: '7', washes: '5', spent: '300,00', from: '2026-11-01', to: '2026-11-30', missing: '2' }
   it('só o filtro do público escolhido vai para a busca', () => {
     expect(audienceFilters('all', v)).toEqual({
       min_washes: null,
@@ -79,9 +79,18 @@ describe('campanha por público', () => {
       birthday_within_days: null,
       visited_from: null,
       visited_to: null,
+      club: null,
+      loyalty_missing_max: null,
+      service_message: false,
     })
     expect(audienceFilters('inactive', v).inactive_days).toBe(60)
     expect(audienceFilters('spent', v)).toMatchObject({ min_spent_cents: 30000, inactive_days: null })
     expect(audienceFilters('visit', v)).toMatchObject({ visited_from: '2026-11-01', visited_to: '2026-11-30', min_washes: null })
+  })
+  it('públicos do clube: oferta só para quem aceita, cobrança e lembrete para todos', () => {
+    expect(audienceFilters('none', v)).toMatchObject({ club: 'none', service_message: false })
+    expect(audienceFilters('no_package', v)).toMatchObject({ club: 'no_package', service_message: false })
+    expect(audienceFilters('debtor', v)).toMatchObject({ club: 'debtor', service_message: true })
+    expect(audienceFilters('near', v)).toMatchObject({ club: null, loyalty_missing_max: 2, service_message: true })
   })
 })

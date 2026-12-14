@@ -573,3 +573,51 @@ def test_customer_name_capitalized_with_accents() -> None:
     assert c.normalize_name("ÉRICA d'ávila-souza") == "Érica D'Ávila-Souza"
     assert c.normalize_name("DA COSTA e silva") == "Da Costa e Silva"
     assert c.normalize_name("Ana Souza") == "Ana Souza"
+
+
+def test_loyalty_progress_and_offer_lines() -> None:
+    from app.modules.recurring import rules as rec
+
+    assert rec.loyalty_progress(0, 5) == (0, 5, 0)
+    assert rec.loyalty_progress(4, 5) == (4, 1, 0)
+    assert rec.loyalty_progress(6, 5) == (1, 4, 1)
+    assert rec.offer_lines([("Ouro", "R$ 99,90/mês")]) == "• Ouro: R$ 99,90/mês"
+    assert rec.washes_text(1) == "1 lavagem" and rec.washes_text(3) == "3 lavagens"
+
+
+def test_campaign_club_filters_match() -> None:
+    today = date(2026, 12, 14)
+    subscriber = ins.CustomerFacts(
+        5, 0, today, None, customer_id="a", subscription_plans=frozenset({"p1"})
+    )
+    nobody = ins.CustomerFacts(1, 0, today, None, customer_id="b", loyalty_missing=2)
+    debtor = ins.CustomerFacts(1, 0, today, None, debt=True, package_plans=frozenset({"k"}))
+    f = ins.CampaignFilter
+    assert ins.matches(f(club="subscriber"), subscriber, today)
+    assert not ins.matches(f(club="none"), subscriber, today)
+    assert ins.matches(f(club="none"), nobody, today)
+    assert ins.matches(f(club="no_package"), subscriber, today)
+    assert not ins.matches(f(club="no_package"), debtor, today)
+    assert ins.matches(f(club="debtor"), debtor, today)
+    assert ins.matches(f(subscription_plan_id="p1"), subscriber, today)
+    assert not ins.matches(f(subscription_plan_id="p2"), subscriber, today)
+    assert ins.matches(f(loyalty_missing_max=2), nobody, today)
+    assert not ins.matches(f(loyalty_missing_max=1), nobody, today)
+    assert not ins.matches(f(loyalty_missing_max=3), subscriber, today)  # fidelidade desligada
+    assert ins.matches(f(customer_ids=("b",)), nobody, today)
+    assert not ins.matches(f(customer_ids=("b",)), subscriber, today)
+
+
+def test_service_message_only_for_club_or_debt() -> None:
+    ins.check_filter(ins.CampaignFilter(club="debtor", service_message=True))
+    ins.check_filter(ins.CampaignFilter(customer_ids=("x",), service_message=True))
+    with pytest.raises(DomainError):
+        ins.check_filter(ins.CampaignFilter(club="none", service_message=True))
+    with pytest.raises(DomainError):
+        ins.check_filter(ins.CampaignFilter(club="vip"))
+
+
+def test_render_drops_line_without_club_value() -> None:
+    body = "Olá, {nome}!\nAinda restam {restam} neste mês.\n{assinaturas}"
+    text = render(body, {"nome": "Ana", "restam": None, "assinaturas": "• Ouro: R$ 99,90/mês"})
+    assert text == "Olá, Ana!\n• Ouro: R$ 99,90/mês"

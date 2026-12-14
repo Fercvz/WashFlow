@@ -8,6 +8,7 @@ from app.core.errors import NotFound
 from app.core.schemas import Schema
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES, Role
+from app.modules.customers import repository as customers_repo
 from app.modules.customers.models import Customer
 from app.modules.recurring import repository as repo
 from app.modules.recurring import service
@@ -27,6 +28,7 @@ from app.modules.recurring.schemas import (
     PackageSaleIn,
     PromotionIn,
     PromotionOut,
+    ReadyMessage,
     SubscriptionOut,
     SubscriptionPlanIn,
     SubscriptionPlanOut,
@@ -34,6 +36,7 @@ from app.modules.recurring.schemas import (
 )
 from app.modules.service_orders import service as orders
 from app.modules.service_orders.schemas import OrderOut
+from app.modules.tenants.models import Tenant
 
 router = APIRouter(prefix="/api", tags=["recurring"])
 op = require(*OPERATION_ROLES)
@@ -92,7 +95,7 @@ def cancel_subscription(subscription_id: uuid.UUID, ctx: Ctx = Depends(staff)) -
 
 
 @router.get("/subscription-charges/overdue", response_model=list[OverdueOut])
-def overdue(ctx: Ctx = Depends(staff)) -> list[OverdueOut]:
+def overdue(ctx: Ctx = Depends(owner)) -> list[OverdueOut]:
     """Mensalidades vencidas, com a mensagem de cobrança pronta."""
     return service.overdue(ctx.db, ctx.tenant_id)
 
@@ -113,7 +116,7 @@ def undo_charge(charge_id: uuid.UUID, ctx: Ctx = Depends(owner)) -> ChargeOut:
 
 
 @router.get("/subscription-charges/{charge_id}/message", response_model=MessageOut)
-def charge_message(charge_id: uuid.UUID, ctx: Ctx = Depends(staff)) -> MessageOut:
+def charge_message(charge_id: uuid.UUID, ctx: Ctx = Depends(owner)) -> MessageOut:
     text, url = service.charge_message(ctx.db, charge_id)
     return MessageOut(message=text, whatsapp_url=url)
 
@@ -177,6 +180,19 @@ def customer_benefits(
     if ctx.db.get(Customer, customer_id) is None:
         raise NotFound("Cliente")
     return service.benefits(ctx.db, customer_id, vehicle_id)
+
+
+@router.get("/customers/{customer_id}/club-messages", response_model=list[ReadyMessage])
+def club_messages(customer_id: uuid.UUID, ctx: Ctx = Depends(owner)) -> list[ReadyMessage]:
+    """Cobrança, lembrete da assinatura, do pacote e da fidelidade, e ofertas para este cliente.
+    Só o dono: a equipe manda apenas as mensagens do carro (pronto, extra, agradecimento)."""
+    customer = ctx.db.get(Customer, customer_id)
+    if customer is None or customer.is_deleted_bucket or customer.erased_at is not None:
+        raise NotFound("Cliente")
+    shop = ctx.db.get(Tenant, ctx.tenant_id)
+    assert shop is not None
+    stats = customers_repo.stats_for(ctx.db, [customer_id]).get(customer_id)
+    return service.ready_messages(ctx.db, shop, ctx.base_url, customer, stats[3] if stats else 0)
 
 
 @router.get("/orders/{order_id}/benefits", response_model=BenefitsOut)

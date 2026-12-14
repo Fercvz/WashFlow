@@ -21,8 +21,8 @@ export const useInsights = (start: string, end: string) =>
     queryFn: () => unwrap(api.GET('/api/insights', { params: { query: { start, end } } })),
   })
 
-export const useDailyActions = () =>
-  useQuery({ queryKey: ikeys.actions, queryFn: () => unwrap(api.GET('/api/insights/actions')), refetchInterval: 5 * 60_000 })
+export const useDailyActions = (enabled = true) =>
+  useQuery({ queryKey: ikeys.actions, enabled, queryFn: () => unwrap(api.GET('/api/insights/actions')), refetchInterval: 5 * 60_000 })
 
 export const useCampaigns = () => useQuery({ queryKey: ikeys.campaigns, queryFn: () => unwrap(api.GET('/api/campaigns')) })
 

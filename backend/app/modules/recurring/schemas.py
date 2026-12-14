@@ -192,3 +192,49 @@ class PromotionOut(PromotionIn):
 class UseRewardIn(Schema):
     version: int
     reward_id: uuid.UUID
+
+
+# ---- Clube de cada cliente (lista de clientes, listas do Clube e filtros) ---------------
+
+
+class ClubSubscription(Schema):
+    subscription_id: uuid.UUID
+    plan_id: uuid.UUID
+    plan_name: str
+    state: str  # ok | overdue
+    used_in_cycle: int
+    washes_per_cycle: int | None
+    uses: int  # lavagens feitas com a assinatura, desde o começo
+    price_cents: int
+
+
+class ClubPackage(Schema):
+    package_id: uuid.UUID
+    package_plan_id: uuid.UUID
+    name: str
+    quantity: int
+    balance: int
+    expires_on: date | None
+    expired: bool
+
+
+class ClubFlags(Schema):
+    """O que o cliente tem no clube, para bater o olho e filtrar."""
+
+    subscriptions: list[ClubSubscription] = Field(default_factory=list)
+    packages: list[ClubPackage] = Field(default_factory=list)  # só os que têm lavagens
+    package_uses: int = 0  # lavagens feitas com pacote, desde o começo
+    stamps: int = 0  # carimbos na cartela atual (0 a N-1)
+    loyalty_missing: int | None = None  # quantas faltam para o prêmio; vazio = fidelidade desligada
+    rewards_available: int = 0
+    overdue_cents: int = 0  # mensalidades vencidas e não pagas
+    overdue_since: date | None = None
+
+
+class ReadyMessage(Schema):
+    """Mensagem pronta para um cliente, já com os dados dele."""
+
+    key: str
+    label: str
+    text: str
+    whatsapp_url: str

@@ -104,6 +104,25 @@ class CustomerFacts:
     birth_date: date | None
     gender: str | None = None
     vehicle_types: frozenset[str] = frozenset()
+    customer_id: str | None = None
+    subscription_plans: frozenset[str] = frozenset()  # assinaturas ativas
+    package_plans: frozenset[str] = frozenset()  # pacotes com lavagens
+    loyalty_stamps: int = 0  # carimbos na cartela + prêmios ganhos
+    loyalty_missing: int | None = None  # quantas faltam para a grátis; vazio = desligada
+    debt: bool = False  # mensalidade vencida ou lavagem a receber
+
+
+CLUB_STATUSES = (
+    "none",
+    "no_subscription",
+    "no_package",
+    "subscriber",
+    "package",
+    "loyalty",
+    "debtor",
+)
+# Públicos de quem já é do clube ou deve: aceitam aviso de serviço (cobrança, lembrete de uso).
+SERVICE_STATUSES = ("subscriber", "package", "loyalty", "debtor")
 
 
 @dataclass(frozen=True)
@@ -116,6 +135,12 @@ class CampaignFilter:
     birthday_within_days: int | None = None  # aniversário nos próximos X dias (0 = hoje)
     gender: str | None = None  # F ou M; vazio = todos
     vehicle_type_ids: tuple[str, ...] = ()  # tem carro de um destes tipos; vazio = todos
+    club: str | None = None  # um de CLUB_STATUSES
+    subscription_plan_id: str | None = None
+    package_plan_id: str | None = None
+    loyalty_missing_max: int | None = None  # faltam no máximo X lavagens para a grátis
+    customer_ids: tuple[str, ...] = ()  # escolhidos um a um (listas do clube e de clientes)
+    service_message: bool = False  # cobrança ou lembrete: vai também para quem não aceitou ofertas
 
 
 def days_until_birthday(birth: date, today: date) -> int:
@@ -131,7 +156,33 @@ def days_until_birthday(birth: date, today: date) -> int:
     return (nxt - today).days
 
 
+def club_matches(status: str | None, c: CustomerFacts) -> bool:
+    subs, pkgs = bool(c.subscription_plans), bool(c.package_plans)
+    return {
+        None: True,
+        "none": not subs and not pkgs,
+        "no_subscription": not subs,
+        "no_package": not pkgs,
+        "subscriber": subs,
+        "package": pkgs,
+        "loyalty": c.loyalty_stamps > 0,
+        "debtor": c.debt,
+    }.get(status, False)
+
+
 def matches(f: CampaignFilter, c: CustomerFacts, today: date) -> bool:
+    if f.customer_ids and c.customer_id not in f.customer_ids:
+        return False
+    if not club_matches(f.club, c):
+        return False
+    if f.subscription_plan_id and f.subscription_plan_id not in c.subscription_plans:
+        return False
+    if f.package_plan_id and f.package_plan_id not in c.package_plans:
+        return False
+    if f.loyalty_missing_max is not None and (
+        c.loyalty_missing is None or c.loyalty_missing > f.loyalty_missing_max
+    ):
+        return False
     if f.gender and c.gender != f.gender:
         return False
     if f.vehicle_type_ids and not c.vehicle_types.intersection(f.vehicle_type_ids):
@@ -161,9 +212,27 @@ def matches(f: CampaignFilter, c: CustomerFacts, today: date) -> bool:
 
 
 def check_filter(f: CampaignFilter) -> None:
-    for value in (f.min_washes, f.min_spent_cents, f.inactive_days, f.birthday_within_days):
+    for value in (
+        f.min_washes,
+        f.min_spent_cents,
+        f.inactive_days,
+        f.birthday_within_days,
+        f.loyalty_missing_max,
+    ):
         if value is not None and value < 0:
             raise DomainError("bad_filter", "Use apenas números positivos nos filtros.")
+    if f.club is not None and f.club not in CLUB_STATUSES:
+        raise DomainError("bad_filter", "Filtro do clube inválido.")
+    if f.service_message and not (
+        f.club in SERVICE_STATUSES
+        or f.subscription_plan_id
+        or f.package_plan_id
+        or f.loyalty_missing_max is not None
+        or f.customer_ids
+    ):
+        raise DomainError(
+            "bad_filter", "Cobrança e lembrete vão só para quem é do clube ou está devendo."
+        )
     if f.visited_from and f.visited_to and f.visited_to < f.visited_from:
         raise DomainError("bad_filter", "A data final vem antes da inicial.")
 

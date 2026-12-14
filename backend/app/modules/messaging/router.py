@@ -8,9 +8,23 @@ from app.core.schemas import Schema
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import STAFF_ROLES, Role
 from app.modules.messaging.models import MessageTemplate
-from app.modules.messaging.rules import DEFAULT_TEMPLATES, PLACEHOLDERS, TEMPLATE_LABELS
+from app.modules.messaging.rules import (
+    CLUB_FIELDS,
+    DEFAULT_TEMPLATES,
+    FIELD_LABELS,
+    PLACEHOLDERS,
+    SERVICE_KEYS,
+    TEMPLATE_LABELS,
+)
 
 router = APIRouter(prefix="/api/message-templates", tags=["messaging"])
+
+
+class TemplateField(Schema):
+    """Campo que a equipe toca para pôr na mensagem (vira o dado do cliente)."""
+
+    key: str
+    label: str
 
 
 class TemplateOut(Schema):
@@ -19,6 +33,12 @@ class TemplateOut(Schema):
     body: str
     default_body: str
     placeholders: list[str]
+    fields: list[TemplateField]
+    service: bool  # cobrança ou lembrete de uso: vai também para quem não aceitou promoções
+
+
+def _fields(keys: list[str]) -> list[TemplateField]:
+    return [TemplateField(key=k, label=FIELD_LABELS.get(k, k)) for k in keys]
 
 
 class TemplateIn(Schema):
@@ -32,6 +52,8 @@ def _out(key: str, body: str) -> TemplateOut:
         body=body,
         default_body=DEFAULT_TEMPLATES.get(key, ""),
         placeholders=PLACEHOLDERS.get(key, []),
+        fields=_fields(PLACEHOLDERS.get(key, [])),
+        service=key in SERVICE_KEYS,
     )
 
 
@@ -40,6 +62,12 @@ def list_templates(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> list[TemplateOu
     """Todas as mensagens do sistema; as que o dono nunca mudou aparecem com o texto padrão."""
     saved = {t.key: t.body for t in ctx.db.scalars(select(MessageTemplate))}
     return [_out(key, saved.get(key, default)) for key, default in DEFAULT_TEMPLATES.items()]
+
+
+@router.get("/club-fields", response_model=list[TemplateField])
+def club_fields(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> list[TemplateField]:
+    """Campos das mensagens do clube e das campanhas."""
+    return _fields(CLUB_FIELDS)
 
 
 @router.put("/{key}", response_model=TemplateOut)

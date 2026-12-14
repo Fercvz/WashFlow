@@ -193,3 +193,22 @@ def check_promo(p: Promo) -> None:
         raise DomainError("invalid_promotion", "Escolha pelo menos um dia da semana.")
     if p.gender not in (None, "F", "M"):
         raise DomainError("invalid_promotion", "Público inválido.")
+
+
+# ---- Clube de cada cliente -------------------------------------------------------------
+
+
+def loyalty_progress(stamps: int, required: int) -> tuple[int, int, int]:
+    """Carimbos na cartela atual, quantos faltam para o próximo prêmio e prêmios já ganhos."""
+    if required <= 0:
+        return 0, 0, 0
+    return stamps % required, required - stamps % required, stamps // required
+
+
+def offer_lines(items: list[tuple[str, str]]) -> str:
+    """Lista curta para a mensagem: uma linha por assinatura ou pacote à venda."""
+    return "\n".join(f"• {name}: {price}" for name, price in items)
+
+
+def washes_text(n: int) -> str:
+    return f"{n} lavagem" if n == 1 else f"{n} lavagens"

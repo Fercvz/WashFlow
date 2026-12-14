@@ -13,6 +13,18 @@ SUBSCRIPTION_DUE = "subscription_due"
 RETURN_REMINDER = "return_reminder"
 REWARD_NEAR = "reward_near"
 SUBSCRIPTION_OFFER = "subscription_offer"
+DEBT = "debt"
+SUBSCRIPTION_USE = "subscription_use"
+PACKAGE_USE = "package_use"
+LOYALTY_PROGRESS = "loyalty_progress"
+REWARD_READY = "reward_ready"
+OFFER_SUBSCRIPTIONS = "offer_subscriptions"
+OFFER_PACKAGES = "offer_packages"
+
+# Avisos de serviço (cobrança e lembrete de uso): vão também para quem não aceitou promoções.
+SERVICE_KEYS = frozenset(
+    {SUBSCRIPTION_DUE, DEBT, SUBSCRIPTION_USE, PACKAGE_USE, LOYALTY_PROGRESS, REWARD_READY}
+)
 
 DEFAULT_TEMPLATES: dict[str, str] = {
     READY: (
@@ -66,6 +78,41 @@ DEFAULT_TEMPLATES: dict[str, str] = {
         "Com um plano mensal ({planos}) sai mais em conta para quem lava sempre.\n"
         "Quer saber como funciona? É só responder esta mensagem."
     ),
+    DEBT: (
+        "Olá, {nome}! Consta um valor em aberto de {devendo} no {lava-rápido}.\n"
+        "Pode pagar por Pix ou na próxima visita. Qualquer dúvida, é só chamar!"
+    ),
+    SUBSCRIPTION_USE: (
+        "Olá, {nome}! Sua assinatura {plano} do {lava-rápido} está te esperando.\n"
+        "Ainda restam {restam} neste mês.\n"
+        "Agende pelo link: {agendar}"
+    ),
+    PACKAGE_USE: (
+        "Olá, {nome}! Você ainda tem {saldo} no pacote {pacote} do {lava-rápido}.\n"
+        "Vale até {validade}.\n"
+        "Que tal agendar a próxima? {agendar}"
+    ),
+    LOYALTY_PROGRESS: (
+        "Olá, {nome}! Faltam {faltam} para você ganhar {prêmio} no {lava-rápido}.\n"
+        "Te esperamos!\n"
+        "Agende pelo link: {agendar}"
+    ),
+    REWARD_READY: (
+        "Olá, {nome}! Você completou a cartela e ganhou {prêmio} no {lava-rápido}! 🎉\n"
+        "É só vir aproveitar.\n"
+        "Agende pelo link: {agendar}"
+    ),
+    OFFER_SUBSCRIPTIONS: (
+        "Olá, {nome}! Você ainda não faz parte de nenhuma assinatura do {lava-rápido}.\n"
+        "Com a assinatura seu carro fica sempre limpo e sai mais em conta:\n"
+        "{assinaturas}\n"
+        "Quer saber mais? É só responder esta mensagem."
+    ),
+    OFFER_PACKAGES: (
+        "Olá, {nome}! Confira nossos pacotes promocionais no {lava-rápido}:\n"
+        "{pacotes}\n"
+        "Quer garantir o seu? É só responder esta mensagem."
+    ),
 }
 
 TEMPLATE_LABELS: dict[str, str] = {
@@ -79,7 +126,65 @@ TEMPLATE_LABELS: dict[str, str] = {
     RETURN_REMINDER: "Lembrete de retorno",
     REWARD_NEAR: "Prêmio da fidelidade perto",
     SUBSCRIPTION_OFFER: "Oferta de plano",
+    DEBT: "Cobrança",
+    SUBSCRIPTION_USE: "Lembrete da assinatura",
+    PACKAGE_USE: "Lembrete do pacote",
+    LOYALTY_PROGRESS: "Faltam lavagens para a grátis",
+    REWARD_READY: "Lavagem grátis liberada",
+    OFFER_SUBSCRIPTIONS: "Convite para assinatura",
+    OFFER_PACKAGES: "Pacotes promocionais",
 }
+
+# Nome de cada campo como aparece para a equipe (ninguém precisa digitar as chaves).
+FIELD_LABELS: dict[str, str] = {
+    "nome": "Nome do cliente",
+    "lava-rápido": "Nome do lava-rápido",
+    "modelo": "Carro",
+    "placa": "Placa",
+    "valor": "Valor",
+    "link": "Link do cliente",
+    "serviço": "Serviço",
+    "observação": "Observação",
+    "avaliação": "Link de avaliação",
+    "instagram": "Instagram",
+    "data": "Data",
+    "hora": "Hora",
+    "serviços": "Serviços",
+    "motivo": "Motivo",
+    "sugestão": "Sugestão de horário",
+    "agendar": "Link para agendar",
+    "plano": "Assinatura do cliente",
+    "vencimento": "Vencimento",
+    "dias": "Dias sem vir",
+    "prêmio": "Prêmio da fidelidade",
+    "lavagens": "Lavagens no período",
+    "planos": "Planos sugeridos",
+    "devendo": "Valor em aberto",
+    "restam": "Lavagens que restam no mês",
+    "saldo": "Lavagens no pacote",
+    "pacote": "Pacote do cliente",
+    "validade": "Validade do pacote",
+    "faltam": "Lavagens que faltam",
+    "assinaturas": "Assinaturas à venda",
+    "pacotes": "Pacotes à venda",
+}
+
+# Campos que valem em qualquer mensagem do clube e das campanhas.
+CLUB_FIELDS = [
+    "nome",
+    "lava-rápido",
+    "agendar",
+    "devendo",
+    "plano",
+    "restam",
+    "pacote",
+    "saldo",
+    "validade",
+    "faltam",
+    "prêmio",
+    "assinaturas",
+    "pacotes",
+]
 
 PLACEHOLDERS: dict[str, list[str]] = {
     READY: ["nome", "modelo", "placa", "lava-rápido", "valor", "link"],
@@ -92,6 +197,13 @@ PLACEHOLDERS: dict[str, list[str]] = {
     RETURN_REMINDER: ["nome", "dias", "modelo", "lava-rápido", "agendar"],
     REWARD_NEAR: ["nome", "prêmio", "lava-rápido"],
     SUBSCRIPTION_OFFER: ["nome", "lavagens", "lava-rápido", "planos"],
+    DEBT: ["nome", "devendo", "lava-rápido"],
+    SUBSCRIPTION_USE: ["nome", "plano", "restam", "lava-rápido", "agendar"],
+    PACKAGE_USE: ["nome", "saldo", "pacote", "validade", "lava-rápido", "agendar"],
+    LOYALTY_PROGRESS: ["nome", "faltam", "prêmio", "lava-rápido", "agendar"],
+    REWARD_READY: ["nome", "prêmio", "lava-rápido", "agendar"],
+    OFFER_SUBSCRIPTIONS: ["nome", "lava-rápido", "assinaturas", "agendar"],
+    OFFER_PACKAGES: ["nome", "lava-rápido", "pacotes", "agendar"],
 }
 
 _TOKEN = re.compile(r"\{([a-zà-ú\- ]+)\}")

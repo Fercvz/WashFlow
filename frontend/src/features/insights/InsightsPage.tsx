@@ -1,22 +1,17 @@
 import clsx from 'clsx'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { money } from '@/lib/format'
 import { Card, PageLoader, SectionTitle } from '@/shared/ui/primitives'
-import { INSIGHTS_TABS } from '@/features/panel/nav'
-import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
-import { CampaignsTab } from './CampaignsTab'
+import { ClubIcon } from '@/features/recurring/ClubIcons'
 import { delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
 
-/** Números do dono: indicadores do período e campanhas. */
+/** Indicadores do dono: faturamento, clube, clientes e operação do período. */
 export function InsightsPage() {
-  const [params] = useSearchParams()
-  const [tab] = usePageTab(INSIGHTS_TABS)
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <PageHeader title="Números" tabs={INSIGHTS_TABS} current={tab} />
-      <div className="mt-6">{tab === 'numbers' ? <NumbersTab /> : <CampaignsTab inactiveDays={Number(params.get('inativos')) || null} />}</div>
+      <NumbersTab />
     </div>
   )
 }
@@ -41,15 +36,17 @@ function NumbersTab() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-2">
+        <div className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:px-0">
         {PRESETS.map((p) => (
           <button
             key={p.key}
             onClick={() => pick(p.key)}
-            className={clsx('h-11 rounded-xl px-4 font-semibold', preset === p.key ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
+            className={clsx('h-11 shrink-0 rounded-full px-4 font-semibold', preset === p.key ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
           >
             {p.label}
           </button>
         ))}
+        </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
         <label className="flex flex-col text-xs font-semibold text-slate-500">
           De
@@ -96,14 +93,14 @@ function Delta({ cur, prev, inverse = false }: { cur: number; prev: number; inve
 
 function Tile({ label, value, cur, prev, prevText, inverse }: { label: string; value: string; cur: number; prev: number; prevText: string; inverse?: boolean }) {
   return (
-    <Card className="flex min-w-0 flex-col gap-1.5 p-4 sm:p-5">
-      <p className="text-sm font-semibold text-slate-500">{label}</p>
-      <p className="tabular truncate text-2xl font-extrabold tracking-tight sm:text-3xl" title={value}>
+    <Card className="flex min-w-0 flex-col gap-1 p-3 sm:p-5">
+      <p className="truncate text-sm font-semibold text-slate-500">{label}</p>
+      <p className="tabular truncate text-xl font-extrabold tracking-tight sm:text-3xl" title={value}>
         {value}
       </p>
       <p className="flex flex-wrap items-center gap-x-2">
         <Delta cur={cur} prev={prev} inverse={inverse} />
-        <span className="text-xs text-muted">antes: {prevText}</span>
+        <span className="hidden text-xs text-muted sm:inline">antes: {prevText}</span>
       </p>
     </Card>
   )
@@ -117,11 +114,11 @@ function Report({ data }: { data: Insights }) {
   const p = data.previous
   return (
     <>
-      <p className="text-muted">
-        {fmtDay(data.start)} a {fmtDay(data.end)}, comparado com {fmtDay(data.previous_start)} a {fmtDay(data.previous_end)}.
+      <p className="-mt-3 text-sm text-muted">
+        {fmtDay(data.start)} a {fmtDay(data.end)} · comparado com {fmtDay(data.previous_start)} a {fmtDay(data.previous_end)}
       </p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Faturamento" value={money(c.revenue_cents)} cur={c.revenue_cents} prev={p.revenue_cents} prevText={money(p.revenue_cents)} />
+      <Revenue c={c} p={p} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <Tile label="Lavagens" value={String(c.washes)} cur={c.washes} prev={p.washes} prevText={String(p.washes)} />
         <Tile label="Ticket médio" value={money(c.average_ticket_cents)} cur={c.average_ticket_cents} prev={p.average_ticket_cents} prevText={money(p.average_ticket_cents)} />
         <Tile label="Clientes novos" value={String(c.new_customers)} cur={c.new_customers} prev={p.new_customers} prevText={String(p.new_customers)} />
@@ -129,26 +126,54 @@ function Report({ data }: { data: Insights }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div>
-          <SectionTitle>Clientes</SectionTitle>
-          <Card className="divide-y divide-line">
-            <Row label="Novos × recorrentes" value={`${c.new_customers} × ${c.returning_customers}`} />
-            <Row label="Voltaram em até 60 dias" value={pct(c.return_rate_pct)} hint={`antes: ${pct(p.return_rate_pct)}`} />
-            <Row label="Intervalo médio entre visitas" value={num(c.average_interval_days, ' dias')} />
-            <Row label="Sem visita há mais de 60 dias" value={String(data.inactive_customers)} link={{ to: '?aba=campanhas&inativos=60', text: 'Chamar de volta' }} />
-            <Row label="Assinaturas ativas" value={String(data.active_subscriptions)} />
+          <SectionTitle action={<Link to="/painel/clube" className="text-sm font-semibold text-brand-700">Abrir o Clube</Link>}>Clube</SectionTitle>
+          <Card className="flex flex-col gap-4 p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Big icon={<ClubIcon kind="subscription" />} label="Assinantes" value={String(data.active_subscriptions)} />
+              <Big icon={<ClubIcon kind="package" />} label="Recebido do clube" value={money(c.recurring_revenue_cents)} />
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
+              <Mini label="Assinatura" value={c.subscription_washes} />
+              <Mini label="Pacote" value={c.package_washes} />
+              <Mini label="Grátis" value={c.loyalty_rewards} />
+            </div>
+            <Row label="Campanhas: enviadas → voltaram" value={`${c.campaign_messages} → ${c.campaign_returns}`} />
           </Card>
         </div>
         <div>
-          <SectionTitle>Operação</SectionTitle>
-          <Card className="divide-y divide-line">
-            <Row label="Tempo médio até ficar pronto" value={num(c.average_service_minutes, ' min')} hint={`antes: ${num(p.average_service_minutes, ' min')}`} />
-            <Row label="Agendamentos (faltas)" value={`${c.appointments} (${c.no_shows})`} hint={`antes: ${p.appointments} (${p.no_shows})`} />
-            <Row label="Serviços extras aprovados" value={`${c.extras_count} · ${money(c.extras_cents)}`} />
-            <Row label="Descontos dados" value={money(c.discounts_cents)} hint={`antes: ${money(p.discounts_cents)}`} />
-            <Row label="Mensalidades e pacotes recebidos" value={money(c.recurring_revenue_cents)} />
-            <Row label="Lavagens de assinatura · pacote · prêmio" value={`${c.subscription_washes} · ${c.package_washes} · ${c.loyalty_rewards}`} />
-            <Row label="Campanhas: mensagens → voltaram" value={`${c.campaign_messages} → ${c.campaign_returns}`} />
+          <SectionTitle>Clientes</SectionTitle>
+          <Card className="flex flex-col gap-4 p-5">
+            <div>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-medium">Voltaram em até 60 dias</p>
+                <p className="tabular text-xl font-extrabold">{pct(c.return_rate_pct)}</p>
+              </div>
+              <div className="mt-2 h-2.5 rounded-full bg-slate-100">
+                <div className="h-2.5 rounded-full bg-brand-500" style={{ width: `${Math.min(100, c.return_rate_pct ?? 0)}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-muted">antes: {pct(p.return_rate_pct)}</p>
+            </div>
+            <Row label="Novos × recorrentes" value={`${c.new_customers} × ${c.returning_customers}`} />
+            <Row label="Intervalo médio entre visitas" value={num(c.average_interval_days, ' dias')} />
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
+              <div>
+                <p className="font-semibold text-orange-900">{data.inactive_customers} sem vir há +60 dias</p>
+              </div>
+              <Link to="/painel/clube?aba=campanhas&inativos=60" className="flex h-11 shrink-0 items-center rounded-xl bg-receivable px-4 font-semibold text-white">
+                Chamar de volta
+              </Link>
+            </div>
           </Card>
+        </div>
+      </div>
+
+      <div>
+        <SectionTitle>Operação</SectionTitle>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Small label="Tempo até ficar pronto" value={num(c.average_service_minutes, ' min')} hint={`antes: ${num(p.average_service_minutes, ' min')}`} />
+          <Small label="Agendamentos (faltas)" value={`${c.appointments} (${c.no_shows})`} hint={`antes: ${p.appointments} (${p.no_shows})`} />
+          <Small label="Extras aprovados" value={money(c.extras_cents)} hint={`${c.extras_count} ${c.extras_count === 1 ? 'serviço' : 'serviços'}`} />
+          <Small label="Descontos dados" value={money(c.discounts_cents)} hint={`antes: ${money(p.discounts_cents)}`} />
         </div>
       </div>
 
@@ -184,9 +209,81 @@ function Report({ data }: { data: Insights }) {
   )
 }
 
+/** Faturamento em destaque, com a parte das lavagens e a do clube numa barra só. */
+function Revenue({ c, p }: { c: Insights['current']; p: Insights['previous'] }) {
+  const total = Math.max(1, c.revenue_cents)
+  const parts = [
+    { key: 'Lavagens', cents: c.order_revenue_cents, color: 'bg-brand-600' },
+    { key: 'Clube', cents: c.recurring_revenue_cents, color: 'bg-violet-500' },
+  ]
+  return (
+    <Card className="flex flex-col gap-4 p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-500">Faturamento</p>
+          <p className="tabular text-4xl font-extrabold tracking-tight sm:text-5xl">{money(c.revenue_cents)}</p>
+        </div>
+        <p className="flex items-center gap-2">
+          <Delta cur={c.revenue_cents} prev={p.revenue_cents} />
+          <span className="text-sm text-muted">antes: {money(p.revenue_cents)}</span>
+        </p>
+      </div>
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-slate-100">
+        {parts.map((x) =>
+          x.cents > 0 ? <div key={x.key} title={`${x.key}: ${money(x.cents)}`} className={clsx('h-3 first:rounded-l-full last:rounded-r-full', x.color)} style={{ width: `${(x.cents / total) * 100}%` }} /> : null,
+        )}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {parts.map((x) => (
+          <p key={x.key} className="flex items-center justify-between gap-2 text-[15px]">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className={clsx('size-3 shrink-0 rounded-sm', x.color)} />
+              <span className="truncate text-slate-600">{x.key}</span>
+            </span>
+            <span className="tabular shrink-0 font-bold">
+              {money(x.cents)} <span className="font-normal text-muted">· {Math.round((x.cents * 100) / total)}%</span>
+            </span>
+          </p>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function Big({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="flex items-center gap-2 text-sm text-slate-500">
+        {icon}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="tabular truncate text-2xl font-extrabold">{value}</span>
+    </div>
+  )
+}
+
+function Mini({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <p className="tabular text-xl font-extrabold">{value}</p>
+      <p className="text-xs text-muted">lavagens {label === 'Grátis' ? 'grátis' : `de ${label.toLowerCase()}`}</p>
+    </div>
+  )
+}
+
+function Small({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <Card className="flex min-w-0 flex-col gap-1 p-4">
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className="tabular truncate text-xl font-extrabold">{value}</p>
+      <p className="truncate text-xs text-muted">{hint}</p>
+    </Card>
+  )
+}
+
 function Row({ label, value, hint, link }: { label: string; value: string; hint?: string; link?: { to: string; text: string } }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+    <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="font-medium">{label}</p>
         {hint && <p className="text-xs text-muted">{hint}</p>}

@@ -25,33 +25,58 @@ from app.modules.customers.models import Customer
 from app.modules.insights import repository as insights
 from app.modules.insights import rules
 from app.modules.messaging.rules import render, whatsapp_link
+from app.modules.recurring import repository as recurring_repo
+from app.modules.recurring import service as recurring
 from app.modules.tenants.models import Tenant
 
 
 def _filter(f: CampaignFilterIO) -> rules.CampaignFilter:
     data = f.model_dump()
     data["vehicle_type_ids"] = tuple(str(t) for t in f.vehicle_type_ids)
+    data["customer_ids"] = tuple(str(t) for t in f.customer_ids)
+    for key in ("subscription_plan_id", "package_plan_id"):
+        data[key] = str(data[key]) if data[key] else None
     out = rules.CampaignFilter(**data)
     rules.check_filter(out)
     return out
 
 
-def audience(db: Session, f: CampaignFilterIO, today: date, tz_name: str) -> list[AudienceMember]:
-    """Clientes que aceitaram promoções e passam em todos os filtros."""
-    tz = ZoneInfo(tz_name)
+def audience(db: Session, f: CampaignFilterIO, today: date, shop: Tenant) -> list[AudienceMember]:
+    """Clientes que passam em todos os filtros. Oferta: só quem aceitou promoções.
+    Cobrança e lembrete de uso (aviso de serviço): todos do clube ou que devem."""
+    tz = ZoneInfo(shop.timezone)
     flt = _filter(f)
     stats = customers.all_stats(db)
     out: list[AudienceMember] = []
-    people = customers.marketing_customers(db)
+    people = (
+        customers.contactable_customers(db)
+        if flt.service_message
+        else customers.marketing_customers(db)
+    )
     types: dict[uuid.UUID, set[str]] = defaultdict(set)
     if flt.vehicle_type_ids:
         for v in customers.vehicles_of(db, [c.id for c in people]):
             types[v.customer_id].add(str(v.vehicle_type_id))
+    club = recurring.club_summary(db, shop.id, {c.id for c in people})
+    club_spent = recurring_repo.club_spent(db)
     for c in people:
-        washes, spent, last, _ = stats.get(c.id, (0, 0, None, 0))
+        washes, spent, last, receivable = stats.get(c.id, (0, 0, None, 0))
+        spent += club_spent.get(c.id, 0)
         last_day = last.astimezone(tz).date() if last else None
+        flags = club.get(c.id)
         facts = rules.CustomerFacts(
-            washes, spent, last_day, c.birth_date, c.gender, frozenset(types[c.id])
+            washes,
+            spent,
+            last_day,
+            c.birth_date,
+            c.gender,
+            frozenset(types[c.id]),
+            customer_id=str(c.id),
+            subscription_plans=frozenset(str(x.plan_id) for x in flags.subscriptions),
+            package_plans=frozenset(str(x.package_plan_id) for x in flags.packages),
+            loyalty_stamps=flags.stamps + flags.rewards_available,
+            loyalty_missing=flags.loyalty_missing,
+            debt=flags.overdue_cents + receivable > 0,
         )
         if rules.matches(flt, facts, today):
             out.append(
@@ -66,15 +91,15 @@ def audience(db: Session, f: CampaignFilterIO, today: date, tz_name: str) -> lis
     return out
 
 
-def preview(db: Session, f: CampaignFilterIO, today: date, tz: str) -> AudienceOut:
-    people = audience(db, f, today, tz)
+def preview(db: Session, f: CampaignFilterIO, today: date, shop: Tenant) -> AudienceOut:
+    people = audience(db, f, today, shop)
     return AudienceOut(count=len(people), sample=people[:50])
 
 
 def create(
-    db: Session, data: CampaignIn, today: date, tz: str, actor: str, user_id: uuid.UUID
+    db: Session, data: CampaignIn, today: date, shop: Tenant, actor: str, user_id: uuid.UUID
 ) -> Campaign:
-    people = audience(db, data.filters, today, tz)
+    people = audience(db, data.filters, today, shop)
     campaign = Campaign(
         name=data.name.strip(),
         message=data.message.strip(),
@@ -136,18 +161,22 @@ def list_out(db: Session) -> list[CampaignOut]:
     return [_out(c, by_campaign[c.id], visits) for c in rows]
 
 
-def message_for(body: str, customer: Customer, shop: Tenant) -> tuple[str, str]:
-    text = render(body, {"nome": customer.name.split()[0], "lava-rápido": shop.name})
+def message_for(body: str, customer: Customer, values: dict[str, str | None]) -> tuple[str, str]:
+    text = render(body, values)
     return text, whatsapp_link(customer.whatsapp, text)
 
 
-def detail(db: Session, campaign_id: uuid.UUID, shop: Tenant) -> CampaignDetail:
+def detail(db: Session, campaign_id: uuid.UUID, shop: Tenant, base_url: str) -> CampaignDetail:
     c = db.get(Campaign, campaign_id)
     if c is None:
         raise NotFound("Campanha")
     recipients = repo.recipients_of(db, [c.id])
     people = insights.customers_by_id(db, [r.customer_id for r in recipients])
     visits = _visits_by_customer(db)
+    stats = customers.stats_for(db, list(people))
+    values = recurring.club_values(
+        db, shop, base_url, list(people.values()), {k: v[3] for k, v in stats.items()}
+    )
     items = []
     for r in recipients:
         customer = people[r.customer_id]
@@ -159,7 +188,7 @@ def detail(db: Session, campaign_id: uuid.UUID, shop: Tenant) -> CampaignDetail:
                 sent_at=r.sent_at,
                 sent_by=r.sent_by,
                 returned=_returned(r, visits),
-                whatsapp_url=message_for(c.message, customer, shop)[1],
+                whatsapp_url=message_for(c.message, customer, values[customer.id])[1],
             )
         )
     items.sort(key=lambda x: (x.sent_at is not None, x.name))

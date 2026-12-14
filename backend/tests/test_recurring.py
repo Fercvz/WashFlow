@@ -149,9 +149,9 @@ def test_subscription_revenue_is_the_monthly_fee_only(shop: Shop) -> None:
     over = _again(tablet, shop, first["vehicle_id"])
     res = _pay(tablet, over, "subscription")
     assert res.status_code == 409 and res.json()["error"]["code"] == "subscription_limit"
-    # O que o cliente "gastou" é o que pagou de fato (lavagens cobertas = 0).
+    # Gasto total = lavagens pagas + mensalidade; as lavagens cobertas entram com zero.
     customer = owner.get(f"/api/customers/{first['customer_id']}").json()
-    assert customer["stats"]["total_spent_cents"] == 7000
+    assert customer["stats"]["total_spent_cents"] == 7000 + 10000
 
 
 def test_overdue_subscription_blocks_use_until_paid(shop: Shop) -> None:

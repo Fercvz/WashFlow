@@ -11,7 +11,8 @@ import { DeleteButton } from '@/shared/ui/DeleteButton'
 import { Badge, Card } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { MONEY_METHODS, useBenefits, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type Subscription } from './api'
+import { ClubIcon } from './ClubIcons'
+import { MONEY_METHODS, useBenefits, useClubMessages, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type Subscription } from './api'
 
 const STATE = { ok: ['Em dia', 'ready'], overdue: ['Atrasada', 'receivable'], cancelled: ['Cancelada', 'neutral'] } as const
 
@@ -22,8 +23,9 @@ const plateOf = (v: Vehicle) => v.plate_display ?? v.provisional_label ?? ''
 const openCharge = (s: Subscription) => s.charges.find((c) => !c.paid_at && c.due_date <= isoDate(new Date()))
 
 /** Na ficha do cliente: tudo do clube num lugar só, com vender e receber na mesma tela. */
-export function CustomerBenefits({ customerId, vehicles }: { customerId: string; vehicles: Vehicle[] }) {
+export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { customerId: string; vehicles: Vehicle[]; canMessage?: boolean }) {
   const benefits = useBenefits(customerId)
+  const { data: me } = useMe()
   const [sheet, setSheet] = useState<null | 'package' | 'subscribe'>(null)
   const [receiving, setReceiving] = useState<{ sub: Subscription; chargeId: string; amount: number } | null>(null)
   const b = benefits.data
@@ -81,7 +83,7 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
           </section>
         )}
       </Card>
-      <p className="text-sm text-muted">Na entrada do carro, a assinatura, o pacote e a lavagem grátis já aparecem na escolha dos serviços e na hora de pagar.</p>
+      {canMessage && isOwner(me) && <ReadyMessages customerId={customerId} />}
       {sheet === 'package' && <SellPackageSheet customerId={customerId} vehicles={vehicles} onClose={() => setSheet(null)} />}
       {sheet === 'subscribe' && <SubscribeSheet vehicles={free} onClose={() => setSheet(null)} />}
       {receiving && <ReceiveSheet {...receiving} onClose={() => setReceiving(null)} />}
@@ -89,9 +91,50 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
   )
 }
 
+const MESSAGE_ICON: Record<string, 'subscription' | 'package' | 'loyalty' | undefined> = {
+  subscription_use: 'subscription',
+  offer_subscriptions: 'subscription',
+  package_use: 'package',
+  offer_packages: 'package',
+  loyalty_progress: 'loyalty',
+  reward_ready: 'loyalty',
+}
+
+/** Mensagens prontas para este cliente (mesma ideia do link pessoal: um toque abre o WhatsApp). */
+function ReadyMessages({ customerId }: { customerId: string }) {
+  const q = useClubMessages(customerId)
+  if (!q.data?.length) return null
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-bold tracking-wide text-slate-500 uppercase">Enviar no WhatsApp</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {q.data.map((m) => {
+          const kind = MESSAGE_ICON[m.key]
+          return (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => openWhatsApp(m.whatsapp_url)}
+              className={clsx(
+                'flex min-h-14 items-center gap-3 rounded-xl px-4 text-left font-semibold ring-1 active:scale-[0.99]',
+                m.key === 'debt' ? 'bg-orange-50 text-orange-900 ring-orange-200' : 'bg-white ring-line hover:bg-slate-50',
+              )}
+            >
+              {kind ? <ClubIcon kind={kind} /> : <MessageCircle className="size-6 shrink-0 text-orange-600" />}
+              <span className="min-w-0 flex-1">{m.label}</span>
+              <MessageCircle className="size-5 shrink-0 text-emerald-600" />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars: boolean; onReceive: (chargeId: string, amount: number) => void }) {
   const actions = useRecurringActions()
   const toast = useToast()
+  const { data: me } = useMe()
   const due = openCharge(s)
   const charge = async (id: string) => {
     try {
@@ -126,9 +169,11 @@ function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars
             <Button variant="warning" onClick={() => onReceive(due.id, due.amount_cents)} icon={<Check className="size-5" strokeWidth={3} />}>
               Receber
             </Button>
-            <Button variant="secondary" onClick={() => charge(due.id)} icon={<MessageCircle className="size-5" />}>
-              Cobrar no WhatsApp
-            </Button>
+            {isOwner(me) && (
+              <Button variant="secondary" onClick={() => charge(due.id)} icon={<MessageCircle className="size-5" />}>
+                Cobrar no WhatsApp
+              </Button>
+            )}
           </div>
         </div>
       ) : (

@@ -436,8 +436,7 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
       )}
       {part === 'referral' && (
       <Card className="flex flex-col gap-3 p-5">
-        <Field label="Desconto para quem indica e para quem foi indicado (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
-        <p className="text-sm text-muted">Cada cliente tem um código no link pessoal. O cliente novo informa o código na primeira visita; os dois ganham o desconto na próxima lavagem.</p>
+        <Field label="Cupom de indicação (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
       </Card>
       )}
       {canEdit && (
@@ -499,7 +498,6 @@ function PromotionsTab({ canEdit }: { canEdit: boolean }) {
           </button>
         ))}
       </Card>
-      <p className="mt-3 text-sm text-muted">A promoção entra sozinha na entrada do carro e no agendamento, só sobre os serviços, para o público escolhido. Não acumula com outra promoção.</p>
       {editing && <PromotionSheet promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
   )

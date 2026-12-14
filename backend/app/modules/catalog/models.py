@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,6 +24,8 @@ class VehicleType(IdMixin, TenantMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(60))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Excluído pelo dono: some das listas, mas o histórico (OS, planos) continua apontando.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Service(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -35,6 +38,8 @@ class Service(IdMixin, TenantMixin, TimestampMixin, Base):
     estimated_minutes: Mapped[int] = mapped_column(Integer, default=30)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Excluído pelo dono: some das listas, mas o histórico (OS, planos) continua apontando.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ServicePrice(TenantMixin, Base):
@@ -61,3 +66,5 @@ class Product(IdMixin, TenantMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(80))
     price_cents: Mapped[int] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Excluído pelo dono: some das listas, mas o histórico (OS, planos) continua apontando.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

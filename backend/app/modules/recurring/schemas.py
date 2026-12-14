@@ -37,6 +37,9 @@ class ClubSubscriptionIn(Schema):
     vehicle_id: uuid.UUID
     started_on: date
     due_day: int = Field(ge=1, le=28)
+    # Receber a 1ª mensalidade junto com a adesão (um passo só no balcão).
+    pay_now_method: str | None = Field(default=None, pattern=MONEY_METHOD)
+    idempotency_key: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 class ChargeOut(Schema):
@@ -146,6 +149,7 @@ class BenefitsOut(Schema):
     """O que o cliente tem para usar: aparece na entrada e no pagamento."""
 
     subscription: SubscriptionOut | None
+    subscriptions: list[SubscriptionOut] = Field(default_factory=list)  # todas as ativas
     packages: list[CustomerPackageOut]
     loyalty: LoyaltyCard
     referral_code: str | None
@@ -159,6 +163,8 @@ class PromotionIn(Schema):
     ends: time
     percent: int = Field(ge=1, le=100)
     active: bool = True
+    gender: str | None = Field(default=None, pattern="^[FM]$")  # vazio = todos
+    vehicle_type_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
 
 
 class PromotionOut(PromotionIn):

@@ -150,17 +150,34 @@ class Promo:
     starts: time
     ends: time
     percent: int
+    gender: str | None = None  # F ou M; vazio = todos
+    vehicle_types: frozenset[str] = frozenset()  # vazio = todos os tipos
 
 
-def promo_applies(p: Promo, local: datetime) -> bool:
-    return bool(p.weekdays & (1 << local.weekday())) and p.starts <= local.time() < p.ends
+@dataclass(frozen=True)
+class Audience:
+    """Quem está sendo atendido: sexo do cliente (se informado) e tipo do veículo."""
+
+    gender: str | None = None
+    vehicle_type: str | None = None
+
+
+def promo_applies(p: Promo, local: datetime, who: Audience | None = None) -> bool:
+    if not (p.weekdays & (1 << local.weekday())) or not (p.starts <= local.time() < p.ends):
+        return False
+    who = who or Audience()
+    # Promoção com público: só vale quando o dado bate (sexo não informado não ganha).
+    if p.gender and who.gender != p.gender:
+        return False
+    return not (p.vehicle_types and who.vehicle_type not in p.vehicle_types)
 
 
 def best_promotion(
-    promos: list[Promo], local: datetime, services_cents: int
+    promos: list[Promo], local: datetime, services_cents: int, who: Audience | None = None
 ) -> tuple[Promo, int] | None:
-    """A maior promoção válida no momento (não acumulam). Desconto só sobre os serviços."""
-    valid = [p for p in promos if promo_applies(p, local)]
+    """A maior promoção válida no momento para quem está sendo atendido (não acumulam).
+    Desconto só sobre os serviços."""
+    valid = [p for p in promos if promo_applies(p, local, who)]
     if not valid or services_cents <= 0:
         return None
     best = max(valid, key=lambda p: p.percent)
@@ -174,3 +191,5 @@ def check_promo(p: Promo) -> None:
         raise DomainError("invalid_promotion", "O horário de início precisa ser antes do fim.")
     if not p.weekdays:
         raise DomainError("invalid_promotion", "Escolha pelo menos um dia da semana.")
+    if p.gender not in (None, "F", "M"):
+        raise DomainError("invalid_promotion", "Público inválido.")

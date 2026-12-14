@@ -12,7 +12,7 @@ import { BottomBar } from '@/shared/ui/BottomBar'
 import { Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { RejectSheet, RequestCard, StatusDot, TodayCard } from './AppointmentCards'
+import { CardIcon, RejectSheet, RequestCard, StatusDot, TodayCard } from './AppointmentCards'
 import {
   addMonths,
   dayLabel,
@@ -110,22 +110,34 @@ function AgendaTab() {
                   </p>
                   {shown.map((a) =>
                     a.status === 'confirmed' ? (
-                      <div key={a.id} className="flex flex-col">
-                        <TodayCard a={a} entryPath="/patio/entrada" compact />
-                        <div className="flex flex-wrap gap-1 px-1">
-                          <Button size="md" variant="ghost" onClick={() => reminder(a)} icon={<MessageCircle className="size-5" />}>
-                            Lembrete
-                          </Button>
-                          <Button
-                            size="md"
-                            variant="ghost"
-                            onClick={() => actions.cancel.mutate({ id: a.id }, { onError: (e) => toast.error(e.message) })}
-                            icon={<XCircle className="size-5" />}
-                          >
-                            Cancelar
-                          </Button>
-                        </div>
-                      </div>
+                      <TodayCard
+                        key={a.id}
+                        a={a}
+                        entryPath="/patio/entrada"
+                        compact
+                        tools={
+                          <>
+                            <CardIcon label="Enviar lembrete" onClick={() => reminder(a)}>
+                              <MessageCircle className="size-6" />
+                            </CardIcon>
+                            <CardIcon
+                              label="Cancelar agendamento"
+                              tone="danger"
+                              onClick={() =>
+                                actions.cancel.mutate(
+                                  { id: a.id },
+                                  {
+                                    onSuccess: () => toast.success(`Agendamento de ${a.customer_name} cancelado.`),
+                                    onError: (e) => toast.error(e.message),
+                                  },
+                                )
+                              }
+                            >
+                              <XCircle className="size-6" />
+                            </CardIcon>
+                          </>
+                        }
+                      />
                     ) : (
                       <Card key={a.id} className="flex items-center gap-3 px-3 py-2.5">
                         <span className="tabular shrink-0 text-base font-extrabold">{clock(a.starts_at)}</span>

@@ -1,12 +1,13 @@
 """Tudo o que o sistema guarda de um cliente, para exportar ou apagar (LGPD)."""
 
 import uuid
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.modules.campaigns.models import Campaign, CampaignRecipient
+from app.modules.campaigns.models import Campaign, CampaignRecipient, ContactLog
 from app.modules.customer_portal.models import CustomerLink
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.recurring.models import (
@@ -146,14 +147,18 @@ def blockers(db: Session, customer_id: uuid.UUID) -> tuple[int, int, int]:
     return int(open_orders or 0), int(receivable or 0), int(subs or 0)
 
 
+def deleted_bucket(db: Session) -> Customer | None:
+    return db.scalar(select(Customer).where(Customer.is_deleted_bucket.is_(True)))
+
+
 def anonymize_snapshots(
     db: Session, customer_id: uuid.UUID, vehicle_ids: list[uuid.UUID], name: str
 ) -> None:
-    """Nome e WhatsApp copiados nas OS e nos agendamentos também saem."""
+    """Nome, WhatsApp, placa e anotações copiados nas OS e nos agendamentos também saem."""
     db.execute(
         update(ServiceOrder)
         .where(ServiceOrder.customer_id == customer_id)
-        .values(customer_name=name, customer_whatsapp="")
+        .values(customer_name=name, customer_whatsapp="", plate=None, notes=None, belongings=None)
     )
     cond = Appointment.customer_id == customer_id
     if vehicle_ids:
@@ -161,11 +166,42 @@ def anonymize_snapshots(
     db.execute(
         update(Appointment)
         .where(cond)
-        .values(customer_name=name, whatsapp="", email=None, notes=None)
+        .values(customer_name=name, whatsapp="", email=None, notes=None, plate=None)
     )
 
 
-def delete_referral_code(db: Session, customer_id: uuid.UUID) -> None:
-    code = db.get(ReferralCode, customer_id)
-    if code is not None:
-        db.delete(code)
+def move_history(
+    db: Session,
+    customer_id: uuid.UUID,
+    vehicle_ids: list[uuid.UUID],
+    bucket_id: uuid.UUID,
+    now: datetime,
+) -> None:
+    """Os valores (OS, agendamentos, assinaturas, pacotes) passam para o "Cliente excluído".
+
+    O que só faz sentido para a pessoa (cartela, indicação, campanhas, contatos, links) sai."""
+    for model in (ServiceOrder, Subscription, CustomerPackage):
+        db.execute(
+            update(model).where(model.customer_id == customer_id).values(customer_id=bucket_id)
+        )
+    cond = Appointment.customer_id == customer_id
+    if vehicle_ids:
+        cond = cond | Appointment.vehicle_id.in_(vehicle_ids)
+    db.execute(update(Appointment).where(cond).values(customer_id=bucket_id))
+    db.execute(
+        update(LoyaltyEntry)
+        .where(LoyaltyEntry.customer_id == customer_id)
+        .values(customer_id=bucket_id, voided_at=func.coalesce(LoyaltyEntry.voided_at, now))
+    )
+    db.execute(
+        delete(ReferralReward).where(
+            (ReferralReward.customer_id == customer_id)
+            | (ReferralReward.referred_customer_id == customer_id)
+        )
+    )
+    db.execute(delete(ReferralCode).where(ReferralCode.customer_id == customer_id))
+    db.execute(delete(CampaignRecipient).where(CampaignRecipient.customer_id == customer_id))
+    db.execute(delete(ContactLog).where(ContactLog.customer_id == customer_id))
+    db.execute(delete(CustomerLink).where(CustomerLink.customer_id == customer_id))
+    if vehicle_ids:
+        db.execute(update(Vehicle).where(Vehicle.id.in_(vehicle_ids)).values(customer_id=bucket_id))

@@ -1,90 +1,166 @@
 import clsx from 'clsx'
-import { Gift, Package, Repeat } from 'lucide-react'
+import { Check, Gift, MessageCircle, Package, Repeat, XCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { newKey, type S } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
+import { openWhatsApp, useCatalog } from '@/features/orders/api'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, Field } from '@/shared/ui/primitives'
+import { DeleteButton } from '@/shared/ui/DeleteButton'
+import { Badge, Card, PlateBadge } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { MONEY_METHODS, useBenefits, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod } from './api'
+import { MONEY_METHODS, useBenefits, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type Subscription } from './api'
 
 const STATE = { ok: ['Em dia', 'ready'], overdue: ['Atrasada', 'receivable'], cancelled: ['Cancelada', 'neutral'] } as const
 
-/** Na ficha do cliente: assinatura, pacotes, cartela de fidelidade e indicação. */
-export function CustomerBenefits({ customerId, vehicles }: { customerId: string; vehicles: S['VehicleOut'][] }) {
+type Vehicle = S['VehicleOut']
+const plateOf = (v: Vehicle) => v.plate_display ?? v.provisional_label ?? ''
+
+/** Mensalidade em aberto que já venceu ou vence hoje. */
+const openCharge = (s: Subscription) => s.charges.find((c) => !c.paid_at && c.due_date <= isoDate(new Date()))
+
+/** Na ficha do cliente: tudo do clube num lugar só, com vender e receber na mesma tela. */
+export function CustomerBenefits({ customerId, vehicles }: { customerId: string; vehicles: Vehicle[] }) {
   const benefits = useBenefits(customerId)
   const [sheet, setSheet] = useState<null | 'package' | 'subscribe'>(null)
+  const [receiving, setReceiving] = useState<{ sub: Subscription; chargeId: string; amount: number } | null>(null)
   const b = benefits.data
   if (!b) return null
+  const subs = b.subscriptions ?? (b.subscription ? [b.subscription] : [])
+  const free = vehicles.filter((v) => !subs.some((s) => s.vehicle_id === v.id))
   return (
-    <div>
-      <Card className="flex flex-col gap-4 p-5">
-        {b.subscription ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Repeat className="size-5 text-brand-600" />
-            <span className="font-semibold">{b.subscription.plan_name}</span>
-            <Badge tone={STATE[b.subscription.state][1]}>{STATE[b.subscription.state][0]}</Badge>
-            <span className="text-sm text-muted">
-              {money(b.subscription.price_cents)}/mês · vence dia {b.subscription.due_day}
-              {b.subscription.washes_per_cycle ? ` · ${b.subscription.used_in_cycle} de ${b.subscription.washes_per_cycle} no mês` : ''}
-            </span>
-          </div>
-        ) : (
-          <p className="text-muted">Sem assinatura.</p>
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button size="lg" onClick={() => setSheet('subscribe')} disabled={free.length === 0} icon={<Repeat className="size-5" />}>
+          Vender assinatura
+        </Button>
+        <Button size="lg" variant="secondary" onClick={() => setSheet('package')} icon={<Package className="size-5" />}>
+          Vender pacote
+        </Button>
+      </div>
+      {vehicles.length === 0 && <p className="text-sm text-muted">Para vender assinatura, inclua o carro do cliente em Veículos.</p>}
+
+      <Card className="divide-y divide-line">
+        <section className="flex flex-col gap-3 p-4">
+          <h3 className="flex items-center gap-2 font-bold">
+            <Repeat className="size-5 text-brand-600" /> Assinatura
+          </h3>
+          {subs.length === 0 && <p className="text-muted">Nenhuma assinatura.</p>}
+          {subs.map((s) => (
+            <SubscriptionRow key={s.id} s={s} onReceive={(chargeId, amount) => setReceiving({ sub: s, chargeId, amount })} />
+          ))}
+        </section>
+        <section className="flex flex-col gap-2 p-4">
+          <h3 className="flex items-center gap-2 font-bold">
+            <Package className="size-5 text-brand-600" /> Pacotes
+          </h3>
+          {b.packages.length === 0 && <p className="text-muted">Nenhum pacote com lavagens.</p>}
+          {b.packages.map((p) => (
+            <div key={p.id} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-semibold">{p.name}</span>
+              <span className="text-sm text-muted">
+                restam {p.balance} de {p.quantity}
+                {p.expires_on ? ` · vale até ${dateBR(p.expires_on)}` : ''}
+              </span>
+            </div>
+          ))}
+        </section>
+        {(b.loyalty.enabled || b.referral_code) && (
+          <section className="flex flex-col gap-2 p-4">
+            <h3 className="flex items-center gap-2 font-bold">
+              <Gift className="size-5 text-brand-600" /> Fidelidade e indicação
+            </h3>
+            {b.loyalty.enabled && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Cartela: {b.loyalty.stamps} de {b.loyalty.required}
+                </span>
+                {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+              </div>
+            )}
+            {b.referral_code && (
+              <p className="text-sm">
+                Código de indicação: <span className="font-mono font-bold tracking-wider">{b.referral_code}</span>
+                {b.referral_rewards.length > 0 && ` · ${b.referral_rewards.length} desconto(s) para usar`}
+              </p>
+            )}
+          </section>
         )}
-        {b.packages.map((p) => (
-          <div key={p.id} className="flex flex-wrap items-center gap-2">
-            <Package className="size-5 text-brand-600" />
-            <span className="font-semibold">{p.name}</span>
-            <span className="text-sm text-muted">
-              restam {p.balance} de {p.quantity}
-              {p.expires_on ? ` · vale até ${dateBR(p.expires_on)}` : ''}
-            </span>
-          </div>
-        ))}
-        {b.loyalty.enabled && (
-          <div className="flex items-center gap-2">
-            <Gift className="size-5 text-brand-600" />
-            <span className="font-semibold">
-              Fidelidade: {b.loyalty.stamps} de {b.loyalty.required}
-            </span>
-            {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
-          </div>
-        )}
-        {b.referral_code && (
-          <p className="text-sm">
-            Código de indicação: <span className="font-mono font-bold tracking-wider">{b.referral_code}</span>
-            {b.referral_rewards.length > 0 && ` · ${b.referral_rewards.length} desconto(s) para usar`}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setSheet('package')} icon={<Package className="size-4" />}>
-            Vender pacote
-          </Button>
-          {!b.subscription && (
-            <Button variant="secondary" onClick={() => setSheet('subscribe')} icon={<Repeat className="size-4" />}>
-              Assinar plano
-            </Button>
-          )}
-        </div>
       </Card>
-      <SellPackageSheet open={sheet === 'package'} customerId={customerId} onClose={() => setSheet(null)} />
-      <SubscribeSheet open={sheet === 'subscribe'} vehicles={vehicles} onClose={() => setSheet(null)} />
+      <p className="text-sm text-muted">Na entrada do carro, a assinatura, o pacote e a lavagem grátis aparecem sozinhos na hora de pagar.</p>
+      {sheet === 'package' && <SellPackageSheet customerId={customerId} vehicles={vehicles} onClose={() => setSheet(null)} />}
+      {sheet === 'subscribe' && <SubscribeSheet vehicles={free} onClose={() => setSheet(null)} />}
+      {receiving && <ReceiveSheet {...receiving} onClose={() => setReceiving(null)} />}
     </div>
   )
 }
 
-function MethodPicker({ value, onChange }: { value: MoneyMethod; onChange: (m: MoneyMethod) => void }) {
+function SubscriptionRow({ s, onReceive }: { s: Subscription; onReceive: (chargeId: string, amount: number) => void }) {
+  const actions = useRecurringActions()
+  const toast = useToast()
+  const due = openCharge(s)
+  const charge = async (id: string) => {
+    try {
+      openWhatsApp((await actions.chargeMessage(id)).whatsapp_url)
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+  const cancel = () =>
+    actions.cancelSubscription.mutate(s.id, {
+      onSuccess: () => toast.success('Assinatura cancelada. As mensalidades em aberto não serão cobradas.'),
+      onError: (e) => toast.error(e.message),
+    })
   return (
-    <div className="grid grid-cols-4 gap-2">
-      {MONEY_METHODS.map((m) => (
+    <div className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <PlateBadge plate={s.plate} size="sm" />
+        <span className="font-semibold">{s.plan_name}</span>
+        <Badge tone={STATE[s.state][1]}>{STATE[s.state][0]}</Badge>
+      </div>
+      <p className="text-sm text-slate-600">
+        {money(s.price_cents)} por mês · vence todo dia {s.due_day}
+        {s.washes_per_cycle ? ` · usou ${s.used_in_cycle} de ${s.washes_per_cycle} neste mês` : ` · usou ${s.used_in_cycle} neste mês`}
+      </p>
+      {due ? (
+        <div className="flex flex-col gap-2 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
+          <p className="font-semibold text-orange-900">
+            Mensalidade de {dateBR(due.due_date)}: {money(due.amount_cents)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="warning" onClick={() => onReceive(due.id, due.amount_cents)} icon={<Check className="size-5" strokeWidth={3} />}>
+              Receber
+            </Button>
+            <Button variant="secondary" onClick={() => charge(due.id)} icon={<MessageCircle className="size-5" />}>
+              Cobrar no WhatsApp
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm font-semibold text-emerald-700">Mensalidade paga. Próxima em {dateBR(s.cycle_end)}.</p>
+      )}
+      <div>
+        <DeleteButton size="md" icon={<XCircle className="size-5" />} label="Cancelar assinatura" armedLabel="Toque de novo para cancelar" loading={actions.cancelSubscription.isPending} onConfirm={cancel} />
+      </div>
+    </div>
+  )
+}
+
+/** Forma de pagamento: botões grandes, um toque. */
+function MethodPicker({ value, onChange, withLater }: { value: MoneyMethod | 'later'; onChange: (m: MoneyMethod | 'later') => void; withLater?: boolean }) {
+  const options = [...MONEY_METHODS.map((m) => ({ key: m.method as MoneyMethod | 'later', label: m.label })), ...(withLater ? [{ key: 'later' as const, label: 'Receber depois' }] : [])]
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {options.map((m) => (
         <button
-          key={m.method}
-          onClick={() => onChange(m.method)}
-          className={clsx('h-12 rounded-xl font-semibold', value === m.method ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+          key={m.key}
+          type="button"
+          role="radio"
+          aria-checked={value === m.key}
+          onClick={() => onChange(m.key)}
+          className={clsx('h-14 rounded-xl font-semibold', value === m.key ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line', m.key === 'later' && 'col-span-2')}
         >
           {m.label}
         </button>
@@ -93,16 +169,44 @@ function MethodPicker({ value, onChange }: { value: MoneyMethod; onChange: (m: M
   )
 }
 
-function SellPackageSheet({ open, customerId, onClose }: { open: boolean; customerId: string; onClose: () => void }) {
+function Option({ on, onClick, title, detail, price }: { on: boolean; onClick: () => void; title: string; detail: string; price: string }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={clsx('flex items-center gap-3 rounded-xl p-4 text-left ring-2', on ? 'bg-brand-50 ring-brand-500' : 'ring-line')}
+    >
+      <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+        {on && <Check className="size-4" strokeWidth={3} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="text-sm text-muted">{detail}</span>
+      </span>
+      <span className="tabular shrink-0 font-bold">{price}</span>
+    </button>
+  )
+}
+
+function SellPackageSheet({ customerId, vehicles, onClose }: { customerId: string; vehicles: Vehicle[]; onClose: () => void }) {
   const plans = usePackagePlans()
+  const catalog = useCatalog()
   const actions = useRecurringActions()
   const toast = useToast()
   const key = useRef(newKey())
   const [planId, setPlanId] = useState('')
-  const [method, setMethod] = useState<MoneyMethod>('pix')
+  const [method, setMethod] = useState<MoneyMethod | 'later'>('pix')
+  const typeName = (id: string) => catalog.data?.vehicle_types.find((t) => t.id === id)?.name ?? ''
+  const serviceName = (id: string) => catalog.data?.services.find((s) => s.id === id)?.name ?? ''
+  const mine = new Set(vehicles.map((v) => v.vehicle_type_id))
+  // Primeiro os pacotes do tipo do carro do cliente.
+  const list = (plans.data ?? []).filter((p) => p.active).sort((a, b) => Number(mine.has(b.vehicle_type_id)) - Number(mine.has(a.vehicle_type_id)))
+  const chosen = list.find((p) => p.id === planId)
   const sell = () =>
     actions.sellPackage.mutate(
-      { idempotency_key: key.current, package_plan_id: planId, customer_id: customerId, method },
+      { idempotency_key: key.current, package_plan_id: planId, customer_id: customerId, method: method as MoneyMethod },
       {
         onSuccess: () => {
           key.current = newKey()
@@ -114,54 +218,66 @@ function SellPackageSheet({ open, customerId, onClose }: { open: boolean; custom
     )
   return (
     <Sheet
-      open={open}
+      open
       onClose={onClose}
       title="Vender pacote"
       footer={
-        <Button block size="lg" disabled={!planId} loading={actions.sellPackage.isPending} onClick={sell}>
-          Registrar venda
+        <Button block size="lg" disabled={!chosen} loading={actions.sellPackage.isPending} onClick={sell}>
+          {chosen ? `Receber ${money(chosen.price_cents)} e vender` : 'Escolha o pacote'}
         </Button>
       }
     >
       <div className="flex flex-col gap-3">
-        {(plans.data ?? []).filter((p) => p.active).map((p) => (
-          <button
+        <p className="text-sm font-semibold text-slate-700">Pacote</p>
+        {list.map((p) => (
+          <Option
             key={p.id}
+            on={planId === p.id}
             onClick={() => setPlanId(p.id)}
-            className={clsx('flex items-center justify-between rounded-xl p-4 text-left ring-2', planId === p.id ? 'ring-brand-500' : 'ring-line')}
-          >
-            <span className="font-semibold">
-              {p.name} <span className="text-sm text-muted">({p.quantity} lavagens)</span>
-            </span>
-            <span className="tabular font-bold">{money(p.price_cents)}</span>
-          </button>
+            title={p.name}
+            detail={`${p.quantity}× ${serviceName(p.service_id)} · ${typeName(p.vehicle_type_id)}${p.valid_days ? ` · vale ${p.valid_days} dias` : ''}`}
+            price={money(p.price_cents)}
+          />
         ))}
-        {plans.data?.length === 0 && <p className="text-muted">Nenhum pacote cadastrado. Cadastre em Clube › Pacotes.</p>}
-        <p className="mt-2 text-sm font-semibold">Forma de pagamento</p>
+        {plans.data && list.length === 0 && <p className="text-muted">Nenhum pacote à venda. Cadastre em Clube › Pacotes.</p>}
+        <p className="mt-2 text-sm font-semibold text-slate-700">Forma de pagamento</p>
         <MethodPicker value={method} onChange={setMethod} />
       </div>
     </Sheet>
   )
 }
 
-function SubscribeSheet({ open, vehicles, onClose }: { open: boolean; vehicles: S['VehicleOut'][]; onClose: () => void }) {
+function SubscribeSheet({ vehicles, onClose }: { vehicles: Vehicle[]; onClose: () => void }) {
   const plans = usePlans()
+  const catalog = useCatalog()
   const { data: me } = useMe()
   const actions = useRecurringActions()
   const toast = useToast()
+  const key = useRef(newKey())
   const today = isoDate(new Date())
   const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? '')
   const [planId, setPlanId] = useState('')
-  const [start, setStart] = useState(today)
   const [dueDay, setDueDay] = useState(Math.min(new Date().getDate(), 28))
+  const [method, setMethod] = useState<MoneyMethod | 'later'>('pix')
   const vehicle = vehicles.find((v) => v.id === vehicleId)
+  const priceOf = (p: (typeof offered)[number]) => p.prices.find((x) => x.vehicle_type_id === vehicle?.vehicle_type_id)?.price_cents ?? 0
   const offered = (plans.data ?? []).filter((p) => p.active && p.prices.some((x) => x.vehicle_type_id === vehicle?.vehicle_type_id))
+  const chosen = offered.find((p) => p.id === planId)
+  const serviceNames = (ids: string[]) => ids.map((id) => catalog.data?.services.find((s) => s.id === id)?.name).filter(Boolean).join(', ')
   const save = () =>
     actions.subscribe.mutate(
-      { plan_id: planId, vehicle_id: vehicleId, started_on: start, due_day: dueDay },
+      {
+        plan_id: planId,
+        vehicle_id: vehicleId,
+        started_on: today,
+        due_day: dueDay,
+        pay_now_method: method === 'later' ? null : method,
+        idempotency_key: method === 'later' ? null : key.current,
+      },
       {
         onSuccess: () => {
-          toast.success('Assinatura criada. Receba a primeira mensalidade em Clube › Assinantes.')
+          key.current = newKey()
+          toast.success(method === 'later' ? 'Assinatura criada. A 1ª mensalidade ficou para receber.' : 'Assinatura criada e 1ª mensalidade recebida.')
           onClose()
         },
         onError: (e) => toast.error(e.message),
@@ -169,47 +285,89 @@ function SubscribeSheet({ open, vehicles, onClose }: { open: boolean; vehicles: 
     )
   return (
     <Sheet
-      open={open}
+      open
       onClose={onClose}
-      title="Assinar plano"
+      title="Vender assinatura"
       footer={
-        <Button block size="lg" disabled={!planId || !vehicleId} loading={actions.subscribe.isPending} onClick={save}>
-          Criar assinatura
+        <Button block size="lg" disabled={!chosen || !vehicleId} loading={actions.subscribe.isPending} onClick={save}>
+          {!chosen ? 'Escolha o plano' : method === 'later' ? 'Vender assinatura' : `Receber ${money(priceOf(chosen))} e vender`}
         </Button>
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          {vehicles.map((v) => (
-            <button
-              key={v.id}
-              onClick={() => (setVehicleId(v.id), setPlanId(''))}
-              className={clsx('h-12 rounded-xl px-4 font-semibold', v.id === vehicleId ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-            >
-              {v.plate_display ?? v.provisional_label} · {v.model}
-            </button>
-          ))}
-        </div>
-        {offered.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => setPlanId(p.id)}
-            className={clsx('flex items-center justify-between rounded-xl p-4 text-left ring-2', planId === p.id ? 'ring-brand-500' : 'ring-line')}
-          >
-            <span className="font-semibold">
-              {p.name} <span className="text-sm text-muted">({p.washes_per_cycle ? `${p.washes_per_cycle} por mês` : 'ilimitado'})</span>
-            </span>
-            <span className="tabular font-bold">{money(p.prices.find((x) => x.vehicle_type_id === vehicle?.vehicle_type_id)?.price_cents ?? 0)}/mês</span>
-          </button>
-        ))}
-        {offered.length === 0 && (
-          <p className="text-muted">{isOwner(me) ? 'Nenhum plano para este veículo. Cadastre em Clube › Planos.' : 'Nenhum plano para este veículo.'}</p>
+        {vehicles.length > 1 && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-semibold text-slate-700">Carro</p>
+            {vehicles.map((v) => (
+              <Option key={v.id} on={v.id === vehicleId} onClick={() => (setVehicleId(v.id), setPlanId(''))} title={plateOf(v)} detail={v.model} price="" />
+            ))}
+          </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Início" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-          <Field label="Vencimento (dia)" type="number" min={1} max={28} value={dueDay} onChange={(e) => setDueDay(Number(e.target.value))} />
+        {vehicles.length === 1 && vehicle && (
+          <p className="flex items-center gap-2">
+            <PlateBadge plate={plateOf(vehicle)} size="sm" /> {vehicle.model}
+          </p>
+        )}
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold text-slate-700">Plano</p>
+          {offered.map((p) => (
+            <Option
+              key={p.id}
+              on={planId === p.id}
+              onClick={() => setPlanId(p.id)}
+              title={p.name}
+              detail={`${p.washes_per_cycle ? `${p.washes_per_cycle} lavagens por mês` : 'Lavagens à vontade'} · ${serviceNames(p.service_ids)}`}
+              price={`${money(priceOf(p))}/mês`}
+            />
+          ))}
+          {plans.data && offered.length === 0 && (
+            <p className="text-muted">{isOwner(me) ? 'Nenhum plano para o tipo deste carro. Cadastre em Clube › Planos.' : 'Nenhum plano para o tipo deste carro.'}</p>
+          )}
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-slate-700">Vence todo dia</span>
+          <select
+            value={dueDay}
+            onChange={(e) => setDueDay(Number(e.target.value))}
+            className="h-14 rounded-xl bg-white px-4 text-lg font-semibold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+          >
+            {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+              <option key={d} value={d}>
+                Dia {d}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold text-slate-700">1ª mensalidade (hoje)</p>
+          <MethodPicker value={method} onChange={setMethod} withLater />
         </div>
       </div>
+    </Sheet>
+  )
+}
+
+function ReceiveSheet({ sub, chargeId, amount, onClose }: { sub: Subscription; chargeId: string; amount: number; onClose: () => void }) {
+  const actions = useRecurringActions()
+  const toast = useToast()
+  const [method, setMethod] = useState<MoneyMethod | 'later'>('pix')
+  const pay = () =>
+    actions.payCharge.mutate(
+      { id: chargeId, method: method as MoneyMethod },
+      { onSuccess: () => (toast.success('Mensalidade recebida.'), onClose()), onError: (e) => toast.error(e.message) },
+    )
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`Receber mensalidade · ${sub.plan_name}`}
+      footer={
+        <Button block size="lg" variant="success" loading={actions.payCharge.isPending} onClick={pay}>
+          Recebi {money(amount)}
+        </Button>
+      }
+    >
+      <MethodPicker value={method} onChange={setMethod} />
     </Sheet>
   )
 }

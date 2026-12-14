@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast'
 import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
 import { BottomBar } from '@/shared/ui/BottomBar'
+import { DeleteButton } from '@/shared/ui/DeleteButton'
 
 function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?: () => void) {
   const qc = useQueryClient()
@@ -23,6 +24,21 @@ function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?
       qc.invalidateQueries({ queryKey: invalidate })
       toast.success('Salvo.')
       done?.()
+    },
+    onError: (e) => toast.error(e.message),
+  })
+}
+
+/** Excluir um cadastro: some da lista; o histórico antigo continua com o nome. */
+function useRemove(fn: () => Promise<unknown>, invalidate: unknown[], done: () => void, what: string) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: invalidate })
+      toast.success(`${what} excluído.`)
+      done()
     },
     onError: (e) => toast.error(e.message),
   })
@@ -121,8 +137,26 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
     keys.catalog as unknown as unknown[],
     onClose,
   )
+  const remove = useRemove(
+    () => unwrap(api.DELETE('/api/services/{service_id}', { params: { path: { service_id: service!.id } } })),
+    keys.catalog as unknown as unknown[],
+    onClose,
+    'Serviço',
+  )
   return (
-    <Sheet open onClose={onClose} title={service ? 'Editar serviço' : 'Novo serviço'} footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>Salvar</Button>}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={service ? 'Editar serviço' : 'Novo serviço'}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          {service && <DeleteButton onConfirm={() => remove.mutate()} loading={remove.isPending} />}
+          <Button size="lg" className="flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
+            Salvar
+          </Button>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-4">
         <Field label="Nome" big className="[&>span:first-child]:text-base" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid grid-cols-2 gap-3">
@@ -151,6 +185,7 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
           <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
           Serviço ativo (aparece na entrada)
         </label>
+        {service && <p className="text-sm text-muted">Desative para tirar da entrada por um tempo. Exclua se não for mais usar: as lavagens antigas continuam com o nome.</p>}
       </div>
     </Sheet>
   )
@@ -188,6 +223,7 @@ function ProductsTab() {
             : unwrap(api.PUT('/api/products/{product_id}', { params: { path: { product_id: editing.id } }, body }))
         }}
         invalidate={keys.catalog as unknown as unknown[]}
+        remove={editing === 'new' ? undefined : { what: 'Produto', fn: () => unwrap(api.DELETE('/api/products/{product_id}', { params: { path: { product_id: editing.id } } })) }}
       />}
     </>
   )
@@ -221,6 +257,7 @@ function TypesTab() {
             : unwrap(api.PUT('/api/vehicle-types/{type_id}', { params: { path: { type_id: editing.id } }, body }))
         }}
         invalidate={keys.catalog as unknown as unknown[]}
+        remove={editing === 'new' ? undefined : { what: 'Tipo de veículo', fn: () => unwrap(api.DELETE('/api/vehicle-types/{type_id}', { params: { path: { type_id: editing.id } } })) }}
       />}
     </>
   )
@@ -254,6 +291,7 @@ function EmployeesTab() {
             : unwrap(api.PUT('/api/employees/{employee_id}', { params: { path: { employee_id: editing.id } }, body }))
         }}
         invalidate={['employees']}
+        remove={editing === 'new' ? undefined : { what: 'Funcionário', fn: () => unwrap(api.DELETE('/api/employees/{employee_id}', { params: { path: { employee_id: editing.id } } })) }}
       />}
     </>
   )
@@ -261,18 +299,33 @@ function EmployeesTab() {
 
 type Simple = { name: string; price: string; active: boolean }
 
-function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate }: {
+function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, remove }: {
   title: string
   initial: Simple
   withPrice?: boolean
   onClose: () => void
   save: (v: Simple) => Promise<unknown>
   invalidate: unknown[]
+  /** Excluir (só ao editar): função e o nome do que é excluído, para o aviso. */
+  remove?: { fn: () => Promise<unknown>; what: string }
 }) {
   const [v, setV] = useState(initial)
   const m = useSave(save, invalidate, onClose)
+  const del = useRemove(remove?.fn ?? (async () => null), invalidate, onClose, remove?.what ?? '')
   return (
-    <Sheet open onClose={onClose} title={title} footer={<Button size="lg" block onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>Salvar</Button>}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          {remove && <DeleteButton onConfirm={() => del.mutate()} loading={del.isPending} />}
+          <Button size="lg" className="flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
+            Salvar
+          </Button>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-4">
         <Field label="Nome" autoFocus value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
         {withPrice && <Field label="Preço (R$)" inputMode="decimal" value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} />}

@@ -174,7 +174,11 @@ export interface paths {
         /** Update Employee */
         put: operations["update_employee_api_employees__employee_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Employee
+         * @description Some da lista do tablet; as OS antigas continuam com o nome de quem atendeu.
+         */
+        delete: operations["delete_employee_api_employees__employee_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -225,7 +229,8 @@ export interface paths {
         /** Update Vehicle Type */
         put: operations["update_vehicle_type_api_vehicle_types__type_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Vehicle Type */
+        delete: operations["delete_vehicle_type_api_vehicle_types__type_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -259,7 +264,8 @@ export interface paths {
         /** Update Service */
         put: operations["update_service_api_services__service_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Service */
+        delete: operations["delete_service_api_services__service_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -293,7 +299,8 @@ export interface paths {
         /** Update Product */
         put: operations["update_product_api_products__product_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Product */
+        delete: operations["delete_product_api_products__product_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2148,6 +2155,8 @@ export interface components {
          */
         BenefitsOut: {
             subscription: components["schemas"]["SubscriptionOut"] | null;
+            /** Subscriptions */
+            subscriptions?: components["schemas"]["SubscriptionOut"][];
             /** Packages */
             packages: components["schemas"]["CustomerPackageOut"][];
             loyalty: components["schemas"]["LoyaltyCard"];
@@ -2225,6 +2234,10 @@ export interface components {
             inactive_days?: number | null;
             /** Birthday Within Days */
             birthday_within_days?: number | null;
+            /** Gender */
+            gender?: string | null;
+            /** Vehicle Type Ids */
+            vehicle_type_ids?: string[];
         };
         /** CampaignIn */
         CampaignIn: {
@@ -2402,6 +2415,10 @@ export interface components {
             started_on: string;
             /** Due Day */
             due_day: number;
+            /** Pay Now Method */
+            pay_now_method?: string | null;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
         };
         /** ContactIn */
         ContactIn: {
@@ -2448,6 +2465,8 @@ export interface components {
              * @default false
              */
             accepts_marketing: boolean;
+            /** Gender */
+            gender?: string | null;
         };
         /** CustomerLinkOut */
         CustomerLinkOut: {
@@ -2508,6 +2527,13 @@ export interface components {
             created_at: string;
             /** Erased At */
             erased_at?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /**
+             * Is Deleted Bucket
+             * @default false
+             */
+            is_deleted_bucket: boolean;
         };
         /** CustomerPackageOut */
         CustomerPackageOut: {
@@ -3658,6 +3684,10 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /** Gender */
+            gender?: string | null;
+            /** Vehicle Type Ids */
+            vehicle_type_ids?: string[];
         };
         /** PromotionOut */
         PromotionOut: {
@@ -3682,6 +3712,10 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /** Gender */
+            gender?: string | null;
+            /** Vehicle Type Ids */
+            vehicle_type_ids?: string[];
             /**
              * Id
              * Format: uuid
@@ -4812,6 +4846,37 @@ export interface operations {
             };
         };
     };
+    delete_employee_api_employees__employee_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_catalog_api_catalog_get: {
         parameters: {
             query?: never;
@@ -4900,6 +4965,37 @@ export interface operations {
             };
         };
     };
+    delete_vehicle_type_api_vehicle_types__type_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_service_api_services_post: {
         parameters: {
             query?: never;
@@ -4968,6 +5064,37 @@ export interface operations {
             };
         };
     };
+    delete_service_api_services__service_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_product_api_products_post: {
         parameters: {
             query?: never;
@@ -5023,6 +5150,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_product_api_products__product_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

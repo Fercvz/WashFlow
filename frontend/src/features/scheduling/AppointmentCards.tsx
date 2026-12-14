@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { CalendarCheck, CalendarX, Check, Clock, MessageCircle, UserX, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { openWhatsApp } from '@/features/orders/api'
 import { clock, dateTime, money, phoneBR } from '@/lib/format'
@@ -43,7 +43,7 @@ export function StatusDot({ status }: { status: Appointment['status'] }) {
 
 function Summary({ a, withDate, compact }: { a: Appointment; withDate?: boolean; compact?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-1 items-start gap-3">
+    <div className={clsx('flex min-w-0 flex-1 gap-3', compact ? 'items-center' : 'items-start')}>
       <span
         className={clsx(
           'tabular grid shrink-0 place-items-center font-extrabold',
@@ -54,7 +54,7 @@ function Summary({ a, withDate, compact }: { a: Appointment; withDate?: boolean;
       </span>
       <div className="min-w-0">
         <p className={clsx('truncate font-bold', !compact && 'text-lg')}>{a.customer_name}</p>
-        <p className={clsx('truncate', compact ? 'text-sm text-muted' : 'text-slate-600')}>
+        <p className={clsx(compact ? 'line-clamp-2 text-sm text-muted' : 'truncate text-slate-600')}>
           {a.items.map((i) => i.description).join(', ')} · {money(a.total_cents)}
         </p>
         <div className={clsx('mt-1 flex-wrap items-center gap-2 text-sm text-muted', compact ? 'hidden' : 'flex')}>
@@ -136,7 +136,18 @@ export function RequestCard({ a, actor, onReject }: { a: Appointment; actor?: st
 }
 
 /** Agendamento confirmado de hoje: Chegou abre a entrada já preenchida. */
-export function TodayCard({ a, entryPath, compact }: { a: Appointment; entryPath: string; compact?: boolean }) {
+export function TodayCard({
+  a,
+  entryPath,
+  compact,
+  tools,
+}: {
+  a: Appointment
+  entryPath: string
+  compact?: boolean
+  /** Ícones dentro do cartão, à direita (na agenda: lembrete e cancelar). */
+  tools?: ReactNode
+}) {
   const navigate = useNavigate()
   const actions = useAppointmentActions()
   const toast = useToast()
@@ -150,7 +161,10 @@ export function TodayCard({ a, entryPath, compact }: { a: Appointment; entryPath
   }
   return (
     <Card className={clsx('flex flex-col sm:flex-row sm:items-center', compact ? 'gap-2 px-3 py-2.5' : 'gap-4 p-4')}>
-      <Summary a={a} compact={compact} />
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <Summary a={a} compact={compact} />
+        {tools && <div className="-mr-1 flex shrink-0 items-center">{tools}</div>}
+      </div>
       {/* Na agenda (compacta), Chegou e Não veio só aparecem a partir do dia do agendamento. */}
       {(!compact || isoDay(new Date(a.starts_at)) <= isoDay(new Date())) && (
         <div className="flex gap-2">
@@ -211,5 +225,23 @@ export function TabletAppointments() {
       )}
       <RejectSheet appointment={rejecting} onClose={() => setRejecting(null)} />
     </section>
+  )
+}
+
+/** Botão só com ícone dentro do cartão (o nome aparece para leitor de tela e ao segurar). */
+export function CardIcon({ label, onClick, children, tone }: { label: string; onClick: () => void; children: ReactNode; tone?: 'danger' }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={clsx(
+        'grid size-11 place-items-center rounded-full transition active:scale-95',
+        tone === 'danger' ? 'text-red-600 hover:bg-red-50' : 'text-brand-700 hover:bg-brand-50',
+      )}
+    >
+      {children}
+    </button>
   )
 }

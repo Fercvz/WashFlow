@@ -44,6 +44,14 @@ def apply_customer(customer: Customer, data: CustomerIn) -> None:
     customer.cpf = rules.normalize_cpf(data.cpf)
     customer.birth_date = data.birth_date
     customer.accepts_marketing = data.accepts_marketing
+    customer.gender = data.gender
+
+
+def check_editable(customer: Customer) -> None:
+    if customer.is_deleted_bucket:
+        raise DomainError(
+            "deleted_bucket", "Este registro guarda o histórico dos clientes excluídos."
+        )
 
 
 def find_or_create_customer(db: Session, data: CustomerIn) -> Customer:
@@ -74,6 +82,9 @@ def _check_type(db: Session, vehicle_type_id: uuid.UUID) -> None:
 
 
 def create_vehicle(db: Session, customer_id: uuid.UUID, data: VehicleIn) -> Vehicle:
+    owner = db.get(Customer, customer_id)
+    if owner is not None:
+        check_editable(owner)
     _check_type(db, data.vehicle_type_id)
     vehicle = Vehicle(
         customer_id=customer_id,
@@ -201,5 +212,6 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerIn) -> Cu
     customer = db.get(Customer, customer_id)
     if customer is None:
         raise NotFound("Cliente")
+    check_editable(customer)
     apply_customer(customer, data)
     return customer

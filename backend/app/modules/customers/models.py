@@ -10,7 +10,15 @@ from app.core.db import Base, IdMixin, TenantMixin, TimestampMixin, tenant_fk, t
 
 class Customer(IdMixin, TenantMixin, TimestampMixin, Base):
     __tablename__ = "customers"
-    __table_args__ = (tenant_unique(),)
+    __table_args__ = (
+        tenant_unique(),
+        Index(
+            "uq_customers_deleted_bucket",
+            "tenant_id",
+            unique=True,
+            postgresql_where=text("is_deleted_bucket"),
+        ),
+    )
 
     name: Mapped[str] = mapped_column(String(120))
     whatsapp: Mapped[str] = mapped_column(String(13))  # só dígitos, com DDI 55
@@ -20,6 +28,9 @@ class Customer(IdMixin, TenantMixin, TimestampMixin, Base):
     accepts_marketing: Mapped[bool] = mapped_column(Boolean, default=False)
     # LGPD: dados pessoais apagados a pedido do cliente (o histórico de dinheiro fica, anônimo).
     erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    gender: Mapped[str | None] = mapped_column(String(1))  # F, M ou vazio (não informado)
+    # "Cliente excluído": um por lava-rápido, guarda anônimo o histórico de quem foi excluído.
+    is_deleted_bucket: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class Vehicle(IdMixin, TenantMixin, TimestampMixin, Base):

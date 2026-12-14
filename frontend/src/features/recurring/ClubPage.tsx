@@ -10,6 +10,8 @@ import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
 import { CheckList } from '@/shared/ui/CheckList'
+import { genderOf } from '@/shared/ui/ChoicePills'
+import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { CLUB_TABS } from '@/features/panel/nav'
@@ -121,7 +123,7 @@ function SubscriptionsTab() {
         <SectionTitle>Assinantes</SectionTitle>
         {!subs.data?.length ? (
           <Card>
-            <EmptyState icon={<Plus className="size-7" />} title="Nenhuma assinatura" text="Assine um cliente pela ficha dele, em Clientes." />
+            <EmptyState icon={<Plus className="size-7" />} title="Nenhuma assinatura" text="Venda pela ficha do cliente, em Clientes › Clube." />
           </Card>
         ) : (
           <Card className="divide-y divide-line">
@@ -376,6 +378,8 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
 
 function PromotionsTab({ canEdit }: { canEdit: boolean }) {
   const promos = usePromotions()
+  const catalog = useCatalog()
+  const typeName = (id: string) => catalog.data?.vehicle_types.find((t) => t.id === id)?.name
   const [editing, setEditing] = useState<Promotion | 'new' | null>(null)
   return (
     <section>
@@ -396,10 +400,13 @@ function PromotionsTab({ canEdit }: { canEdit: boolean }) {
             <span className="text-sm text-muted">
               {p.weekdays.map((d) => WEEKDAYS[d]?.slice(0, 3)).join(', ')} · {p.starts.slice(0, 5)} às {p.ends.slice(0, 5)}
             </span>
+            <span className="w-full text-sm font-semibold text-brand-700">
+              {audienceText(p.gender, p.vehicle_type_ids, typeName) || 'Para todos'}
+            </span>
           </button>
         ))}
       </Card>
-      <p className="mt-3 text-sm text-muted">A promoção entra sozinha na entrada do carro e no agendamento, só sobre os serviços. Não acumula com outra promoção.</p>
+      <p className="mt-3 text-sm text-muted">A promoção entra sozinha na entrada do carro e no agendamento, só sobre os serviços, para o público escolhido. Não acumula com outra promoção.</p>
       {editing && <PromotionSheet promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
   )
@@ -416,9 +423,10 @@ function PromotionSheet({ promo, onClose }: { promo: Promotion | null; onClose: 
     percent: promo?.percent ?? 10,
     active: promo?.active ?? true,
   })
+  const [audience, setAudience] = useState<AudienceValue>({ gender: genderOf(promo?.gender), vehicle_type_ids: promo?.vehicle_type_ids ?? [] })
   const save = () =>
     actions.savePromotion.mutate(
-      { id: promo?.id, body: form },
+      { id: promo?.id, body: { ...form, gender: audience.gender || null, vehicle_type_ids: audience.vehicle_type_ids } },
       { onSuccess: () => (toast.success('Promoção salva.'), onClose()), onError: (e) => toast.error(e.message) },
     )
   return (
@@ -437,6 +445,7 @@ function PromotionSheet({ promo, onClose }: { promo: Promotion | null; onClose: 
         <Field inline label="Das" type="time" value={form.starts} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
         <Field inline label="Às" type="time" value={form.ends} onChange={(e) => setForm({ ...form, ends: e.target.value })} />
         <Field inline label="Desconto (%)" type="number" min={1} max={100} value={form.percent} onChange={(e) => setForm({ ...form, percent: Number(e.target.value) })} />
+        <AudiencePicker value={audience} onChange={setAudience} />
         <label className="flex items-center gap-3">
           <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Promoção ligada
         </label>

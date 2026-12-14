@@ -218,7 +218,9 @@ def _apply_promotion(
 ) -> None:
     """Desconto automático da promoção do horário (só sobre os serviços)."""
     services = sum(i.total_cents for i in items if i.kind == ItemKind.SERVICE)
-    promo = recurring.promotion_discount(db, tenant_id, when, services)
+    promo = recurring.promotion_discount(
+        db, tenant_id, when, services, order.customer_id, order.vehicle_type_id
+    )
     if promo is None:
         if order.discount_by and order.discount_by.startswith(recurring.PROMO_PREFIX):
             order.discount_cents, order.discount_by = 0, None

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.recurring.models import (
@@ -57,6 +57,19 @@ def active_subscription_for_vehicle(db: Session, vehicle_id: uuid.UUID) -> Subsc
         select(Subscription).where(
             Subscription.vehicle_id == vehicle_id,
             Subscription.status == SubscriptionStatus.ACTIVE,
+        )
+    )
+
+
+def active_subscriptions_of(db: Session, customer_id: uuid.UUID) -> list[Subscription]:
+    return list(
+        db.scalars(
+            select(Subscription)
+            .where(
+                Subscription.customer_id == customer_id,
+                Subscription.status == SubscriptionStatus.ACTIVE,
+            )
+            .order_by(Subscription.created_at)
         )
     )
 
@@ -328,3 +341,25 @@ def promotions(db: Session, active_only: bool = False) -> list[Promotion]:
     if active_only:
         q = q.where(Promotion.active.is_(True))
     return list(db.scalars(q))
+
+
+# ---- Serviço ou tipo de veículo excluído do catálogo -----------------------------------
+
+
+def drop_service(db: Session, service_id: uuid.UUID) -> None:
+    """Tira o serviço dos planos, da fidelidade e desliga os pacotes que dependem dele."""
+    db.execute(
+        delete(SubscriptionPlanService).where(SubscriptionPlanService.service_id == service_id)
+    )
+    db.execute(delete(LoyaltyService).where(LoyaltyService.service_id == service_id))
+    db.execute(update(PackagePlan).where(PackagePlan.service_id == service_id).values(active=False))
+
+
+def drop_vehicle_type(db: Session, type_id: uuid.UUID) -> None:
+    """Tira o tipo dos preços dos planos e desliga os pacotes feitos para ele."""
+    db.execute(
+        delete(SubscriptionPlanPrice).where(SubscriptionPlanPrice.vehicle_type_id == type_id)
+    )
+    db.execute(
+        update(PackagePlan).where(PackagePlan.vehicle_type_id == type_id).values(active=False)
+    )

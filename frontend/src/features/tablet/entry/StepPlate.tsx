@@ -6,6 +6,7 @@ import { useLookup } from '@/features/orders/api'
 import { timeAgo } from '@/lib/format'
 import { cleanPlate, isValidPlate, plateKey } from '@/lib/plate'
 import { Field, PlateBadge } from '@/shared/ui/primitives'
+import { GenderPicker } from '@/shared/ui/ChoicePills'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { maskCpf, maskPhone, type Draft } from './draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
@@ -199,6 +200,9 @@ export function StepPlate({
                 <Field label="E-mail" type="email" inputMode="email" value={draft.customer.email} onChange={(e) => setCustomer({ email: e.target.value })} />
                 <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={draft.customer.cpf} onChange={(e) => setCustomer({ cpf: maskCpf(e.target.value) })} />
                 <Field label="Data de aniversário" type="date" value={draft.customer.birth_date} onChange={(e) => setCustomer({ birth_date: e.target.value })} />
+                <div className="sm:col-span-2">
+                  <GenderPicker value={draft.customer.gender ?? ''} onChange={(gender) => setCustomer({ gender })} />
+                </div>
               </div>
               <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
                 <input

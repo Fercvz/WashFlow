@@ -13,6 +13,8 @@ class CampaignFilterIO(Schema):
     visited_to: date | None = None
     inactive_days: int | None = Field(default=None, ge=0, le=3650)
     birthday_within_days: int | None = Field(default=None, ge=0, le=366)
+    gender: str | None = Field(default=None, pattern="^[FM]$")  # vazio = todos
+    vehicle_type_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
 
 
 class AudienceMember(Schema):

@@ -351,6 +351,25 @@ def test_best_promotion_by_weekday_and_time() -> None:
     assert r.best_promotion([tuesday_morning, weekdays], sunday, 7000) is None
 
 
+def test_promotion_audience_gender_and_vehicle_type() -> None:
+    from app.modules.recurring import rules as r
+
+    ladies = r.Promo("1", "Dia delas", 0b1111111, time(0), time(23), 30, gender="F")
+    big = r.Promo(
+        "2", "Grandes", 0b1111111, time(0), time(23), 15, vehicle_types=frozenset({"suv"})
+    )
+    noon = datetime(2026, 12, 8, 12, tzinfo=SP)
+    woman_suv = r.Audience("F", "suv")
+    assert r.best_promotion([ladies, big], noon, 10000, woman_suv) == (ladies, 3000)
+    assert r.best_promotion([ladies, big], noon, 10000, r.Audience("M", "suv")) == (big, 1500)
+    assert r.best_promotion([ladies, big], noon, 10000, r.Audience("M", "hatch")) is None
+    # Sexo não informado não ganha a promoção só para mulheres.
+    assert r.best_promotion([ladies], noon, 10000, r.Audience(None, "hatch")) is None
+    assert r.best_promotion([ladies], noon, 10000) is None
+    with pytest.raises(DomainError):
+        r.check_promo(r.Promo("3", "X", 1, time(8), time(9), 10, gender="X"))
+
+
 # ---- Incremento 5: indicadores, campanhas e Ações do dia ---------------------------------
 
 
@@ -408,6 +427,19 @@ def test_campaign_filters() -> None:
     assert ins.matches(period, away, today) and not ins.matches(period, loyal, today)
     never = ins.CustomerFacts(0, 0, None, None)
     assert not ins.matches(ins.CampaignFilter(inactive_days=1), never, today)
+
+
+def test_campaign_audience_gender_and_vehicle_type() -> None:
+    today = date(2026, 12, 6)
+    ana = ins.CustomerFacts(3, 9000, today, None, "F", frozenset({"suv"}))
+    bruno = ins.CustomerFacts(3, 9000, today, None, "M", frozenset({"hatch"}))
+    unknown = ins.CustomerFacts(3, 9000, today, None)
+    women = ins.CampaignFilter(gender="F")
+    assert ins.matches(women, ana, today)
+    assert not ins.matches(women, bruno, today) and not ins.matches(women, unknown, today)
+    suv = ins.CampaignFilter(vehicle_type_ids=("suv", "pickup"))
+    assert ins.matches(suv, ana, today) and not ins.matches(suv, bruno, today)
+    assert not ins.matches(ins.CampaignFilter(gender="M", vehicle_type_ids=("suv",)), bruno, today)
     with pytest.raises(DomainError):
         ins.check_filter(ins.CampaignFilter(min_washes=-1))
 

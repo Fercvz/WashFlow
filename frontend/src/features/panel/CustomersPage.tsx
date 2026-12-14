@@ -11,6 +11,7 @@ import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { GenderPicker, genderLabel, genderOf } from '@/shared/ui/ChoicePills'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Collapsible } from '@/shared/ui/Collapsible'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
@@ -151,6 +152,7 @@ export function CustomerPage() {
   if (!detail.data) return <PageLoader />
   const { customer: c, vehicles, stats, orders } = detail.data
   const owner = isOwner(me)
+  const bucket = !!c.is_deleted_bucket
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
       <button onClick={() => navigate('/painel/clientes')} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
@@ -162,9 +164,9 @@ export function CustomerPage() {
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <h1 className="text-2xl font-extrabold break-words">{c.name}</h1>
-              <p className="text-muted">Cliente desde {dateBR(c.created_at)}</p>
+              <p className="text-muted">{bucket ? 'Histórico anônimo dos clientes excluídos' : `Cliente desde ${dateBR(c.created_at)}`}</p>
             </div>
-            {!editing && (
+            {!editing && !bucket && (
               <button
                 onClick={() => setEditing(true)}
                 className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50 active:bg-slate-100"
@@ -175,14 +177,18 @@ export function CustomerPage() {
               </button>
             )}
           </div>
-          {editing ? (
+          {bucket ? (
+            <p className="mt-3 text-[15px] text-slate-600">
+              Quem é excluído some da lista. As lavagens e os valores ficam aqui, sem nome, para o faturamento e os números não mudarem.
+            </p>
+          ) : editing ? (
             <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />
           ) : (
             <>
               <ul className="mt-3 flex flex-col gap-1 text-[15px]">
                 <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
                 <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email}</span></li>
-                <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}</li>
+                <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}{genderLabel(c.gender) ? ` · ${genderLabel(c.gender)}` : ''}</li>
                 <li className="text-muted">CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
               </ul>
             </>
@@ -200,7 +206,7 @@ export function CustomerPage() {
             </Card>
           ))}
         </div>
-        <Collapsible
+        {!bucket && <Collapsible
           id="cliente.veiculos"
           title={`Veículos (${vehicles.length})`}
           action={
@@ -221,7 +227,7 @@ export function CustomerPage() {
               </div>
             ))}
           </Card>
-        </Collapsible>
+        </Collapsible>}
         <AddVehicleSheet customerId={c.id} open={addingCar} onClose={() => setAddingCar(false)} />
         <Collapsible id="cliente.historico" title={`Histórico (${orders.length})`}>
           <Card className="divide-y divide-line">
@@ -245,16 +251,20 @@ export function CustomerPage() {
             )}
           </Card>
         </Collapsible>
-        <Collapsible id="cliente.beneficios" title="Benefícios do clube">
-          <CustomerBenefits customerId={c.id} vehicles={vehicles} />
-        </Collapsible>
-        <Collapsible id="cliente.link" title="Link pessoal">
-          <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
-        </Collapsible>
-        {owner && (
-          <Collapsible id="cliente.lgpd" title="Dados do cliente (LGPD)" defaultOpen={false}>
-            <PrivacyCard customerId={c.id} name={c.name} erasedAt={c.erased_at} />
-          </Collapsible>
+        {!bucket && (
+          <>
+            <Collapsible id="cliente.beneficios" title="Clube">
+              <CustomerBenefits customerId={c.id} vehicles={vehicles} />
+            </Collapsible>
+            <Collapsible id="cliente.link" title="Link pessoal">
+              <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
+            </Collapsible>
+            {owner && (
+              <Collapsible id="cliente.lgpd" title="Baixar dados ou excluir cliente" defaultOpen={false}>
+                <PrivacyCard customerId={c.id} name={c.name} />
+              </Collapsible>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -272,9 +282,10 @@ function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () =
     cpf: maskCpf(c.cpf),
     birth_date: c.birth_date,
     accepts_marketing: c.accepts_marketing,
+    gender: genderOf(c.gender),
   })
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT('/api/customers/{customer_id}', { params: { path: { customer_id: c.id } }, body: form })),
+    mutationFn: () => unwrap(api.PUT('/api/customers/{customer_id}', { params: { path: { customer_id: c.id } }, body: { ...form, gender: form.gender || null } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customer', c.id] })
       qc.invalidateQueries({ queryKey: ['customers'] })
@@ -291,6 +302,7 @@ function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () =
       <Field label="E-mail" value={form.email} onChange={(e) => set({ email: e.target.value })} />
       <Field label="CPF" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
       <Field label="Aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
+      <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
       <label className="flex items-center gap-3">
         <input type="checkbox" className="size-5 accent-brand-600" checked={form.accepts_marketing} onChange={(e) => set({ accepts_marketing: e.target.checked })} />
         Aceita receber promoções

@@ -14,7 +14,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, IdMixin, TenantMixin, TimestampMixin, tenant_fk, tenant_unique
@@ -257,3 +257,8 @@ class Promotion(IdMixin, TenantMixin, TimestampMixin, Base):
     ends: Mapped[time] = mapped_column(Time)
     percent: Mapped[int] = mapped_column(SmallInteger)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Público: vazio = todos. Sexo do cliente (F/M) e tipos de veículo.
+    gender: Mapped[str | None] = mapped_column(String(1))
+    vehicle_type_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), default=list, server_default="{}"
+    )

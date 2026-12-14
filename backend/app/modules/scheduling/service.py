@@ -283,7 +283,14 @@ def book(
         expires_at = min(expires_at, starts)
 
     subtotal = sum(i.price_cents for i in items)
-    promo = recurring.promotion_discount(db, tenant.id, starts, subtotal)
+    promo = recurring.promotion_discount(
+        db,
+        tenant.id,
+        starts,
+        subtotal,
+        vehicle.customer_id if vehicle else None,
+        data.vehicle_type_id,
+    )
     appt = Appointment(
         id=uuid.uuid4(),
         idempotency_key=data.idempotency_key,

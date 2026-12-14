@@ -179,30 +179,40 @@ function Group({
   empty: string
   children: ReactNode
 }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Card className={clsx('overflow-hidden', muted && 'opacity-60')}>
-      <div className="flex items-center gap-3 bg-slate-50 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-bold">{title}</p>
-          <p className="text-sm text-muted">{detail}</p>
-        </div>
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-600 px-2.5 py-1 text-sm font-bold text-white">
-          <Users className="size-4" /> {count}
-        </span>
-        {onEdit && (
-          <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-white">
-            <Pencil className="size-5" />
-          </button>
-        )}
+    <Card className={clsx('flex items-center gap-3 px-4 py-3', muted && 'opacity-60')}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-lg font-bold">{title}</p>
+        <p className="text-sm text-muted">{detail}</p>
       </div>
-      <div className="divide-y divide-line">{count === 0 ? <p className="px-4 py-3 text-sm text-muted">{empty}</p> : children}</div>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Ver quem está em ${title}: ${count}`}
+        title="Ver as pessoas"
+        className={clsx(
+          'flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-base font-bold active:scale-95',
+          count > 0 ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500',
+        )}
+      >
+        <Users className="size-5" /> {count}
+      </button>
+      {onEdit && (
+        <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50">
+          <Pencil className="size-5" />
+        </button>
+      )}
+      <Sheet open={open} onClose={() => setOpen(false)} title={`${title} · ${count} ${count === 1 ? 'pessoa' : 'pessoas'}`}>
+        <div className="-mx-6 -mt-5 divide-y divide-line">{count === 0 ? <p className="px-6 py-3 text-muted">{empty}</p> : children}</div>
+      </Sheet>
     </Card>
   )
 }
 
 function Person({ id, name, plate, children }: { id: string; name: string; plate?: string | null; children?: ReactNode }) {
   return (
-    <Link to={`/painel/clientes/${id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 active:bg-slate-100">
+    <Link to={`/painel/clientes/${id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-6 py-3 hover:bg-slate-50 active:bg-slate-100">
       {plate && <PlateBadge plate={plate} size="sm" />}
       <span className="font-semibold">{name}</span>
       {children}

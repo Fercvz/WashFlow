@@ -141,9 +141,7 @@ function SubscriptionRow({ s, onReceive }: { s: Subscription; onReceive: (charge
       ) : (
         <p className="text-sm font-semibold text-emerald-700">Mensalidade paga. Próxima em {dateBR(s.cycle_end)}.</p>
       )}
-      <div>
-        <DeleteButton size="md" icon={<XCircle className="size-5" />} label="Cancelar assinatura" armedLabel="Toque de novo para cancelar" loading={actions.cancelSubscription.isPending} onConfirm={cancel} />
-      </div>
+      <DeleteButton block size="lg" icon={<XCircle className="size-5" />} label="Cancelar assinatura" armedLabel="Toque de novo para cancelar" loading={actions.cancelSubscription.isPending} onConfirm={cancel} />
     </div>
   )
 }

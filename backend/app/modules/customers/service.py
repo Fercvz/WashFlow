@@ -38,7 +38,7 @@ def _vehicle_label(v: Vehicle) -> str:
 
 
 def apply_customer(customer: Customer, data: CustomerIn) -> None:
-    customer.name = data.name.strip()
+    customer.name = rules.normalize_name(data.name)
     customer.whatsapp = rules.normalize_whatsapp(data.whatsapp)
     customer.email = str(data.email).lower()
     customer.cpf = rules.normalize_cpf(data.cpf)

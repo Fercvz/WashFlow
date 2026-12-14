@@ -1607,10 +1607,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Package Holders
+         * @description Quem tem pacote com lavagens sobrando.
+         */
+        get: operations["package_holders_api_customer_packages_get"];
         put?: never;
         /** Sell Package */
         post: operations["sell_package_api_customer_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/loyalty/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Loyalty Members */
+        get: operations["loyalty_members_api_loyalty_members_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2542,6 +2563,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Package Plan Id
+             * Format: uuid
+             */
+            package_plan_id: string;
             /** Name */
             name: string;
             /**
@@ -2982,6 +3008,23 @@ export interface components {
             /** Rewards Available */
             rewards_available: number;
         };
+        /**
+         * LoyaltyMemberOut
+         * @description Quem tem carimbo na cartela.
+         */
+        LoyaltyMemberOut: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Stamps */
+            stamps: number;
+            /** Rewards Available */
+            rewards_available: number;
+        };
         /** LoyaltySettingsIO */
         LoyaltySettingsIO: {
             /**
@@ -3329,6 +3372,58 @@ export interface components {
             plate: string | null;
             /** Days Late */
             days_late: number;
+        };
+        /**
+         * PackageHolderOut
+         * @description Quem tem o pacote, para a lista dentro de cada pacote no Clube.
+         */
+        PackageHolderOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Package Plan Id
+             * Format: uuid
+             */
+            package_plan_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /**
+             * Service Id
+             * Format: uuid
+             */
+            service_id: string;
+            /**
+             * Vehicle Type Id
+             * Format: uuid
+             */
+            vehicle_type_id: string;
+            /** Quantity */
+            quantity: number;
+            /** Used */
+            used: number;
+            /** Balance */
+            balance: number;
+            /** Price Cents */
+            price_cents: number;
+            /** Expires On */
+            expires_on: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Expired */
+            expired: boolean;
         };
         /** PackagePlanIn */
         PackagePlanIn: {
@@ -7768,6 +7863,26 @@ export interface operations {
             };
         };
     };
+    package_holders_api_customer_packages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageHolderOut"][];
+                };
+            };
+        };
+    };
     sell_package_api_customer_packages_post: {
         parameters: {
             query?: never;
@@ -7797,6 +7912,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    loyalty_members_api_loyalty_members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoyaltyMemberOut"][];
                 };
             };
         };

@@ -302,7 +302,7 @@ def book(
         customer_id=vehicle.customer_id if vehicle else None,
         vehicle_id=vehicle.id if vehicle else None,
         vehicle_type_id=data.vehicle_type_id,
-        customer_name=data.name.strip(),
+        customer_name=customer_rules.normalize_name(data.name),
         whatsapp=whatsapp,
         email=email.lower() if email else None,
         plate=plate_display,

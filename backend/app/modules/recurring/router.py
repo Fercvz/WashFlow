@@ -18,8 +18,10 @@ from app.modules.recurring.schemas import (
     ChargePayIn,
     ClubSubscriptionIn,
     CustomerPackageOut,
+    LoyaltyMemberOut,
     LoyaltySettingsIO,
     OverdueOut,
+    PackageHolderOut,
     PackagePlanIn,
     PackagePlanOut,
     PackageSaleIn,
@@ -142,7 +144,18 @@ def sell_package(body: PackageSaleIn, ctx: Ctx = Depends(staff)) -> CustomerPack
     return service.packages_out(ctx.db, [sold])[0]
 
 
+@router.get("/customer-packages", response_model=list[PackageHolderOut])
+def package_holders(ctx: Ctx = Depends(staff)) -> list[PackageHolderOut]:
+    """Quem tem pacote com lavagens sobrando."""
+    return service.package_holders(ctx.db, service.today_of(ctx.db, ctx.tenant_id))
+
+
 # ---- Fidelidade, indicação e benefícios ------------------------------------------------
+
+
+@router.get("/loyalty/members", response_model=list[LoyaltyMemberOut])
+def loyalty_members(ctx: Ctx = Depends(staff)) -> list[LoyaltyMemberOut]:
+    return service.loyalty_members(ctx.db)
 
 
 @router.get("/loyalty/settings", response_model=LoyaltySettingsIO)

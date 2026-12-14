@@ -164,7 +164,7 @@ def view(db: Session, tenant: Tenant, customer: Customer) -> PortalOut:
 
 def update_profile(db: Session, customer: Customer, data: PortalProfileIn) -> None:
     """O cliente corrige os próprios dados (o CPF só o lava-rápido muda)."""
-    customer.name = data.name.strip()
+    customer.name = customer_rules.normalize_name(data.name)
     customer.whatsapp = customer_rules.normalize_whatsapp(data.whatsapp)
     customer.email = str(data.email).lower()
     customer.birth_date = data.birth_date

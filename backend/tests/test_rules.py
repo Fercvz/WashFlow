@@ -565,3 +565,11 @@ def test_instagram_handle_rejects_invalid_and_text_shows_at_and_address() -> Non
         instagram_handle("meu perfil")
     assert instagram_text("gw") == "@gw (instagram.com/gw)"
     assert instagram_text(None) is None
+
+
+def test_customer_name_capitalized_with_accents() -> None:
+    assert c.normalize_name("MARIA DA SILVA") == "Maria da Silva"
+    assert c.normalize_name("  joão   dos santos ") == "João dos Santos"
+    assert c.normalize_name("ÉRICA d'ávila-souza") == "Érica D'Ávila-Souza"
+    assert c.normalize_name("DA COSTA e silva") == "Da Costa e Silva"
+    assert c.normalize_name("Ana Souza") == "Ana Souza"

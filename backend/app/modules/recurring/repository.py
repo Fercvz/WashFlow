@@ -363,3 +363,30 @@ def drop_vehicle_type(db: Session, type_id: uuid.UUID) -> None:
     db.execute(
         update(PackagePlan).where(PackagePlan.vehicle_type_id == type_id).values(active=False)
     )
+
+
+# ---- Quem está em cada benefício (listas do Clube) -------------------------------------
+
+
+def open_packages(db: Session) -> list[CustomerPackage]:
+    return list(
+        db.scalars(
+            select(CustomerPackage)
+            .where(CustomerPackage.voided_at.is_(None))
+            .order_by(CustomerPackage.created_at.desc())
+        )
+    )
+
+
+def stamps_by_customer(db: Session, now: datetime) -> dict[uuid.UUID, int]:
+    rows = db.execute(
+        select(LoyaltyEntry.customer_id, func.count(LoyaltyEntry.id))
+        .where(
+            LoyaltyEntry.kind == "stamp",
+            LoyaltyEntry.voided_at.is_(None),
+            LoyaltyEntry.used_order_id.is_(None),
+            (LoyaltyEntry.expires_at.is_(None)) | (LoyaltyEntry.expires_at > now),
+        )
+        .group_by(LoyaltyEntry.customer_id)
+    ).all()
+    return {r[0]: int(r[1]) for r in rows}

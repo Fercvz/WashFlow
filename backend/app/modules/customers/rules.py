@@ -1,10 +1,30 @@
-"""Regras puras de cadastro: placa, WhatsApp e CPF."""
+"""Regras puras de cadastro: nome, placa, WhatsApp e CPF."""
 
 import re
 import uuid
 from datetime import datetime
 
 from app.core.errors import DomainError
+
+# Ligações que ficam minúsculas no meio do nome: "Maria da Silva", "João dos Santos".
+NAME_PARTICLES = frozenset({"da", "das", "de", "di", "do", "dos", "du", "e"})
+
+
+def normalize_name(raw: str) -> str:
+    """Primeira letra de cada nome maiúscula, o resto minúsculo, acentos mantidos.
+
+    "MARIA DA SILVA" e "maria da silva" viram "Maria da Silva"; "joão d'ávila-souza" vira
+    "João D'Ávila-Souza"."""
+
+    def cap(word: str) -> str:
+        return "".join(p[:1].upper() + p[1:] for p in re.split(r"([-'’])", word))
+
+    words = raw.split()
+    return " ".join(
+        w.lower() if i > 0 and w.lower() in NAME_PARTICLES else cap(w.lower())
+        for i, w in enumerate(words)
+    )
+
 
 _OLD = re.compile(r"^[A-Z]{3}[0-9]{4}$")  # ABC1234
 _MERCOSUL = re.compile(r"^[A-Z]{3}[0-9][A-Z][0-9]{2}$")  # ABC1D23

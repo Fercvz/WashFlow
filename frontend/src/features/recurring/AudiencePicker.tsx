@@ -17,7 +17,7 @@ export function AudiencePicker({ value, onChange }: { value: AudienceValue; onCh
   const ids = value.vehicle_type_ids
   return (
     <div className="flex flex-col gap-3">
-      <ChoicePills label="Para quem" options={WHO} value={value.gender} onChange={(gender) => onChange({ ...value, gender })} />
+      <ChoicePills row label="Para quem" options={WHO} value={value.gender} onChange={(gender) => onChange({ ...value, gender })} />
       <CheckList
         title={ids.length ? 'Tipos de veículo' : 'Tipos de veículo: todos'}
         defaultOpen={ids.length > 0}

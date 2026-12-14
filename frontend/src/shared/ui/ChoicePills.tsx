@@ -9,16 +9,19 @@ export function ChoicePills<T extends string>({
   options,
   value,
   onChange,
+  row,
 }: {
   label: string
   options: Choice<T>[]
   value: T
   onChange: (v: T) => void
+  /** Todas as opções numa linha só, do mesmo tamanho. */
+  row?: boolean
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold text-slate-700">{label}</span>
-      <div className="flex flex-wrap gap-2">
+      <div className={row ? 'grid auto-cols-fr grid-flow-col gap-2' : 'flex flex-wrap gap-2'}>
         {options.map((o) => {
           const on = o.value === value
           return (
@@ -29,7 +32,7 @@ export function ChoicePills<T extends string>({
               aria-checked={on}
               onClick={() => onChange(o.value)}
               className={clsx(
-                'flex h-14 items-center gap-2 rounded-xl px-4 font-semibold transition',
+                'flex h-14 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition',
                 on ? 'bg-brand-50 text-brand-800 ring-2 ring-brand-500' : 'bg-white text-slate-700 ring-1 ring-line',
               )}
             >
@@ -48,14 +51,13 @@ export function ChoicePills<T extends string>({
 export type Gender = '' | 'F' | 'M'
 
 export const GENDER_OPTIONS: Choice<Gender>[] = [
-  { value: 'F', label: 'Mulher' },
   { value: 'M', label: 'Homem' },
-  { value: '', label: 'Não informar' },
+  { value: 'F', label: 'Mulher' },
 ]
 
-/** Sexo do cliente (opcional): serve para promoções e campanhas com público. */
+/** Sexo do cliente (opcional, tocar de novo desmarca): serve para promoções e campanhas. */
 export function GenderPicker({ value, onChange }: { value: Gender; onChange: (v: Gender) => void }) {
-  return <ChoicePills label="Sexo (opcional)" options={GENDER_OPTIONS} value={value} onChange={onChange} />
+  return <ChoicePills row label="Sexo (opcional)" options={GENDER_OPTIONS} value={value} onChange={(v) => onChange(v === value ? '' : v)} />
 }
 
 export const genderOf = (v: string | null | undefined): Gender => (v === 'F' || v === 'M' ? v : '')

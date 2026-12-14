@@ -1,6 +1,7 @@
 import clsx from 'clsx'
-import { MessageCircle, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { MessageCircle, Pencil, Plus, Users } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
 import { openWhatsApp, useCatalog } from '@/features/orders/api'
@@ -19,6 +20,8 @@ import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
 import {
   MONEY_METHODS,
   useLoyalty,
+  useLoyaltyMembers,
+  usePackageHolders,
   useOverdue,
   usePackagePlans,
   usePlans,
@@ -39,9 +42,8 @@ export function ClubPage() {
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
       <PageHeader title="Clube" tabs={CLUB_TABS} current={tab} />
       <div className="mt-6">
-        {tab === 'subs' && <SubscriptionsTab />}
-        {tab === 'plans' && <PlansTab kind="plans" canEdit={owner} />}
-        {tab === 'packages' && <PlansTab kind="packages" canEdit={owner} />}
+        {tab === 'subs' && <SubscriptionsTab canEdit={owner} />}
+        {tab === 'packages' && <PackagesTab canEdit={owner} />}
         {tab === 'loyalty' && <LoyaltyTab part="loyalty" canEdit={owner} />}
         {tab === 'referral' && <LoyaltyTab part="referral" canEdit={owner} />}
         {tab === 'promos' && <PromotionsTab canEdit={owner} />}
@@ -50,13 +52,15 @@ export function ClubPage() {
   )
 }
 
-// ---- Assinaturas e cobranças -----------------------------------------------------------
+// ---- Assinaturas: cobranças e quem assina cada uma ---------------------------------------
 
-function SubscriptionsTab() {
+function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
   const subs = useSubscriptions()
+  const plans = usePlans()
   const overdue = useOverdue()
   const actions = useRecurringActions()
   const toast = useToast()
+  const [plan, setPlan] = useState<Plan | 'new' | null>(null)
   const charge = async (id: string) => {
     try {
       openWhatsApp((await actions.chargeMessage(id)).whatsapp_url)
@@ -66,9 +70,9 @@ function SubscriptionsTab() {
   }
   const pay = (id: string, method: (typeof MONEY_METHODS)[number]['method']) =>
     actions.payCharge.mutate({ id, method }, { onSuccess: () => toast.success('Mensalidade recebida.'), onError: (e) => toast.error(e.message) })
-  if (subs.isLoading) return <PageLoader />
+  if (subs.isLoading || plans.isLoading) return <PageLoader />
   const open = (subs.data ?? []).flatMap((s) =>
-    s.charges.filter((c) => !c.paid_at && c.due_date >= isoDate(new Date())).map((c) => ({ s, c })),
+    (s.state === 'cancelled' ? [] : s.charges).filter((c) => !c.paid_at && c.due_date === isoDate(new Date())).map((c) => ({ s, c })),
   )
   return (
     <div className="flex flex-col gap-6">
@@ -102,12 +106,11 @@ function SubscriptionsTab() {
       )}
       {open.length > 0 && (
         <section>
-          <SectionTitle>Mensalidades do dia</SectionTitle>
+          <SectionTitle>Mensalidades de hoje</SectionTitle>
           <Card className="divide-y divide-line">
             {open.map(({ s, c }) => (
               <div key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <span className="font-semibold">{s.customer_name}</span>
-                <span className="text-muted">vence {dateBR(c.due_date)}</span>
                 <span className="tabular ml-auto font-bold">{money(c.amount_cents)}</span>
                 {MONEY_METHODS.map((m) => (
                   <Button key={m.method} size="md" variant="ghost" onClick={() => pay(c.id, m.method)}>
@@ -119,76 +122,139 @@ function SubscriptionsTab() {
           </Card>
         </section>
       )}
-      <section>
-        <SectionTitle>Assinantes</SectionTitle>
-        {!subs.data?.length ? (
-          <Card>
-            <EmptyState icon={<Plus className="size-7" />} title="Nenhuma assinatura" text="Venda pela ficha do cliente, em Clientes › Clube." />
-          </Card>
-        ) : (
-          <Card className="divide-y divide-line">
-            {subs.data.map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                <PlateBadge plate={s.plate} size="sm" />
-                <span className="font-semibold">{s.customer_name}</span>
-                <span className="text-muted">{s.plan_name}</span>
+      {plans.data?.length === 0 && (
+        <Card>
+          <EmptyState icon={<Plus className="size-7" />} title="Nenhuma assinatura criada" text="Crie a assinatura (o que inclui e o preço). Depois venda pela ficha do cliente." />
+        </Card>
+      )}
+      {plans.data?.map((p) => {
+        const people = (subs.data ?? []).filter((s) => s.plan_id === p.id && s.state !== 'cancelled')
+        return (
+          <Group
+            key={p.id}
+            title={p.name}
+            muted={!p.active}
+            detail={`${p.washes_per_cycle ? `${p.washes_per_cycle} lavagens por mês` : 'Lavagens à vontade'}${p.active ? '' : ' · fora de venda'}`}
+            count={people.length}
+            onEdit={canEdit ? () => setPlan(p) : undefined}
+            empty="Ninguém assinou ainda. Venda pela ficha do cliente."
+          >
+            {people.map((s) => (
+              <Person key={s.id} id={s.customer_id} name={s.customer_name} plate={s.plate}>
                 <Badge tone={s.state === 'ok' ? 'ready' : 'receivable'}>{s.state === 'ok' ? 'Em dia' : 'Atrasada'}</Badge>
-                <span className="ml-auto text-sm text-muted">
+                <span className="text-sm text-muted">
                   {s.washes_per_cycle ? `${s.used_in_cycle} de ${s.washes_per_cycle} no mês` : `${s.used_in_cycle} no mês`} · {money(s.price_cents)}
                 </span>
-              </div>
+              </Person>
             ))}
-          </Card>
-        )}
-      </section>
+          </Group>
+        )
+      })}
+      {canEdit && (
+        <BottomBar>
+          <Button size="lg" onClick={() => setPlan('new')} icon={<Plus className="size-6" />}>Nova assinatura</Button>
+        </BottomBar>
+      )}
+      {plan && <PlanSheet plan={plan === 'new' ? null : plan} onClose={() => setPlan(null)} />}
     </div>
   )
 }
 
-// ---- Planos e pacotes ------------------------------------------------------------------
+// ---- Grupo com as pessoas dentro (assinatura, pacote, fidelidade) -----------------------
 
-/** Planos de assinatura ou pacotes pré-pagos, cada um na sua aba. Na lista, só o nome. */
-function PlansTab({ kind, canEdit }: { kind: 'plans' | 'packages'; canEdit: boolean }) {
-  const plans = usePlans()
+function Group({
+  title,
+  detail,
+  count,
+  muted,
+  onEdit,
+  empty,
+  children,
+}: {
+  title: string
+  detail: string
+  count: number
+  muted?: boolean
+  onEdit?: () => void
+  empty: string
+  children: ReactNode
+}) {
+  return (
+    <Card className={clsx('overflow-hidden', muted && 'opacity-60')}>
+      <div className="flex items-center gap-3 bg-slate-50 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-bold">{title}</p>
+          <p className="text-sm text-muted">{detail}</p>
+        </div>
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-600 px-2.5 py-1 text-sm font-bold text-white">
+          <Users className="size-4" /> {count}
+        </span>
+        {onEdit && (
+          <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-white">
+            <Pencil className="size-5" />
+          </button>
+        )}
+      </div>
+      <div className="divide-y divide-line">{count === 0 ? <p className="px-4 py-3 text-sm text-muted">{empty}</p> : children}</div>
+    </Card>
+  )
+}
+
+function Person({ id, name, plate, children }: { id: string; name: string; plate?: string | null; children?: ReactNode }) {
+  return (
+    <Link to={`/painel/clientes/${id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 active:bg-slate-100">
+      {plate && <PlateBadge plate={plate} size="sm" />}
+      <span className="font-semibold">{name}</span>
+      {children}
+    </Link>
+  )
+}
+
+// ---- Pacotes ---------------------------------------------------------------------------
+
+function PackagesTab({ canEdit }: { canEdit: boolean }) {
   const packages = usePackagePlans()
-  const [plan, setPlan] = useState<Plan | 'new' | null>(null)
+  const holders = usePackageHolders()
+  const catalog = useCatalog()
   const [pkg, setPkg] = useState<PackagePlan | 'new' | null>(null)
+  if (packages.isLoading) return <PageLoader />
+  const typeName = (id: string) => catalog.data?.vehicle_types.find((t) => t.id === id)?.name ?? ''
   return (
     <div className="flex flex-col gap-6">
-      {kind === 'plans' && (
-      <section>
-        <Card className="divide-y divide-line">
-          {plans.data?.length === 0 && <p className="p-5 text-muted">Nenhum plano ainda.</p>}
-          {plans.data?.map((p) => (
-            <button key={p.id} disabled={!canEdit} onClick={() => setPlan(p)} className={clsx('flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
-              <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-            </button>
-          ))}
+      {packages.data?.length === 0 && (
+        <Card>
+          <EmptyState icon={<Plus className="size-7" />} title="Nenhum pacote criado" text="Crie o pacote (quantas lavagens e o preço). Depois venda pela ficha do cliente." />
         </Card>
-      </section>
       )}
-      {kind === 'packages' && (
-      <section>
-        <Card className="divide-y divide-line">
-          {packages.data?.length === 0 && <p className="p-5 text-muted">Nenhum pacote ainda.</p>}
-          {packages.data?.map((p) => (
-            <button key={p.id} disabled={!canEdit} onClick={() => setPkg(p)} className={clsx('flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
-              <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-            </button>
-          ))}
-        </Card>
-      </section>
-      )}
+      {packages.data?.map((p) => {
+        const people = (holders.data ?? []).filter((h) => h.package_plan_id === p.id)
+        return (
+          <Group
+            key={p.id}
+            title={p.name}
+            muted={!p.active}
+            detail={`${p.quantity} lavagens · ${typeName(p.vehicle_type_id)} · ${money(p.price_cents)}${p.active ? '' : ' · fora de venda'}`}
+            count={people.length}
+            onEdit={canEdit ? () => setPkg(p) : undefined}
+            empty="Ninguém com este pacote. Venda pela ficha do cliente."
+          >
+            {people.map((h) => (
+              <Person key={h.id} id={h.customer_id} name={h.customer_name}>
+                <span className="text-sm text-muted">
+                  restam {h.balance} de {h.quantity}
+                  {h.expires_on ? ` · vale até ${dateBR(h.expires_on)}` : ''}
+                </span>
+                {h.expired && <Badge tone="danger">Vencido</Badge>}
+              </Person>
+            ))}
+          </Group>
+        )
+      })}
       {canEdit && (
         <BottomBar>
-          {kind === 'plans' ? (
-            <Button size="lg" onClick={() => setPlan('new')} icon={<Plus className="size-6" />}>Novo plano</Button>
-          ) : (
-            <Button size="lg" onClick={() => setPkg('new')} icon={<Plus className="size-6" />}>Novo pacote</Button>
-          )}
+          <Button size="lg" onClick={() => setPkg('new')} icon={<Plus className="size-6" />}>Novo pacote</Button>
         </BottomBar>
       )}
-      {plan && <PlanSheet plan={plan === 'new' ? null : plan} onClose={() => setPlan(null)} />}
       {pkg && <PackageSheet plan={pkg === 'new' ? null : pkg} onClose={() => setPkg(null)} />}
     </div>
   )
@@ -219,10 +285,10 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
           active,
         },
       },
-      { onSuccess: () => (toast.success('Plano salvo.'), onClose()), onError: (e) => toast.error(e.message) },
+      { onSuccess: () => (toast.success('Assinatura salva.'), onClose()), onError: (e) => toast.error(e.message) },
     )
   return (
-    <Sheet open onClose={onClose} title={plan ? 'Editar plano' : 'Novo plano'} wide footer={<Button block size="lg" loading={actions.savePlan.isPending} onClick={save}>Salvar</Button>}>
+    <Sheet open onClose={onClose} title={plan ? 'Editar assinatura' : 'Nova assinatura'} wide footer={<Button block size="lg" loading={actions.savePlan.isPending} onClick={save}>Salvar</Button>}>
       <div className="flex flex-col gap-4">
         <Field label="Nome" placeholder="Ex.: Lavagem ilimitada" value={name} onChange={(e) => setName(e.target.value)} />
         <Field inline label="Lavagens por mês" placeholder="Ilimitado" type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
@@ -241,7 +307,7 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
           ))}
         </div>
         <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={active} onChange={(e) => setActive(e.target.checked)} /> Plano à venda
+          <input type="checkbox" className="size-5 accent-brand-600" checked={active} onChange={(e) => setActive(e.target.checked)} /> Assinatura à venda
         </label>
       </div>
     </Sheet>
@@ -331,6 +397,7 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
     )
   return (
     <div className="flex flex-col gap-5">
+      {part === 'loyalty' && form.enabled && <LoyaltyMembers required={form.washes_required} />}
       {part === 'loyalty' && (
       <Card className="flex flex-col gap-4 p-5">
         <label className="flex items-center gap-3 text-lg font-semibold">
@@ -371,6 +438,24 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
         </Button>
       )}
     </div>
+  )
+}
+
+/** Quem está na cartela, de quem está mais perto do prêmio para o mais longe. */
+function LoyaltyMembers({ required }: { required: number }) {
+  const members = useLoyaltyMembers()
+  const list = members.data ?? []
+  return (
+    <Group title="Na cartela" detail={`${required} lavagens pagas dão uma grátis`} count={list.length} empty="Ninguém com carimbo ainda. Cada lavagem paga de um serviço que conta vira um carimbo.">
+      {list.map((m) => (
+        <Person key={m.customer_id} id={m.customer_id} name={m.customer_name}>
+          <span className="text-sm text-muted">
+            {m.stamps % required} de {required}
+          </span>
+          {m.rewards_available > 0 && <Badge tone="ready">{m.rewards_available === 1 ? 'Lavagem grátis disponível' : `${m.rewards_available} lavagens grátis`}</Badge>}
+        </Person>
+      ))}
+    </Group>
   )
 }
 

@@ -14,8 +14,7 @@ export const INSIGHTS_TABS = [
 ] as const satisfies readonly SubTab[]
 
 export const CLUB_TABS = [
-  { key: 'subs', slug: 'assinantes', label: 'Assinantes' },
-  { key: 'plans', slug: 'planos', label: 'Planos' },
+  { key: 'subs', slug: 'assinaturas', label: 'Assinaturas' },
   { key: 'packages', slug: 'pacotes', label: 'Pacotes' },
   { key: 'loyalty', slug: 'fidelidade', label: 'Fidelidade' },
   { key: 'referral', slug: 'indicacao', label: 'Indicação' },

@@ -110,6 +110,7 @@ class PackageSaleIn(Schema):
 
 class CustomerPackageOut(Schema):
     id: uuid.UUID
+    package_plan_id: uuid.UUID
     name: str
     customer_id: uuid.UUID
     service_id: uuid.UUID
@@ -120,6 +121,22 @@ class CustomerPackageOut(Schema):
     price_cents: int
     expires_on: date | None
     created_at: datetime
+
+
+class PackageHolderOut(CustomerPackageOut):
+    """Quem tem o pacote, para a lista dentro de cada pacote no Clube."""
+
+    customer_name: str
+    expired: bool
+
+
+class LoyaltyMemberOut(Schema):
+    """Quem tem carimbo na cartela."""
+
+    customer_id: uuid.UUID
+    customer_name: str
+    stamps: int
+    rewards_available: int
 
 
 class LoyaltySettingsIO(Schema):

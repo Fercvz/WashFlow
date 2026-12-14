@@ -9,7 +9,7 @@ import { WEEKDAYS } from '@/features/scheduling/api'
 import { centsToInput, dateBR, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
-import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
+import { Badge, Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { CheckList } from '@/shared/ui/CheckList'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
@@ -83,7 +83,6 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
             {overdue.data.map((o) => (
               <Card key={o.charge.id} className="flex flex-col gap-3 p-4 ring-2 ring-orange-200">
                 <div className="flex flex-wrap items-center gap-3">
-                  <PlateBadge plate={o.plate} size="sm" />
                   <span className="font-bold">{o.customer_name}</span>
                   <span className="text-muted">{o.plan_name}</span>
                   <Badge tone="receivable">{o.days_late} dias de atraso</Badge>
@@ -140,7 +139,7 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
             empty="Ninguém assinou ainda. Venda pela ficha do cliente."
           >
             {people.map((s) => (
-              <Person key={s.id} id={s.customer_id} name={s.customer_name} plate={s.plate}>
+              <Person key={s.id} id={s.customer_id} name={s.customer_name}>
                 <Badge tone={s.state === 'ok' ? 'ready' : 'receivable'}>{s.state === 'ok' ? 'Em dia' : 'Atrasada'}</Badge>
                 <span className="text-sm text-muted">
                   {s.washes_per_cycle ? `${s.used_in_cycle} de ${s.washes_per_cycle} no mês` : `${s.used_in_cycle} no mês`} · {money(s.price_cents)}
@@ -210,10 +209,9 @@ function Group({
   )
 }
 
-function Person({ id, name, plate, children }: { id: string; name: string; plate?: string | null; children?: ReactNode }) {
+function Person({ id, name, children }: { id: string; name: string; children?: ReactNode }) {
   return (
     <Link to={`/painel/clientes/${id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-6 py-3 hover:bg-slate-50 active:bg-slate-100">
-      {plate && <PlateBadge plate={plate} size="sm" />}
       <span className="font-semibold">{name}</span>
       {children}
     </Link>

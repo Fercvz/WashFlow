@@ -7,6 +7,7 @@ import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
+import { AudiencePicker, type AudienceValue } from '@/features/recurring/AudiencePicker'
 import { useCampaign, useCampaignActions, useCampaigns, type CampaignFilter } from './api'
 
 /** Lista de campanhas, criação pelos filtros e envio um a um pelo WhatsApp. */
@@ -128,7 +129,8 @@ function NewCampaign({ open, inactiveDays, onClose, onCreated }: { open: boolean
     setKind(k)
     if (!edited) setMessage(audienceOf(k).message)
   }
-  const filters = audienceFilters(kind, values)
+  const [who, setWho] = useState<AudienceValue>({ gender: '', vehicle_type_ids: [] })
+  const filters = { ...audienceFilters(kind, values), gender: who.gender || null, vehicle_type_ids: who.vehicle_type_ids }
   const key = JSON.stringify(filters)
   const preview = actions.preview
   // Mostra quantos recebem enquanto o dono ajusta os filtros.
@@ -197,6 +199,7 @@ function NewCampaign({ open, inactiveDays, onClose, onCreated }: { open: boolean
             <Field label="Última visita até" type="date" value={values.to} onChange={(e) => setV({ to: e.target.value })} />
           </div>
         )}
+        <AudiencePicker value={who} onChange={setWho} />
         <Card className="flex items-center gap-3 bg-brand-50 p-4 text-brand-800 shadow-none">
           <Users className="size-6" />
           <p className="font-semibold">

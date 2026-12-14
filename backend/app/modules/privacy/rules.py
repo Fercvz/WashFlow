@@ -4,21 +4,25 @@ from datetime import date
 
 from app.core.errors import DomainError
 
-ERASED_NAME = "Cliente removido"
+ERASED_NAME = "Cliente excluído"
 ERASED_BIRTH = date(1900, 1, 1)
 ERASED_VEHICLE = "Veículo removido"
 
 
 def check_can_erase(
-    already_erased: bool, open_orders: int, receivable_cents: int, active_subscriptions: int
+    is_deleted_bucket: bool, open_orders: int, receivable_cents: int, active_subscriptions: int
 ) -> None:
-    """Apagar não pode esconder dívida nem serviço em andamento: resolva antes."""
-    if already_erased:
-        raise DomainError("already_erased", "Os dados deste cliente já foram apagados.")
+    """Excluir não pode esconder dívida nem serviço em andamento: resolva antes."""
+    if is_deleted_bucket:
+        raise DomainError(
+            "deleted_bucket", "Este é o registro dos clientes excluídos. Ele não pode ser excluído."
+        )
     if open_orders:
         raise DomainError("open_orders", "Finalize as OS em andamento deste cliente antes.")
     if receivable_cents:
-        raise DomainError("receivable", "Este cliente tem valor a receber. Receba antes de apagar.")
+        raise DomainError(
+            "receivable", "Este cliente tem valor a receber. Receba antes de excluir."
+        )
     if active_subscriptions:
         raise DomainError("active_subscription", "Cancele a assinatura deste cliente antes.")
 

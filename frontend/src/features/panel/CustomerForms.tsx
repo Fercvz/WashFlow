@@ -8,6 +8,7 @@ import { cpfValid, maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from '@/features/tablet/entry/vehicleCatalog'
 import { cleanPlate, isValidPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
+import { GenderPicker, type Gender } from '@/shared/ui/ChoicePills'
 import { Field } from '@/shared/ui/primitives'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { Sheet } from '@/shared/ui/Sheet'
@@ -62,7 +63,7 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
-  const [form, setForm] = useState({ name: '', whatsapp: '', email: '', cpf: '', birth_date: '', accepts_marketing: true })
+  const [form, setForm] = useState({ name: '', whatsapp: '', email: '', cpf: '', birth_date: '', accepts_marketing: true, gender: '' as Gender })
   const [car, setCar] = useState<Car>(emptyCar)
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }))
   const missing = [
@@ -76,7 +77,7 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
 
   const save = useMutation({
     mutationFn: async () => {
-      const c = await unwrap(api.POST('/api/customers', { body: form }))
+      const c = await unwrap(api.POST('/api/customers', { body: { ...form, gender: form.gender || null } }))
       if (carStarted(car)) {
         try {
           await unwrap(api.POST('/api/customers/{customer_id}/vehicles', { params: { path: { customer_id: c.id } }, body: carBody(car) }))
@@ -117,6 +118,9 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
           <Field label="E-mail" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
           <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
           <Field label="Data de aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
+          <div className="sm:col-span-2">
+            <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
+          </div>
         </div>
         <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
           <input type="checkbox" className="size-5 accent-brand-600" checked={form.accepts_marketing} onChange={(e) => set({ accepts_marketing: e.target.checked })} />

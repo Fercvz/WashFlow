@@ -1,6 +1,7 @@
 import type { VehicleCard } from '@/api/client'
 import type { DamageMark } from '@/features/orders/CarDiagram'
 import { isValidPlate } from '@/lib/plate'
+import type { Gender } from '@/shared/ui/ChoicePills'
 
 export type PhotoDraft = { blob: Blob; preview: string; angle: string; fileName: string; isVideo: boolean }
 
@@ -16,6 +17,7 @@ export type Draft = {
     cpf: string
     birth_date: string
     accepts_marketing: boolean
+    gender?: Gender
   }
   services: string[]
   products: Record<string, number>

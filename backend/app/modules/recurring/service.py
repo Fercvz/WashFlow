@@ -181,6 +181,14 @@ def subscription_out(db: Session, sub: Subscription) -> SubscriptionOut:
 def create_subscription(
     db: Session, data: ClubSubscriptionIn, actor: str, user_id: uuid.UUID
 ) -> Subscription:
+    if data.pay_now_method:
+        if not data.idempotency_key:
+            raise DomainError("missing_key", "Falta a chave da operação. Tente de novo.")
+        done = repo.charge_by_key(db, data.idempotency_key)
+        if done is not None:  # mesmo toque reenviado
+            found = db.get(Subscription, done.subscription_id)
+            assert found is not None
+            return found
     plan = db.get(SubscriptionPlan, data.plan_id)
     if plan is None or not plan.active:
         raise DomainError("invalid_plan", "Plano indisponível.")
@@ -223,6 +231,12 @@ def create_subscription(
         entity_id=sub.id,
         price_cents=price,
     )
+    if data.pay_now_method and data.idempotency_key:
+        today = datetime.now(_tz(db, sub.tenant_id)).date()
+        first = next((c for c in ensure_charges(db, sub, today) if c.paid_at is None), None)
+        if first is None:
+            raise DomainError("nothing_due", "A 1ª mensalidade só vence no início. Receba no dia.")
+        pay_charge(db, first.id, data.idempotency_key, data.pay_now_method, actor, user_id)
     return sub
 
 
@@ -675,6 +689,9 @@ def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) 
     s = loyalty_of(db)
     return BenefitsOut(
         subscription=subscription_out(db, sub) if sub else None,
+        subscriptions=[
+            subscription_out(db, x) for x in repo.active_subscriptions_of(db, customer_id)
+        ],
         packages=[p for p in packages_out(db, repo.packages_of(db, customer_id)) if p.balance > 0],
         loyalty=loyalty_card(db, customer_id),
         referral_code=referral_code(db, customer_id) if s.referral_discount_cents > 0 else None,
@@ -682,6 +699,23 @@ def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) 
             ReferralRewardOut.model_validate(r) for r in repo.open_rewards(db, customer_id)
         ],
     )
+
+
+# ---- Catálogo: serviço ou tipo excluído ------------------------------------------------
+
+
+def forget_service(db: Session, service_id: uuid.UUID) -> None:
+    """Antes de excluir um serviço: o prêmio da fidelidade precisa existir."""
+    if loyalty_of(db).reward_service_id == service_id:
+        raise DomainError(
+            "loyalty_reward",
+            "Este serviço é o prêmio da fidelidade. Troque o prêmio em Clube › Fidelidade antes.",
+        )
+    repo.drop_service(db, service_id)
+
+
+def forget_vehicle_type(db: Session, type_id: uuid.UUID) -> None:
+    repo.drop_vehicle_type(db, type_id)
 
 
 # ---- Promoções -------------------------------------------------------------------------
@@ -705,6 +739,8 @@ def promotion_out(p: Promotion) -> PromotionOut:
         ends=p.ends,
         percent=p.percent,
         active=p.active,
+        gender=p.gender,
+        vehicle_type_ids=list(p.vehicle_type_ids or []),
     )
 
 
@@ -725,19 +761,43 @@ def save_promotion(db: Session, data: PromotionIn, promo_id: uuid.UUID | None = 
     promo.ends = data.ends
     promo.percent = data.percent
     promo.active = data.active
+    promo.gender = data.gender
+    valid = {t.id for t in catalog.active_vehicle_types(db)}
+    if any(t not in valid for t in data.vehicle_type_ids):
+        raise DomainError("invalid_vehicle_type", "Tipo de veículo inválido.")
+    promo.vehicle_type_ids = list(dict.fromkeys(data.vehicle_type_ids))
     db.flush()
     return promo
 
 
 def promotion_discount(
-    db: Session, tenant_id: uuid.UUID, when: datetime, services_cents: int
+    db: Session,
+    tenant_id: uuid.UUID,
+    when: datetime,
+    services_cents: int,
+    customer_id: uuid.UUID | None = None,
+    vehicle_type_id: uuid.UUID | None = None,
 ) -> tuple[str, int] | None:
-    """Desconto automático no momento `when` (fuso do lava-rápido)."""
+    """Desconto automático no momento `when` (fuso do lava-rápido), para este cliente e
+    tipo de veículo."""
     promos = [
-        rules.Promo(str(p.id), p.name, p.weekdays, p.starts, p.ends, p.percent)
+        rules.Promo(
+            str(p.id),
+            p.name,
+            p.weekdays,
+            p.starts,
+            p.ends,
+            p.percent,
+            p.gender,
+            frozenset(str(t) for t in p.vehicle_type_ids or []),
+        )
         for p in repo.promotions(db, active_only=True)
     ]
-    best = rules.best_promotion(promos, when.astimezone(_tz(db, tenant_id)), services_cents)
+    customer = db.get(Customer, customer_id) if customer_id else None
+    who = rules.Audience(
+        customer.gender if customer else None, str(vehicle_type_id) if vehicle_type_id else None
+    )
+    best = rules.best_promotion(promos, when.astimezone(_tz(db, tenant_id)), services_cents, who)
     if best is None or best[1] <= 0:
         return None
     return f"{PROMO_PREFIX} {best[0].name}", best[1]

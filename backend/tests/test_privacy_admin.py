@@ -49,7 +49,7 @@ def test_export_has_all_customer_data(shop: Shop) -> None:
     assert data["lavagens"][0]["itens"][0]["descricao"] == "Lavagem completa"
 
 
-def test_erase_keeps_money_and_removes_person(shop: Shop) -> None:
+def test_delete_moves_numbers_to_deleted_customer(shop: Shop) -> None:
     tablet = login(shop.tablet_email)
     owner = login(shop.owner_email)
     order = _paid_order(tablet, shop)
@@ -62,24 +62,39 @@ def test_erase_keeps_money_and_removes_person(shop: Shop) -> None:
     res = owner.post(f"/api/customers/{cid}/erase", json={"confirm_name": "ana souza"})
     assert res.status_code == 200, res.text
 
-    detail = owner.get(f"/api/customers/{cid}").json()
-    assert detail["customer"]["name"] == "Cliente removido"
-    assert detail["customer"]["cpf"] == "" and detail["customer"]["email"] == ""
-    assert detail["stats"]["washes"] == 1  # o histórico fica
+    # O cliente some: ficha, busca e histórico dele.
+    assert owner.get(f"/api/customers/{cid}").status_code == 404
+    listed = owner.get("/api/customers").json()
+    assert [c["name"] for c in listed] == ["Cliente excluído"]
+    bucket = listed[0]
+    assert bucket["stats"]["washes"] == 1 and bucket["stats"]["total_spent_cents"] == 7000
+    # Os números ficam: faturamento igual, OS anônima no "Cliente excluído".
     assert owner.get("/api/dashboard").json()["revenue_today_cents"] == revenue
     shown = owner.get(f"/api/orders/{order['id']}").json()
-    assert shown["customer_name"] == "Cliente removido"
+    assert shown["customer_name"] == "Cliente excluído" and shown["plate"] is None
+    assert shown["customer_id"] == bucket["id"]
     # O link pessoal para de abrir e a placa não encontra mais o cadastro.
     path = link.split("/c/")[1]
     slug, _, token = path.split("/")
     assert TestClient(app).get(f"/api/public/{slug}/links/{token}").status_code == 404
     assert tablet.get("/api/vehicles/lookup", params={"plate": "ABC1234"}).json() == []
     # O carro volta: entra como cliente novo, sem misturar.
-    again = tablet.post("/api/orders", json=new_order_payload(shop)).json()
-    assert again["customer_id"] != cid
-    # Não dá para apagar de novo.
-    twice = owner.post(f"/api/customers/{cid}/erase", json={"confirm_name": "Cliente removido"})
+    again = _paid_order(tablet, shop)
+    assert again["customer_id"] not in (cid, bucket["id"])
+    # Um segundo cliente excluído vai para o mesmo registro.
+    gone = owner.post(
+        f"/api/customers/{again['customer_id']}/erase", json={"confirm_name": "Ana Souza"}
+    )
+    assert gone.status_code == 200, gone.text
+    listed = owner.get("/api/customers").json()
+    assert len(listed) == 1 and listed[0]["stats"]["washes"] == 2
+    # O registro dos excluídos não se edita nem se exclui.
+    twice = owner.post(
+        f"/api/customers/{bucket['id']}/erase", json={"confirm_name": "Cliente excluído"}
+    )
     assert twice.status_code in (400, 409, 422)
+    edit = owner.put(f"/api/customers/{bucket['id']}", json=CUSTOMER)
+    assert edit.status_code in (400, 409, 422)
 
 
 def test_erase_blocked_while_car_in_yard(shop: Shop) -> None:

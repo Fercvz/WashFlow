@@ -88,7 +88,7 @@ export function EntryWizard() {
       ? { ...base, vehicle_id: draft.card.vehicle.id }
       : {
           ...base,
-          customer: { ...draft.customer, whatsapp: draft.customer.whatsapp, birth_date: draft.customer.birth_date },
+          customer: { ...draft.customer, gender: draft.customer.gender || null },
           vehicle: {
             plate: draft.noPlate ? null : draft.plate,
             no_plate: draft.noPlate,

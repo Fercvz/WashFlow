@@ -15,6 +15,7 @@ class CustomerIn(Schema):
     cpf: str = Field(min_length=11, max_length=14)
     birth_date: date
     accepts_marketing: bool = False
+    gender: str | None = Field(default=None, pattern="^[FM]$")  # F, M ou não informado
 
 
 class VehicleIn(Schema):
@@ -59,6 +60,8 @@ class CustomerOut(Schema):
     accepts_marketing: bool
     created_at: datetime
     erased_at: datetime | None = None  # LGPD: dados pessoais apagados
+    gender: str | None = None
+    is_deleted_bucket: bool = False  # "Cliente excluído": histórico anônimo dos excluídos
 
 
 class CustomerStats(Schema):

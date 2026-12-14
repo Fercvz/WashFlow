@@ -49,6 +49,7 @@ def export_data(
         "gerado_em": _iso(datetime.now().astimezone()),
         "cliente": {
             "nome": c.name,
+            "sexo": {"F": "feminino", "M": "masculino"}.get(c.gender or ""),
             "whatsapp": c.whatsapp,
             "email": c.email,
             "cpf": c.cpf,
@@ -155,6 +156,25 @@ def export_data(
     return data
 
 
+def _bucket(db: Session, now: datetime) -> Customer:
+    """O "Cliente excluído" do lava-rápido (criado na primeira exclusão)."""
+    bucket = repo.deleted_bucket(db)
+    if bucket is None:
+        bucket = Customer(
+            name=rules.ERASED_NAME,
+            whatsapp="",
+            email="",
+            cpf="",
+            birth_date=rules.ERASED_BIRTH,
+            accepts_marketing=False,
+            erased_at=now,
+            is_deleted_bucket=True,
+        )
+        db.add(bucket)
+        db.flush()
+    return bucket
+
+
 def erase(
     db: Session,
     customer_id: uuid.UUID,
@@ -162,41 +182,34 @@ def erase(
     actor: str,
     user_id: uuid.UUID,
     now: datetime,
-) -> Customer:
-    """Apaga os dados pessoais. O histórico de dinheiro (OS, pagamentos, mensalidades) fica,
-    anônimo, porque o lava-rápido precisa dele para as contas e a contabilidade."""
+) -> None:
+    """Exclui o cliente: o cadastro, os carros e o histórico dele somem da lista. Os valores
+    (lavagens, pagamentos, mensalidades, pacotes) passam, anônimos, para o "Cliente excluído",
+    porque o faturamento e os números do lava-rápido precisam deles."""
     c = repo.customer_for_update(db, customer_id)
     if c is None:
         raise NotFound("Cliente")
+    rules.check_can_erase(c.is_deleted_bucket, *repo.blockers(db, c.id))
     rules.check_confirmation(confirm_name, c.name)
-    rules.check_can_erase(c.erased_at is not None, *repo.blockers(db, c.id))
+    bucket = _bucket(db, now)
     cars = repo.vehicles(db, c.id)
-    repo.anonymize_snapshots(db, c.id, [v.id for v in cars], rules.ERASED_NAME)
-    c.name = rules.ERASED_NAME
-    c.whatsapp = ""
-    c.email = ""
-    c.cpf = ""
-    c.birth_date = rules.ERASED_BIRTH
-    c.accepts_marketing = False
-    c.erased_at = now
+    car_ids = [v.id for v in cars]
+    repo.anonymize_snapshots(db, c.id, car_ids, rules.ERASED_NAME)
     # A placa sai do cadastro: se o carro voltar, entra como cliente novo.
     for v in cars:
         v.plate_key = None
         v.plate_display = None
         v.provisional_label = rules.ERASED_VEHICLE
-    for link in repo.links(db, c.id):
-        if link.revoked_at is None:
-            link.revoked_at = now
-            link.revoked_by = actor
-    repo.delete_referral_code(db, c.id)
-    # A auditoria guarda só que houve o pedido, nunca os dados apagados.
+    db.flush()
+    repo.move_history(db, c.id, car_ids, bucket.id, now)
+    db.delete(c)
+    # A auditoria guarda só que houve a exclusão, nunca os dados apagados.
     record(
         db,
         actor=actor,
         user_id=user_id,
         action="customer.erased",
         entity="customer",
-        entity_id=c.id,
+        entity_id=customer_id,
     )
     db.flush()
-    return c

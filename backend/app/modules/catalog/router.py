@@ -2,18 +2,20 @@
 Cadastro simples: as consultas ficam no próprio módulo (sem camada de repositório)."""
 
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record
 from app.core.errors import DomainError, NotFound
-from app.core.schemas import Schema
+from app.core.schemas import Ok, Schema
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import OPERATION_ROLES, Role
 from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType
+from app.modules.recurring import service as recurring
 
 router = APIRouter(prefix="/api", tags=["catalog"])
 
@@ -86,7 +88,7 @@ def _service_out(service: Service, prices: list[ServicePrice]) -> ServiceOut:
 
 
 def _set_prices(db: Session, service_id: uuid.UUID, prices: list[PriceIn]) -> None:
-    valid = set(db.scalars(select(VehicleType.id)))
+    valid = set(db.scalars(select(VehicleType.id).where(VehicleType.deleted_at.is_(None))))
     db.execute(delete(ServicePrice).where(ServicePrice.service_id == service_id))
     seen: set[uuid.UUID] = set()
     for p in prices:
@@ -105,18 +107,29 @@ def _set_prices(db: Session, service_id: uuid.UUID, prices: list[PriceIn]) -> No
 @router.get("/catalog", response_model=CatalogOut)
 def get_catalog(ctx: Ctx = Depends(require(*OPERATION_ROLES))) -> CatalogOut:
     db = ctx.db
-    services = list(db.scalars(select(Service).order_by(Service.sort_order, Service.name)))
+    services = list(
+        db.scalars(
+            select(Service)
+            .where(Service.deleted_at.is_(None))
+            .order_by(Service.sort_order, Service.name)
+        )
+    )
     prices = list(db.scalars(select(ServicePrice)))
     return CatalogOut(
         vehicle_types=[
             VehicleTypeOut.model_validate(v)
             for v in db.scalars(
-                select(VehicleType).order_by(VehicleType.sort_order, VehicleType.name)
+                select(VehicleType)
+                .where(VehicleType.deleted_at.is_(None))
+                .order_by(VehicleType.sort_order, VehicleType.name)
             )
         ],
         services=[_service_out(s, prices) for s in services],
         products=[
-            ProductOut.model_validate(p) for p in db.scalars(select(Product).order_by(Product.name))
+            ProductOut.model_validate(p)
+            for p in db.scalars(
+                select(Product).where(Product.deleted_at.is_(None)).order_by(Product.name)
+            )
         ],
     )
 
@@ -136,7 +149,7 @@ def update_vehicle_type(
     type_id: uuid.UUID, body: VehicleTypeIn, ctx: Ctx = Depends(require(Role.OWNER))
 ) -> VehicleType:
     vtype = ctx.db.get(VehicleType, type_id)
-    if vtype is None:
+    if vtype is None or vtype.deleted_at is not None:
         raise NotFound("Tipo de veículo")
     for k, v in body.model_dump().items():
         setattr(vtype, k, v)
@@ -161,7 +174,7 @@ def update_service(
     service_id: uuid.UUID, body: ServiceIn, ctx: Ctx = Depends(require(Role.OWNER))
 ) -> ServiceOut:
     service = ctx.db.get(Service, service_id)
-    if service is None:
+    if service is None or service.deleted_at is not None:
         raise NotFound("Serviço")
     for k, v in body.model_dump(exclude={"prices"}).items():
         setattr(service, k, v)
@@ -194,8 +207,66 @@ def update_product(
     product_id: uuid.UUID, body: ProductIn, ctx: Ctx = Depends(require(Role.OWNER))
 ) -> Product:
     product = ctx.db.get(Product, product_id)
-    if product is None:
+    if product is None or product.deleted_at is not None:
         raise NotFound("Produto")
     for k, v in body.model_dump().items():
         setattr(product, k, v)
     return product
+
+
+# ---- Excluir ---------------------------------------------------------------------------
+# Some das listas e da entrada; o histórico (OS, agendamentos, planos já vendidos) continua
+# apontando para o registro, por isso ele é marcado como excluído, não apagado.
+
+
+def _soft_delete(ctx: Ctx, row: Service | VehicleType | Product, entity: str) -> None:
+    row.active = False
+    row.deleted_at = datetime.now(UTC)
+    record(
+        ctx.db,
+        actor=ctx.me.name,
+        user_id=ctx.me.user_id,
+        action=f"{entity}.delete",
+        entity=entity,
+        entity_id=row.id,
+    )
+    ctx.db.flush()
+
+
+@router.delete("/services/{service_id}", response_model=Ok)
+def delete_service(service_id: uuid.UUID, ctx: Ctx = Depends(require(Role.OWNER))) -> Ok:
+    service = ctx.db.get(Service, service_id)
+    if service is None or service.deleted_at is not None:
+        raise NotFound("Serviço")
+    recurring.forget_service(ctx.db, service.id)
+    _soft_delete(ctx, service, "service")
+    return Ok()
+
+
+@router.delete("/vehicle-types/{type_id}", response_model=Ok)
+def delete_vehicle_type(type_id: uuid.UUID, ctx: Ctx = Depends(require(Role.OWNER))) -> Ok:
+    vtype = ctx.db.get(VehicleType, type_id)
+    if vtype is None or vtype.deleted_at is not None:
+        raise NotFound("Tipo de veículo")
+    left = ctx.db.scalar(
+        select(func.count(VehicleType.id)).where(
+            VehicleType.deleted_at.is_(None),
+            VehicleType.active.is_(True),
+            VehicleType.id != type_id,
+        )
+    )
+    if not left:
+        raise DomainError("last_vehicle_type", "Deixe pelo menos um tipo de veículo ativo.")
+    recurring.forget_vehicle_type(ctx.db, vtype.id)
+    ctx.db.execute(delete(ServicePrice).where(ServicePrice.vehicle_type_id == type_id))
+    _soft_delete(ctx, vtype, "vehicle_type")
+    return Ok()
+
+
+@router.delete("/products/{product_id}", response_model=Ok)
+def delete_product(product_id: uuid.UUID, ctx: Ctx = Depends(require(Role.OWNER))) -> Ok:
+    product = ctx.db.get(Product, product_id)
+    if product is None or product.deleted_at is not None:
+        raise NotFound("Produto")
+    _soft_delete(ctx, product, "product")
+    return Ok()

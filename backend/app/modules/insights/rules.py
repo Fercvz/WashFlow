@@ -102,6 +102,8 @@ class CustomerFacts:
     spent_cents: int
     last_visit: date | None
     birth_date: date | None
+    gender: str | None = None
+    vehicle_types: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,8 @@ class CampaignFilter:
     visited_to: date | None = None
     inactive_days: int | None = None  # sem visita há pelo menos X dias
     birthday_within_days: int | None = None  # aniversário nos próximos X dias (0 = hoje)
+    gender: str | None = None  # F ou M; vazio = todos
+    vehicle_type_ids: tuple[str, ...] = ()  # tem carro de um destes tipos; vazio = todos
 
 
 def days_until_birthday(birth: date, today: date) -> int:
@@ -128,6 +132,10 @@ def days_until_birthday(birth: date, today: date) -> int:
 
 
 def matches(f: CampaignFilter, c: CustomerFacts, today: date) -> bool:
+    if f.gender and c.gender != f.gender:
+        return False
+    if f.vehicle_type_ids and not c.vehicle_types.intersection(f.vehicle_type_ids):
+        return False
     if f.min_washes is not None and c.washes < f.min_washes:
         return False
     if f.min_spent_cents is not None and c.spent_cents < f.min_spent_cents:

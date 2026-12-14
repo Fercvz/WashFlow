@@ -29,7 +29,9 @@ from app.modules.tenants.models import Tenant
 
 
 def _filter(f: CampaignFilterIO) -> rules.CampaignFilter:
-    out = rules.CampaignFilter(**f.model_dump())
+    data = f.model_dump()
+    data["vehicle_type_ids"] = tuple(str(t) for t in f.vehicle_type_ids)
+    out = rules.CampaignFilter(**data)
     rules.check_filter(out)
     return out
 
@@ -40,10 +42,17 @@ def audience(db: Session, f: CampaignFilterIO, today: date, tz_name: str) -> lis
     flt = _filter(f)
     stats = customers.all_stats(db)
     out: list[AudienceMember] = []
-    for c in customers.marketing_customers(db):
+    people = customers.marketing_customers(db)
+    types: dict[uuid.UUID, set[str]] = defaultdict(set)
+    if flt.vehicle_type_ids:
+        for v in customers.vehicles_of(db, [c.id for c in people]):
+            types[v.customer_id].add(str(v.vehicle_type_id))
+    for c in people:
         washes, spent, last, _ = stats.get(c.id, (0, 0, None, 0))
         last_day = last.astimezone(tz).date() if last else None
-        facts = rules.CustomerFacts(washes, spent, last_day, c.birth_date)
+        facts = rules.CustomerFacts(
+            washes, spent, last_day, c.birth_date, c.gender, frozenset(types[c.id])
+        )
         if rules.matches(flt, facts, today):
             out.append(
                 AudienceMember(

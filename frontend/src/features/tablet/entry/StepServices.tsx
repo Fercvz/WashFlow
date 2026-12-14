@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { useState } from 'react'
-import { Check, ChevronDown, Lightbulb, Minus, Plus } from 'lucide-react'
+import { Check, ChevronDown, Gift, Lightbulb, Minus, Package, Plus, Repeat } from 'lucide-react'
 import type { Catalog, VehicleCard } from '@/api/client'
+import { useEntryBenefits } from '@/features/recurring/api'
 import { money } from '@/lib/format'
 import { isSingleChoice } from './draft'
 
@@ -28,6 +29,17 @@ export function StepServices({
     .sort((a, b) => a.sort_order - b.sort_order)
   const categories = [...new Set(offered.map((s) => s.category))]
   const suggested = new Map(card?.suggestions.map((s) => [s.service_id, s.days_since]) ?? [])
+  // Assinatura e pacote já na escolha dos serviços, para não descobrir só na hora de pagar.
+  const benefits = useEntryBenefits(card?.customer_id, card?.vehicle.id).data
+  const sub = benefits?.subscription && benefits.subscription.state !== 'cancelled' ? benefits.subscription : null
+  const today = new Date().toLocaleDateString('sv-SE')
+  const packs = (benefits?.packages ?? []).filter(
+    (p) => p.balance > 0 && p.vehicle_type_id === vehicleTypeId && (!p.expires_on || p.expires_on >= today),
+  )
+  const freeWash = benefits?.loyalty.enabled && benefits.loyalty.rewards_available > 0 ? benefits.loyalty : null
+  const coveredBy = new Map<string, string>()
+  for (const p of packs) coveredBy.set(p.service_id, 'No pacote')
+  for (const id of sub?.service_ids ?? []) coveredBy.set(id, 'Na assinatura')
   // Grupos recolhíveis: abre o primeiro e os que já têm serviço escolhido.
   const [open, setOpen] = useState<Set<string>>(
     () => new Set([...categories.slice(0, 1), ...offered.filter((s) => selected.includes(s.id)).map((s) => s.category)]),
@@ -42,6 +54,39 @@ export function StepServices({
 
   return (
     <div className="flex flex-col gap-3">
+      {(sub || packs.length > 0 || freeWash) && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-200" aria-label="Clube do cliente">
+          {sub && (
+            <p className="flex items-center gap-2.5 text-lg font-bold text-emerald-900">
+              <Repeat className="size-6 shrink-0 text-ready" />
+              <span className="min-w-0 flex-1">
+                Assinante · {sub.plan_name}
+                <span className="block text-sm font-semibold text-emerald-800">
+                  {sub.state === 'overdue'
+                    ? 'Mensalidade atrasada: cobre antes de usar'
+                    : sub.washes_per_cycle
+                      ? `Usou ${sub.used_in_cycle} de ${sub.washes_per_cycle} lavagens no mês`
+                      : 'Lavagens à vontade'}
+                </span>
+              </span>
+            </p>
+          )}
+          {packs.map((p) => (
+            <p key={p.id} className="flex items-center gap-2.5 text-lg font-bold text-emerald-900">
+              <Package className="size-6 shrink-0 text-ready" />
+              <span className="min-w-0 flex-1">
+                Pacote · {p.name}
+                <span className="block text-sm font-semibold text-emerald-800">Restam {p.balance} de {p.quantity}</span>
+              </span>
+            </p>
+          ))}
+          {freeWash && (
+            <p className="flex items-center gap-2.5 text-lg font-bold text-emerald-900">
+              <Gift className="size-6 shrink-0 text-ready" /> Tem lavagem grátis{freeWash.reward_name ? ` · ${freeWash.reward_name}` : ''}
+            </p>
+          )}
+        </div>
+      )}
       {categories.map((cat) => {
         const items = offered.filter((s) => s.category === cat)
         const count = items.filter((s) => selected.includes(s.id)).length
@@ -68,6 +113,7 @@ export function StepServices({
             {items.map((s) => {
                 const on = selected.includes(s.id)
                 const days = suggested.get(s.id)
+                const club = coveredBy.get(s.id)
                 return (
                   <button
                     key={s.id}
@@ -88,6 +134,9 @@ export function StepServices({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] leading-tight font-bold">{s.name}</span>
+                      {club && (
+                        <span className={clsx('text-xs font-bold', on ? 'text-emerald-200' : 'text-ready')}>{club}</span>
+                      )}
                       {days != null && (
                         <span className={clsx('flex items-center gap-1 text-xs font-semibold', on ? 'text-amber-200' : 'text-amber-700')}>
                           <Lightbulb className="size-3.5" /> última há {days} dias

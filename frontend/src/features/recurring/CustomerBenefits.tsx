@@ -81,7 +81,7 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
           </section>
         )}
       </Card>
-      <p className="text-sm text-muted">Na entrada do carro, a assinatura, o pacote e a lavagem grátis aparecem sozinhos na hora de pagar.</p>
+      <p className="text-sm text-muted">Na entrada do carro, a assinatura, o pacote e a lavagem grátis já aparecem na escolha dos serviços e na hora de pagar.</p>
       {sheet === 'package' && <SellPackageSheet customerId={customerId} vehicles={vehicles} onClose={() => setSheet(null)} />}
       {sheet === 'subscribe' && <SubscribeSheet vehicles={free} onClose={() => setSheet(null)} />}
       {receiving && <ReceiveSheet {...receiving} onClose={() => setReceiving(null)} />}
@@ -112,9 +112,10 @@ function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars
         <Badge tone={STATE[s.state][1]}>{STATE[s.state][0]}</Badge>
       </div>
       <p className="text-sm text-slate-600">
-        {money(s.price_cents)} por mês · vence todo dia {s.due_day}
-        {manyCars ? ` · ${s.vehicle_model}` : ''}
-        {s.washes_per_cycle ? ` · usou ${s.used_in_cycle} de ${s.washes_per_cycle} neste mês` : ` · usou ${s.used_in_cycle} neste mês`}
+        {money(s.price_cents)} por mês{manyCars ? ` · ${s.vehicle_model}` : ''}
+      </p>
+      <p className="text-sm font-semibold text-slate-700">
+        {s.washes_per_cycle ? `Usou ${s.used_in_cycle} de ${s.washes_per_cycle} lavagens neste mês` : `Usou ${s.used_in_cycle} lavagens neste mês`}
       </p>
       {due ? (
         <div className="flex flex-col gap-2 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">

@@ -70,6 +70,7 @@ class SubscriptionOut(Schema):
     cycle_start: date
     cycle_end: date
     charges: list[ChargeOut]
+    service_ids: list[uuid.UUID] = Field(default_factory=list)  # o que a assinatura cobre
 
 
 class ChargePayIn(Schema):

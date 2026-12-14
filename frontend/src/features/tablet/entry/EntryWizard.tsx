@@ -30,6 +30,10 @@ export function EntryWizard() {
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const key = useRef(newKey()) // a mesma chave em reenvios: nunca duas OS
   const set = useCallback((fn: (d: Draft) => Draft) => setDraft(fn), [])
+  // Cada tela da entrada abre no topo (fotos e vídeo primeiro, sem precisar rolar).
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [step])
   // "Chegou" no agendamento: a entrada já vem preenchida com o que o cliente informou.
   const [params] = useSearchParams()
   const appointmentId = params.get('agendamento')

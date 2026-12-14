@@ -181,6 +181,7 @@ def subscription_out(db: Session, sub: Subscription) -> SubscriptionOut:
         cycle_start=begin,
         cycle_end=end,
         charges=[ChargeOut.model_validate(c) for c in charges],
+        service_ids=repo.plan_services(db, plan.id),
     )
 
 

@@ -67,25 +67,17 @@ export function CustomerBenefits({ customerId, vehicles }: { customerId: string;
             </div>
           ))}
         </section>
-        {(b.loyalty.enabled || b.referral_code) && (
+        {b.loyalty.enabled && (
           <section className="flex flex-col gap-2 p-4">
             <h3 className="flex items-center gap-2 font-bold">
-              <Gift className="size-5 text-brand-600" /> Fidelidade e indicação
+              <Gift className="size-5 text-brand-600" /> Fidelidade
             </h3>
-            {b.loyalty.enabled && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  Cartela: {b.loyalty.stamps} de {b.loyalty.required}
-                </span>
-                {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
-              </div>
-            )}
-            {b.referral_code && (
-              <p className="text-sm">
-                Código de indicação: <span className="font-mono font-bold tracking-wider">{b.referral_code}</span>
-                {b.referral_rewards.length > 0 && ` · ${b.referral_rewards.length} desconto(s) para usar`}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                Cartela: {b.loyalty.stamps} de {b.loyalty.required}
+              </span>
+              {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+            </div>
           </section>
         )}
       </Card>

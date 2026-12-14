@@ -27,21 +27,34 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       aria-checked={on}
       onClick={onClick}
       className={clsx(
-        'flex h-12 items-center gap-1.5 rounded-xl px-4 text-[15px] font-semibold transition active:scale-[0.98]',
+        'flex min-h-12 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-[15px] leading-tight font-semibold transition active:scale-[0.98]',
         on ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
       )}
     >
-      {on && <Check className="size-4" strokeWidth={3} />}
-      {children}
+      {on && <Check className="size-4 shrink-0" strokeWidth={3} />}
+      <span className="min-w-0">{children}</span>
     </button>
   )
 }
 
-function Group<T>({ title, options, value, onChange }: { title: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+function Group<T>({
+  title,
+  options,
+  value,
+  onChange,
+  cols = 2,
+}: {
+  title: string
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (v: T) => void
+  /** Colunas no celular: 3 para opções curtas, 2 para frases. */
+  cols?: 2 | 3
+}) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2 py-5 first:pt-0 last:pb-0">
       <h3 className="text-sm font-bold tracking-wide text-slate-500 uppercase">{title}</h3>
-      <div role="radiogroup" aria-label={title} className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={title} className={clsx('grid gap-2', cols === 3 ? 'grid-cols-3' : 'grid-cols-2', 'sm:grid-cols-3')}>
         {options.map((o) => (
           <Pill key={String(o.value)} on={o.value === value} onClick={() => onChange(o.value)}>
             {o.label}
@@ -98,8 +111,7 @@ export function FilterSheet({
         </div>
       }
     >
-      <div className="flex flex-col gap-6">
-        <Group title="Ordenar por" options={manager ? SORT_OPTIONS : SORT_OPTIONS.filter((o) => o.value !== 'debt')} value={draft.sort} onChange={(sort) => set({ sort })} />
+      <div className="flex flex-col divide-y divide-line">
         {all && <Group title="Clube" options={CLUB_OPTIONS} value={draft.club} onChange={(club) => set({ club })} />}
         {all && names.plans.length > 0 && (
           <Group
@@ -120,6 +132,7 @@ export function FilterSheet({
         {names.loyalty && (
           <Group
             title="Fidelidade: faltam para a grátis"
+            cols={3}
             options={[{ value: null as number | null, label: 'Tanto faz' }, ...MISSING_OPTIONS.map((n) => ({ value: n as number | null, label: n === 1 ? 'Só 1' : `Até ${n}` }))]}
             value={draft.loyaltyMissingMax}
             onChange={(loyaltyMissingMax) => set({ loyaltyMissingMax })}
@@ -134,12 +147,14 @@ export function FilterSheet({
           ]}
           value={draft.debt}
           onChange={(debt) => set({ debt })}
+          cols={3}
         />}
         <Group
-          title="Última visita"
-          options={[{ value: null as number | null, label: 'Tanto faz' }, ...AWAY_OPTIONS.map((n) => ({ value: n as number | null, label: `Sem vir há +${n} dias` }))]}
+          title="Sem vir há"
+          options={[{ value: null as number | null, label: 'Tanto faz' }, ...AWAY_OPTIONS.map((n) => ({ value: n as number | null, label: `+${n} dias` }))]}
           value={draft.awayDays}
           onChange={(awayDays) => set({ awayDays })}
+          cols={3}
         />
         <Group
           title="Sexo"
@@ -150,7 +165,9 @@ export function FilterSheet({
           ]}
           value={draft.gender}
           onChange={(gender) => set({ gender })}
+          cols={3}
         />
+        <Group title="Ordenar a lista" options={manager ? SORT_OPTIONS : SORT_OPTIONS.filter((o) => o.value !== 'debt')} value={draft.sort} onChange={(sort) => set({ sort })} />
       </div>
     </Sheet>
   )

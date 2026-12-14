@@ -94,15 +94,15 @@ function CustomerCardRow({ c, showDebt }: { c: CustomerRow; showDebt: boolean })
   return (
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="min-w-0 truncate font-bold">{c.name}</p>
-          <ClubIcons row={c} />
-          {showDebt && debtOf(c) > 0 && <Badge tone="receivable" className="ml-auto shrink-0">deve {money(debtOf(c))}</Badge>}
-        </div>
+        <p className="font-bold break-words">{c.name}</p>
         <p className="text-sm text-muted">
           {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · {money(c.stats.total_spent_cents)}
         </p>
         {c.stats.last_visit && <p className="text-sm text-muted">Última visita: {dateBR(c.stats.last_visit)}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+          <ClubIcons row={c} />
+          {showDebt && debtOf(c) > 0 && <Badge tone="receivable" className="shrink-0">deve {money(debtOf(c))}</Badge>}
+        </div>
       </div>
     </div>
   )

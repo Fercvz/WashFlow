@@ -1,18 +1,20 @@
 import clsx from 'clsx'
 import { MessageCircle, Pencil, Plus, Users } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
 import { openWhatsApp, useCatalog } from '@/features/orders/api'
 import { WEEKDAYS } from '@/features/scheduling/api'
-import { centsToInput, dateBR, money, parseMoney } from '@/lib/format'
+import { centsToInput, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { CheckList } from '@/shared/ui/CheckList'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
+import { CampaignsTab } from './CampaignsTab'
+import { clubPeopleHref } from './ClubPeoplePage'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { CLUB_TABS } from '@/features/panel/nav'
@@ -38,6 +40,7 @@ export function ClubPage() {
   const { data: me } = useMe()
   const owner = isOwner(me)
   const [tab] = usePageTab(CLUB_TABS)
+  const [params] = useSearchParams()
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
       <PageHeader title="Clube" tabs={CLUB_TABS} current={tab} />
@@ -47,6 +50,7 @@ export function ClubPage() {
         {tab === 'loyalty' && <LoyaltyTab part="loyalty" canEdit={owner} />}
         {tab === 'referral' && <LoyaltyTab part="referral" canEdit={owner} />}
         {tab === 'promos' && <PromotionsTab canEdit={owner} />}
+        {tab === 'campaigns' && owner && <CampaignsTab inactiveDays={Number(params.get('inativos')) || null} />}
       </div>
     </div>
   )
@@ -57,7 +61,7 @@ export function ClubPage() {
 function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
   const subs = useSubscriptions()
   const plans = usePlans()
-  const overdue = useOverdue()
+  const overdue = useOverdue(canEdit)
   const actions = useRecurringActions()
   const toast = useToast()
   const [plan, setPlan] = useState<Plan | 'new' | null>(null)
@@ -136,17 +140,8 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
             detail={`${p.washes_per_cycle ? `${p.washes_per_cycle} lavagens por mês` : 'Lavagens à vontade'}${p.active ? '' : ' · fora de venda'}`}
             count={people.length}
             onEdit={canEdit ? () => setPlan(p) : undefined}
-            empty="Ninguém assinou ainda. Venda pela ficha do cliente."
-          >
-            {people.map((s) => (
-              <Person key={s.id} id={s.customer_id} name={s.customer_name}>
-                <Badge tone={s.state === 'ok' ? 'ready' : 'receivable'}>{s.state === 'ok' ? 'Em dia' : 'Atrasada'}</Badge>
-                <span className="text-sm text-muted">
-                  {s.washes_per_cycle ? `${s.used_in_cycle} de ${s.washes_per_cycle} no mês` : `${s.used_in_cycle} no mês`} · {money(s.price_cents)}
-                </span>
-              </Person>
-            ))}
-          </Group>
+            to={clubPeopleHref('assinatura', p.id)}
+          />
         )
       })}
       {canEdit && (
@@ -167,27 +162,24 @@ function Group({
   count,
   muted,
   onEdit,
-  empty,
-  children,
+  to,
 }: {
   title: string
   detail: string
   count: number
   muted?: boolean
   onEdit?: () => void
-  empty: string
-  children: ReactNode
+  /** Tela inteira com as pessoas, filtros e mensagens. */
+  to: string
 }) {
-  const [open, setOpen] = useState(false)
   return (
     <Card className={clsx('flex items-center gap-3 px-4 py-3', muted && 'opacity-60')}>
       <div className="min-w-0 flex-1">
         <p className="truncate text-lg font-bold">{title}</p>
         <p className="text-sm text-muted">{detail}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
+      <Link
+        to={to}
         aria-label={`Ver quem está em ${title}: ${count}`}
         title="Ver as pessoas"
         className={clsx(
@@ -196,25 +188,13 @@ function Group({
         )}
       >
         <Users className="size-5" /> {count}
-      </button>
+      </Link>
       {onEdit && (
         <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50">
           <Pencil className="size-5" />
         </button>
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title={`${title} · ${count} ${count === 1 ? 'pessoa' : 'pessoas'}`}>
-        <div className="-mx-6 -mt-5 divide-y divide-line">{count === 0 ? <p className="px-6 py-3 text-muted">{empty}</p> : children}</div>
-      </Sheet>
     </Card>
-  )
-}
-
-function Person({ id, name, children }: { id: string; name: string; children?: ReactNode }) {
-  return (
-    <Link to={`/painel/clientes/${id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-6 py-3 hover:bg-slate-50 active:bg-slate-100">
-      <span className="font-semibold">{name}</span>
-      {children}
-    </Link>
   )
 }
 
@@ -244,18 +224,8 @@ function PackagesTab({ canEdit }: { canEdit: boolean }) {
             detail={`${p.quantity} lavagens · ${typeName(p.vehicle_type_id)} · ${money(p.price_cents)}${p.active ? '' : ' · fora de venda'}`}
             count={people.length}
             onEdit={canEdit ? () => setPkg(p) : undefined}
-            empty="Ninguém com este pacote. Venda pela ficha do cliente."
-          >
-            {people.map((h) => (
-              <Person key={h.id} id={h.customer_id} name={h.customer_name}>
-                <span className="text-sm text-muted">
-                  restam {h.balance} de {h.quantity}
-                  {h.expires_on ? ` · vale até ${dateBR(h.expires_on)}` : ''}
-                </span>
-                {h.expired && <Badge tone="danger">Vencido</Badge>}
-              </Person>
-            ))}
-          </Group>
+            to={clubPeopleHref('pacote', p.id)}
+          />
         )
       })}
       {canEdit && (
@@ -448,22 +418,10 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
   )
 }
 
-/** Quem está na cartela, de quem está mais perto do prêmio para o mais longe. */
+/** Quem está na cartela: abre a tela inteira com as pessoas. */
 function LoyaltyMembers({ required }: { required: number }) {
   const members = useLoyaltyMembers()
-  const list = members.data ?? []
-  return (
-    <Group title="Na cartela" detail={`${required} lavagens pagas dão uma grátis`} count={list.length} empty="Ninguém com carimbo ainda. Cada lavagem paga de um serviço que conta vira um carimbo.">
-      {list.map((m) => (
-        <Person key={m.customer_id} id={m.customer_id} name={m.customer_name}>
-          <span className="text-sm text-muted">
-            {m.stamps % required} de {required}
-          </span>
-          {m.rewards_available > 0 && <Badge tone="ready">{m.rewards_available === 1 ? 'Lavagem grátis disponível' : `${m.rewards_available} lavagens grátis`}</Badge>}
-        </Person>
-      ))}
-    </Group>
-  )
+  return <Group title="Na cartela" detail={`${required} lavagens pagas dão uma grátis`} count={(members.data ?? []).length} to={clubPeopleHref('fidelidade')} />
 }
 
 // ---- Promoções -------------------------------------------------------------------------

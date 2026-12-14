@@ -25,7 +25,6 @@ export function AudiencePicker({ value, onChange }: { value: AudienceValue; onCh
         selected={ids}
         onToggle={(id) => onChange({ ...value, vehicle_type_ids: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] })}
       />
-      {value.gender && <p className="text-sm text-muted">Vale só para quem tem o sexo marcado no cadastro.</p>}
     </div>
   )
 }

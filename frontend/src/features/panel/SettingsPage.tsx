@@ -7,8 +7,10 @@ import { isOwner, useMe } from '@/features/auth/useMe'
 import { keys, useCatalog, useEmployees } from '@/features/orders/api'
 import { centsToInput, money, parseMoney, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, Field, PageLoader, TextArea } from '@/shared/ui/primitives'
+import { Badge, Card, Field, PageLoader } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
+import { MessageEditor } from '@/shared/ui/MessageEditor'
+import { Collapsible } from '@/shared/ui/Collapsible'
 import { useToast } from '@/shared/ui/Toast'
 import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
@@ -342,39 +344,27 @@ function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, rem
 
 function MessagesTab() {
   const templates = useQuery({ queryKey: ['templates'], queryFn: () => unwrap(api.GET('/api/message-templates')) })
+  const { data: me } = useMe()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const save = useSave(
     ({ key, body }: { key: string; body: string }) => unwrap(api.PUT('/api/message-templates/{key}', { params: { path: { key } }, body: { body } })),
     ['templates'],
   )
   if (!templates.data) return <PageLoader />
-  // Todos os campos de todos os avisos, numa lista só (o dono monta a mensagem como quiser).
-  const fields = [...new Set(templates.data.flatMap((t) => t.placeholders))]
   return (
     <div className="flex flex-col gap-4">
-      <Card className="p-4 sm:p-5">
-        <p className="font-semibold">Campos que você pode usar nas mensagens</p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {fields.map((f) => (
-            <code key={f} className="rounded-lg bg-brand-50 px-2 py-1 text-sm font-semibold text-brand-800">{`{${f}}`}</code>
-          ))}
-        </div>
-        <p className="mt-3 text-sm text-muted">
-          Escreva o campo entre chaves e ele vira o dado do cliente. Se o campo não existir naquele aviso (ex.: {'{placa}'} no
-          lembrete de retorno) ou estiver vazio, a linha dele não aparece na mensagem.
-        </p>
-      </Card>
       {templates.data.map((t) => {
         const body = drafts[t.key] ?? t.body
         return (
-          <Card key={t.key} className="p-4 sm:p-6">
-            <h3 className="text-lg font-bold">{t.label}</h3>
-            <TextArea label="" className="mt-3" rows={5} value={body} onChange={(e) => setDrafts({ ...drafts, [t.key]: e.target.value })} />
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
-              <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
-            </div>
-          </Card>
+          <Collapsible key={t.key} id={`mensagem.${t.key}`} title={t.label} defaultOpen={false}>
+            <Card className="p-4 sm:p-6">
+              <MessageEditor value={body} onChange={(v) => setDrafts({ ...drafts, [t.key]: v })} fields={t.fields} shopName={me?.tenant.name} />
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
+                <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
+              </div>
+            </Card>
+          </Collapsible>
         )
       })}
     </div>

@@ -8,17 +8,13 @@ export const AGENDA_TABS = [
   { key: 'rules', slug: 'regras', label: 'Regras' },
 ] as const satisfies readonly SubTab[]
 
-export const INSIGHTS_TABS = [
-  { key: 'numbers', slug: 'indicadores', label: 'Indicadores' },
-  { key: 'campaigns', slug: 'campanhas', label: 'Campanhas' },
-] as const satisfies readonly SubTab[]
-
 export const CLUB_TABS = [
   { key: 'subs', slug: 'assinaturas', label: 'Assinaturas' },
   { key: 'packages', slug: 'pacotes', label: 'Pacotes' },
   { key: 'loyalty', slug: 'fidelidade', label: 'Fidelidade' },
   { key: 'referral', slug: 'indicacao', label: 'Indicação' },
   { key: 'promos', slug: 'promocoes', label: 'Promoções' },
+  { key: 'campaigns', slug: 'campanhas', label: 'Campanhas', ownerOnly: true },
 ] as const satisfies readonly SubTab[]
 
 export const SETTINGS_TABS = [
@@ -46,7 +42,7 @@ export const NAV: NavSection[] = [
   { to: '/painel/ordens', label: 'Ordens', icon: ClipboardList },
   { to: '/painel/clientes', label: 'Clientes', icon: Users },
   { to: '/painel/clube', label: 'Clube', icon: Crown, tabs: CLUB_TABS },
-  { to: '/painel/numeros', label: 'Números', icon: BarChart3, ownerOnly: true, tabs: INSIGHTS_TABS },
+  { to: '/painel/numeros', label: 'Indicadores', icon: BarChart3, ownerOnly: true },
   { to: '/painel/ajustes', label: 'Ajustes', icon: Settings, tabs: SETTINGS_TABS },
 ]
 

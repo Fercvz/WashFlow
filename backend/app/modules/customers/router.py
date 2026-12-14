@@ -13,6 +13,7 @@ from app.modules.customers.schemas import (
     CustomerIn,
     CustomerListItem,
     CustomerOut,
+    SpendingOut,
     VehicleCard,
     VehicleIn,
     VehicleOut,
@@ -37,7 +38,7 @@ def list_customers(
     offset: int = Query(default=0, ge=0),
     ctx: Ctx = Depends(require(*STAFF_ROLES)),
 ) -> list[CustomerListItem]:
-    return service.list_customers(ctx.db, q, limit, offset)
+    return service.list_customers(ctx.db, ctx.tenant_id, q, limit, offset)
 
 
 @router.post("/customers", response_model=CustomerOut, status_code=201)
@@ -59,7 +60,15 @@ def create_customer(body: CustomerIn, ctx: Ctx = Depends(require(*STAFF_ROLES)))
 def get_customer(
     customer_id: uuid.UUID, ctx: Ctx = Depends(require(*STAFF_ROLES))
 ) -> CustomerDetail:
-    return service.detail(ctx.db, customer_id)
+    return service.detail(ctx.db, ctx.tenant_id, customer_id)
+
+
+@router.get("/customers/{customer_id}/spending", response_model=SpendingOut)
+def customer_spending(
+    customer_id: uuid.UUID, ctx: Ctx = Depends(require(*STAFF_ROLES))
+) -> SpendingOut:
+    """Em que o cliente gastou (abre ao tocar no gasto total)."""
+    return service.spending(ctx.db, customer_id)
 
 
 @router.put("/customers/{customer_id}", response_model=CustomerOut)

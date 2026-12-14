@@ -390,3 +390,68 @@ def stamps_by_customer(db: Session, now: datetime) -> dict[uuid.UUID, int]:
         .group_by(LoyaltyEntry.customer_id)
     ).all()
     return {r[0]: int(r[1]) for r in rows}
+
+
+# ---- Gasto do cliente no clube (mensalidades pagas e pacotes comprados) ----------------
+
+
+def club_spent(db: Session, customer_ids: list[uuid.UUID] | None = None) -> dict[uuid.UUID, int]:
+    """Mensalidades pagas e pacotes comprados, por cliente (entram no gasto total)."""
+    charges = (
+        select(Subscription.customer_id, func.sum(SubscriptionCharge.amount_cents))
+        .join(Subscription, Subscription.id == SubscriptionCharge.subscription_id)
+        .where(SubscriptionCharge.paid_at.is_not(None), SubscriptionCharge.voided_at.is_(None))
+        .group_by(Subscription.customer_id)
+    )
+    packages = (
+        select(CustomerPackage.customer_id, func.sum(CustomerPackage.price_cents))
+        .where(CustomerPackage.voided_at.is_(None))
+        .group_by(CustomerPackage.customer_id)
+    )
+    if customer_ids is not None:
+        if not customer_ids:
+            return {}
+        charges = charges.where(Subscription.customer_id.in_(customer_ids))
+        packages = packages.where(CustomerPackage.customer_id.in_(customer_ids))
+    out: dict[uuid.UUID, int] = {}
+    for cid, cents in [*db.execute(charges).all(), *db.execute(packages).all()]:
+        out[cid] = out.get(cid, 0) + int(cents or 0)
+    return out
+
+
+def paid_charges_of(db: Session, customer_id: uuid.UUID) -> list[tuple[SubscriptionCharge, str]]:
+    """Mensalidades pagas do cliente, com o nome da assinatura."""
+    rows = db.execute(
+        select(SubscriptionCharge, SubscriptionPlan.name)
+        .join(Subscription, Subscription.id == SubscriptionCharge.subscription_id)
+        .join(SubscriptionPlan, SubscriptionPlan.id == Subscription.plan_id)
+        .where(
+            Subscription.customer_id == customer_id,
+            SubscriptionCharge.paid_at.is_not(None),
+            SubscriptionCharge.voided_at.is_(None),
+        )
+    ).all()
+    return [(r[0], r[1]) for r in rows]
+
+
+def subscription_total_uses(db: Session, subscription_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Lavagens feitas com cada assinatura, desde o começo."""
+    if not subscription_ids:
+        return {}
+    rows = db.execute(
+        select(Payment.subscription_id, func.count(Payment.id))
+        .where(Payment.subscription_id.in_(subscription_ids), Payment.voided_at.is_(None))
+        .group_by(Payment.subscription_id)
+    ).all()
+    return {r[0]: int(r[1]) for r in rows if r[0] is not None}
+
+
+def last_package_use(db: Session, package_ids: list[uuid.UUID]) -> dict[uuid.UUID, datetime]:
+    if not package_ids:
+        return {}
+    rows = db.execute(
+        select(Payment.customer_package_id, func.max(Payment.created_at))
+        .where(Payment.customer_package_id.in_(package_ids), Payment.voided_at.is_(None))
+        .group_by(Payment.customer_package_id)
+    ).all()
+    return {r[0]: r[1] for r in rows if r[0] is not None}

@@ -17,19 +17,30 @@ from app.modules.customers.schemas import (
     CustomerOut,
     CustomerStats,
     OrderSummary,
+    SpendingItem,
+    SpendingOut,
     Suggestion,
     VehicleCard,
     VehicleIn,
     VehicleOut,
     VehicleUpdate,
 )
+from app.modules.messaging.rules import format_brl
+from app.modules.recurring import repository as recurring_repo
+from app.modules.recurring import service as recurring
+from app.modules.service_orders.models import PaymentMethod
 
 
-def _stats(row: tuple[int, int, datetime | None, int] | None) -> CustomerStats:
-    if row is None:
-        return CustomerStats(washes=0, total_spent_cents=0, last_visit=None, receivable_cents=0)
+def _stats(
+    row: tuple[int, int, datetime | None, int] | None, club_spent: int = 0, overdue: int = 0
+) -> CustomerStats:
+    washes, spent, last, receivable = row or (0, 0, None, 0)
     return CustomerStats(
-        washes=row[0], total_spent_cents=row[1], last_visit=row[2], receivable_cents=row[3]
+        washes=washes,
+        total_spent_cents=spent + club_spent,
+        last_visit=last,
+        receivable_cents=receivable,
+        overdue_cents=overdue,
     )
 
 
@@ -164,10 +175,14 @@ def card(db: Session, vehicle: Vehicle) -> VehicleCard:
     )
 
 
-def list_customers(db: Session, q: str | None, limit: int, offset: int) -> list[CustomerListItem]:
+def list_customers(
+    db: Session, tenant_id: uuid.UUID, q: str | None, limit: int, offset: int
+) -> list[CustomerListItem]:
     customers = repo.search_customers(db, q, limit, offset)
     ids = [c.id for c in customers]
     stats = repo.stats_for(db, ids)
+    spent = recurring_repo.club_spent(db, ids)
+    club = recurring.club_summary(db, tenant_id, set(ids))
     vehicles: dict[uuid.UUID, list[str]] = {}
     for v in repo.vehicles_of(db, ids):
         vehicles.setdefault(v.customer_id, []).append(_vehicle_label(v))
@@ -177,21 +192,33 @@ def list_customers(db: Session, q: str | None, limit: int, offset: int) -> list[
             name=c.name,
             whatsapp=c.whatsapp,
             vehicles=vehicles.get(c.id, []),
-            stats=_stats(stats.get(c.id)),
+            stats=_stats(stats.get(c.id), spent.get(c.id, 0), club.get(c.id).overdue_cents),
             created_at=c.created_at,
+            accepts_marketing=c.accepts_marketing,
+            gender=c.gender,
+            club=club.get(c.id),
         )
         for c in customers
     ]
 
 
-def detail(db: Session, customer_id: uuid.UUID) -> CustomerDetail:
+def customer_stats(db: Session, tenant_id: uuid.UUID, customer_id: uuid.UUID) -> CustomerStats:
+    club = recurring.club_summary(db, tenant_id, {customer_id}).get(customer_id)
+    return _stats(
+        repo.stats_for(db, [customer_id]).get(customer_id),
+        recurring_repo.club_spent(db, [customer_id]).get(customer_id, 0),
+        club.overdue_cents,
+    )
+
+
+def detail(db: Session, tenant_id: uuid.UUID, customer_id: uuid.UUID) -> CustomerDetail:
     customer = db.get(Customer, customer_id)
     if customer is None:
         raise NotFound("Cliente")
     return CustomerDetail(
         customer=CustomerOut.model_validate(customer),
         vehicles=[VehicleOut.model_validate(v) for v in repo.vehicles_of(db, [customer.id])],
-        stats=_stats(repo.stats_for(db, [customer.id]).get(customer.id)),
+        stats=customer_stats(db, tenant_id, customer.id),
         orders=[
             OrderSummary(
                 id=o.id,
@@ -215,3 +242,69 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerIn) -> Cu
     check_editable(customer)
     apply_customer(customer, data)
     return customer
+
+
+_COVERED = {
+    PaymentMethod.SUBSCRIPTION: "Usou a assinatura",
+    PaymentMethod.PACKAGE: "Usou o pacote",
+    PaymentMethod.LOYALTY: "Lavagem grátis da fidelidade",
+}
+
+
+def spending(db: Session, customer_id: uuid.UUID) -> SpendingOut:
+    """Lavagens pagas, mensalidades e pacotes. A lavagem coberta aparece com valor zero:
+    o dinheiro entrou na mensalidade ou na compra do pacote."""
+    if db.get(Customer, customer_id) is None:
+        raise NotFound("Cliente")
+    orders = repo.paid_orders_of(db, customer_id)
+    names = repo.item_names(db, [o.id for o, _ in orders])
+    items: list[SpendingItem] = []
+    for order, payment in orders:
+        notes = [", ".join(names.get(order.id, []))]
+        if payment and payment.method in _COVERED:
+            notes.append(_COVERED[payment.method])
+        if order.discount_cents:
+            notes.append(f"{order.discount_by or 'Desconto'}: -{format_brl(order.discount_cents)}")
+        items.append(
+            SpendingItem(
+                when=order.created_at,
+                kind="wash",
+                title=f"Lavagem · {order.vehicle_model}",
+                detail=" · ".join(n for n in notes if n) or None,
+                amount_cents=payment.amount_cents if payment else order.total_cents,
+                order_id=order.id,
+            )
+        )
+    for charge, plan_name in recurring_repo.paid_charges_of(db, customer_id):
+        assert charge.paid_at is not None
+        items.append(
+            SpendingItem(
+                when=charge.paid_at,
+                kind="subscription",
+                title=f"Mensalidade · {plan_name}",
+                detail=f"Vencimento {charge.due_date.strftime('%d/%m/%Y')}",
+                amount_cents=charge.amount_cents,
+            )
+        )
+    for pkg in recurring_repo.packages_of(db, customer_id):
+        items.append(
+            SpendingItem(
+                when=pkg.created_at,
+                kind="package",
+                title=f"Pacote · {pkg.name}",
+                detail=f"{pkg.quantity} lavagens",
+                amount_cents=pkg.price_cents,
+            )
+        )
+    items.sort(key=lambda i: i.when, reverse=True)
+
+    def total(kind: str) -> int:
+        return sum(i.amount_cents for i in items if i.kind == kind)
+
+    return SpendingOut(
+        total_cents=sum(i.amount_cents for i in items),
+        washes_cents=total("wash"),
+        subscriptions_cents=total("subscription"),
+        packages_cents=total("package"),
+        items=items,
+    )

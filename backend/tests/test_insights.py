@@ -128,7 +128,7 @@ def test_only_owner_sees_indicators_and_creates_campaigns(shop: Shop) -> None:
         assert client.get("/api/insights").status_code == 403
         assert client.post("/api/campaigns/preview", json={}).status_code == 403
     assert login(shop.tablet_email).get("/api/insights/actions").status_code == 403
-    assert login(shop.attendant_email).get("/api/insights/actions").status_code == 200
+    assert login(shop.attendant_email).get("/api/insights/actions").status_code == 403
     assert login(shop.attendant_email).get("/api/campaigns").status_code == 200
 
 

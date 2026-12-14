@@ -11,6 +11,7 @@ import { SettingsPage } from '@/features/panel/SettingsPage'
 import { PortalPage } from '@/features/portal/PortalPage'
 import { AdminPage } from '@/features/admin/AdminPage'
 import { InsightsPage } from '@/features/insights/InsightsPage'
+import { ClubPeoplePage } from '@/features/recurring/ClubPeoplePage'
 import { ClubPage } from '@/features/recurring/ClubPage'
 import { AgendaPage } from '@/features/scheduling/AgendaPage'
 import { AppointmentPage } from '@/features/scheduling/AppointmentPage'
@@ -92,6 +93,7 @@ export function App() {
             <Route path="ordens" element={<OrdersPage />} />
             <Route path="os/:id" element={<OrderDetail backTo="/painel/ordens" />} />
             <Route path="clube" element={<ClubPage />} />
+            <Route path="clube/:kind/:id?" element={<ClubPeoplePage />} />
             <Route path="numeros" element={<InsightsPage />} />
             <Route path="clientes" element={<CustomersPage />} />
             <Route path="clientes/:id" element={<CustomerPage />} />

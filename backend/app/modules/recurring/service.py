@@ -14,7 +14,18 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.modules.catalog import repository as catalog
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.messaging import service as messaging
-from app.modules.messaging.rules import SUBSCRIPTION_DUE, format_brl
+from app.modules.messaging.rules import (
+    DEBT,
+    LOYALTY_PROGRESS,
+    OFFER_PACKAGES,
+    OFFER_SUBSCRIPTIONS,
+    PACKAGE_USE,
+    REWARD_READY,
+    SUBSCRIPTION_DUE,
+    SUBSCRIPTION_USE,
+    TEMPLATE_LABELS,
+    format_brl,
+)
 from app.modules.recurring import repository as repo
 from app.modules.recurring import rules
 from app.modules.recurring.models import (
@@ -35,6 +46,9 @@ from app.modules.recurring.rules import SubscriptionState, SubscriptionStatus
 from app.modules.recurring.schemas import (
     BenefitsOut,
     ChargeOut,
+    ClubFlags,
+    ClubPackage,
+    ClubSubscription,
     ClubSubscriptionIn,
     CustomerPackageOut,
     LoyaltyCard,
@@ -47,11 +61,14 @@ from app.modules.recurring.schemas import (
     PlanPriceIO,
     PromotionIn,
     PromotionOut,
+    ReadyMessage,
     ReferralRewardOut,
     SubscriptionOut,
     SubscriptionPlanIn,
     SubscriptionPlanOut,
 )
+from app.modules.scheduling import repository as scheduling
+from app.modules.scheduling.rules import shop_url
 from app.modules.service_orders import repository as orders_repo
 from app.modules.service_orders.models import ItemKind, PaymentMethod, ServiceOrder
 from app.modules.tenants.models import Tenant
@@ -853,3 +870,189 @@ def promotion_discount(
     if best is None or best[1] <= 0:
         return None
     return f"{PROMO_PREFIX} {best[0].name}", best[1]
+
+
+# ---- Clube de cada cliente: o que tem, o que deve e as mensagens prontas -----------------
+
+
+class ClubSummary:
+    """Clube de todos os clientes (ou de alguns), calculado de uma vez para listas e filtros."""
+
+    def __init__(self, flags: dict[uuid.UUID, ClubFlags], required: int | None) -> None:
+        self.flags = flags
+        self.required = required  # lavagens da cartela; vazio = fidelidade desligada
+
+    def get(self, customer_id: uuid.UUID) -> ClubFlags:
+        f = self.flags.get(customer_id)
+        if f is None:
+            f = ClubFlags(loyalty_missing=self.required)
+        return f
+
+
+def club_summary(
+    db: Session, tenant_id: uuid.UUID, customer_ids: set[uuid.UUID] | None = None
+) -> ClubSummary:
+    tz = _tz(db, tenant_id)
+    today = datetime.now(tz).date()
+    s = loyalty_of(db)
+    required = s.washes_required if s.enabled else None
+    flags: dict[uuid.UUID, ClubFlags] = {}
+
+    def of(cid: uuid.UUID) -> ClubFlags:
+        if cid not in flags:
+            flags[cid] = ClubFlags(loyalty_missing=required)
+        return flags[cid]
+
+    def wanted(cid: uuid.UUID) -> bool:
+        return customer_ids is None or cid in customer_ids
+
+    plans = {p.id: p for p in repo.plans(db)}
+    subs = [x for x in repo.subscriptions(db) if wanted(x.customer_id)]
+    total_uses = repo.subscription_total_uses(db, [x.id for x in subs])
+    for sub in subs:
+        charges = ensure_charges(db, sub, today)
+        state = _state(sub, charges, today)
+        begin, end = rules.cycle_bounds(sub.started_on, sub.due_day, today)
+        used = repo.subscription_uses(db, sub.id, _local_start(begin, tz), _local_start(end, tz))
+        plan = plans[sub.plan_id]
+        f = of(sub.customer_id)
+        f.subscriptions.append(
+            ClubSubscription(
+                subscription_id=sub.id,
+                plan_id=plan.id,
+                plan_name=plan.name,
+                state=state.value,
+                used_in_cycle=used,
+                washes_per_cycle=plan.washes_per_cycle,
+                uses=total_uses.get(sub.id, 0),
+                price_cents=sub.price_cents,
+            )
+        )
+        for c in charges:
+            if c.paid_at is None and c.voided_at is None and c.due_date < today:
+                f.overdue_cents += c.amount_cents
+                if f.overdue_since is None or c.due_date < f.overdue_since:
+                    f.overdue_since = c.due_date
+    packages = [p for p in repo.open_packages(db) if wanted(p.customer_id)]
+    uses = repo.package_uses(db, [p.id for p in packages])
+    for p in sorted(packages, key=lambda x: x.created_at):
+        used = uses.get(p.id, 0)
+        f = of(p.customer_id)
+        f.package_uses += used
+        if p.quantity - used > 0:
+            f.packages.append(
+                ClubPackage(
+                    package_id=p.id,
+                    package_plan_id=p.package_plan_id,
+                    name=p.name,
+                    quantity=p.quantity,
+                    balance=p.quantity - used,
+                    expires_on=p.expires_on,
+                    expired=bool(p.expires_on and p.expires_on < today),
+                )
+            )
+    if required:
+        for cid, n in repo.stamps_by_customer(db, _now()).items():
+            if wanted(cid):
+                f = of(cid)
+                f.stamps, f.loyalty_missing, f.rewards_available = rules.loyalty_progress(
+                    n, required
+                )
+    return ClubSummary(flags, required)
+
+
+def booking_url(db: Session, tenant: Tenant, base_url: str) -> str | None:
+    settings = scheduling.settings(db)
+    return shop_url(base_url, tenant.slug) if settings and settings.online_enabled else None
+
+
+def _offers(db: Session) -> tuple[str | None, str | None]:
+    """Assinaturas e pacotes à venda, uma linha por item, para as mensagens de oferta."""
+    subs: list[tuple[str, str]] = []
+    for plan in repo.plans(db):
+        prices = sorted(p.price_cents for p in repo.plan_prices(db, plan.id))
+        if plan.active and prices:
+            start = "a partir de " if prices[0] != prices[-1] else ""
+            subs.append((plan.name, f"{start}{format_brl(prices[0])}/mês"))
+    pkgs = []
+    for p in repo.package_plans(db):
+        if p.active:
+            vt = catalog.get_vehicle_type(db, p.vehicle_type_id)
+            pkgs.append((f"{p.name} ({vt.name})" if vt else p.name, format_brl(p.price_cents)))
+    return (rules.offer_lines(subs) or None), (rules.offer_lines(pkgs) or None)
+
+
+def club_values(
+    db: Session,
+    tenant: Tenant,
+    base_url: str,
+    customers: list[Customer],
+    receivable: dict[uuid.UUID, int],
+) -> dict[uuid.UUID, dict[str, str | None]]:
+    """Os dados de cada cliente que as mensagens do clube e das campanhas usam.
+    Campo sem valor (ex.: {restam} na assinatura sem limite) apaga a linha dele."""
+    summary = club_summary(db, tenant.id, {c.id for c in customers})
+    subs_offer, packages_offer = _offers(db)
+    s = loyalty_of(db)
+    reward = catalog.get_service(db, s.reward_service_id) if s.reward_service_id else None
+    book = booking_url(db, tenant, base_url)
+    out: dict[uuid.UUID, dict[str, str | None]] = {}
+    for c in customers:
+        f = summary.get(c.id)
+        sub = f.subscriptions[0] if f.subscriptions else None
+        pkg = f.packages[0] if f.packages else None
+        debt = f.overdue_cents + receivable.get(c.id, 0)
+        left = (
+            max(0, sub.washes_per_cycle - sub.used_in_cycle)
+            if sub and sub.washes_per_cycle
+            else None
+        )
+        out[c.id] = {
+            "nome": c.name.split()[0],
+            "lava-rápido": tenant.name,
+            "agendar": book,
+            "devendo": format_brl(debt) if debt > 0 else None,
+            "plano": sub.plan_name if sub else None,
+            "restam": rules.washes_text(left) if left else None,
+            "pacote": pkg.name if pkg else None,
+            "saldo": rules.washes_text(pkg.balance) if pkg else None,
+            "validade": pkg.expires_on.strftime("%d/%m/%Y") if pkg and pkg.expires_on else None,
+            "faltam": (
+                rules.washes_text(f.loyalty_missing)
+                if f.loyalty_missing and reward and not f.rewards_available
+                else None
+            ),
+            "prêmio": reward.name if reward and summary.required else None,
+            "assinaturas": subs_offer,
+            "pacotes": packages_offer,
+        }
+    return out
+
+
+def ready_messages(
+    db: Session, tenant: Tenant, base_url: str, customer: Customer, receivable_cents: int
+) -> list[ReadyMessage]:
+    """As mensagens que fazem sentido para este cliente agora, já com os dados dele."""
+    f = club_summary(db, tenant.id, {customer.id}).get(customer.id)
+    values = club_values(db, tenant, base_url, [customer], {customer.id: receivable_cents})[
+        customer.id
+    ]
+    keys: list[str] = []
+    if values["devendo"]:
+        keys.append(DEBT)
+    if f.subscriptions:
+        keys.append(SUBSCRIPTION_USE)
+    if f.packages:
+        keys.append(PACKAGE_USE)
+    if values["prêmio"]:
+        keys.append(REWARD_READY if f.rewards_available else LOYALTY_PROGRESS)
+    if customer.accepts_marketing:  # oferta só para quem aceitou promoções
+        if not f.subscriptions and values["assinaturas"]:
+            keys.append(OFFER_SUBSCRIPTIONS)
+        if not f.packages and values["pacotes"]:
+            keys.append(OFFER_PACKAGES)
+    out = []
+    for key in keys:
+        text, url = messaging.whatsapp_message(db, key, customer.whatsapp, values)
+        out.append(ReadyMessage(key=key, label=TEMPLATE_LABELS[key], text=text, whatsapp_url=url))
+    return out

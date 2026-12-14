@@ -30,7 +30,9 @@ export const rkeys = {
 
 export const usePlans = () => useQuery({ queryKey: rkeys.plans, queryFn: () => unwrap(api.GET('/api/subscription-plans')) })
 export const useSubscriptions = () => useQuery({ queryKey: rkeys.subscriptions, queryFn: () => unwrap(api.GET('/api/subscriptions')) })
-export const useOverdue = () => useQuery({ queryKey: rkeys.overdue, queryFn: () => unwrap(api.GET('/api/subscription-charges/overdue')) })
+/** Mensalidades vencidas: gestão, só o dono busca. */
+export const useOverdue = (enabled = true) =>
+  useQuery({ queryKey: rkeys.overdue, enabled, queryFn: () => unwrap(api.GET('/api/subscription-charges/overdue')) })
 export const usePackagePlans = () => useQuery({ queryKey: rkeys.packagePlans, queryFn: () => unwrap(api.GET('/api/package-plans')) })
 export const useLoyalty = () => useQuery({ queryKey: rkeys.loyalty, queryFn: () => unwrap(api.GET('/api/loyalty/settings')) })
 export const usePromotions = () => useQuery({ queryKey: rkeys.promotions, queryFn: () => unwrap(api.GET('/api/promotions')) })
@@ -97,3 +99,33 @@ export function useRecurringActions() {
       unwrap(api.GET('/api/subscription-charges/{charge_id}/message', { params: { path: { charge_id: id } } })),
   }
 }
+
+export type ReadyMessage = S['ReadyMessage']
+export type Template = S['TemplateOut']
+
+/** Campos que as mensagens do clube e das campanhas podem usar. */
+export const useClubFields = () =>
+  useQuery({ queryKey: ['templates', 'club-fields'], queryFn: () => unwrap(api.GET('/api/message-templates/club-fields')), staleTime: Infinity })
+
+export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => unwrap(api.GET('/api/message-templates')) })
+
+/** Cobrança, lembretes e ofertas já com os dados deste cliente. */
+export const useClubMessages = (customerId: string) =>
+  useQuery({
+    queryKey: ['recurring', 'messages', customerId],
+    queryFn: () => unwrap(api.GET('/api/customers/{customer_id}/club-messages', { params: { path: { customer_id: customerId } } })),
+  })
+
+export const useSpending = (customerId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['customer', customerId, 'spending'],
+    enabled,
+    queryFn: () => unwrap(api.GET('/api/customers/{customer_id}/spending', { params: { path: { customer_id: customerId } } })),
+  })
+
+/** Todos os clientes com o clube de cada um (lista de clientes e listas do Clube). */
+export const useClubCustomers = () =>
+  useQuery({
+    queryKey: ['customers', 'table'],
+    queryFn: () => unwrap(api.GET('/api/customers', { params: { query: { limit: 1000 } } })),
+  })

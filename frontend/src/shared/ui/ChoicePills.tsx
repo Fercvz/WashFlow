@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 
 export type Choice<T extends string> = { value: T; label: string }
 
-/** Escolha de uma opção entre poucas, lado a lado, com a bolinha de marcar. */
+/** Escolha de uma opção entre poucas: botões lado a lado, o escolhido fica azul cheio. */
 export function ChoicePills<T extends string>({
   label,
   options,
@@ -32,14 +32,12 @@ export function ChoicePills<T extends string>({
               aria-checked={on}
               onClick={() => onChange(o.value)}
               className={clsx(
-                'flex h-14 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition',
-                on ? 'bg-brand-50 text-brand-800 ring-2 ring-brand-500' : 'bg-white text-slate-700 ring-1 ring-line',
+                'flex h-14 min-w-0 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition active:scale-[0.98]',
+                on ? 'bg-brand-600 text-white shadow-[0_6px_16px_-8px_rgb(27_89_237/0.7)]' : 'bg-white text-slate-700 ring-1 ring-line hover:bg-slate-50',
               )}
             >
-              <span className={clsx('grid size-5 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
-                {on && <Check className="size-3.5" strokeWidth={3} />}
-              </span>
-              {o.label}
+              {on && <Check className="size-5 shrink-0" strokeWidth={3} />}
+              <span className="truncate">{o.label}</span>
             </button>
           )
         })}

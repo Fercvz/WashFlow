@@ -26,9 +26,11 @@ describe('lista de modelos', () => {
 })
 
 describe('menu do painel no celular', () => {
-  it('atendente não vê Números nem as abas só do dono', () => {
+  it('atendente não vê Indicadores nem as abas só do dono', () => {
     const nav = navFor(false)
-    expect(nav.some((n) => n.label === 'Números')).toBe(false)
+    expect(nav.some((n) => n.label === 'Indicadores')).toBe(false)
+    expect(nav.find((n) => n.label === 'Clube')?.tabs?.some((t) => t.label === 'Campanhas')).toBe(false)
+    expect(navFor(true).find((n) => n.label === 'Clube')?.tabs?.at(-1)?.label).toBe('Campanhas')
     expect(nav.find((n) => n.label === 'Ajustes')?.tabs?.map((t) => t.label)).toEqual(['Funcionários'])
   })
   it('a primeira sub-opção abre sem ?aba e as outras com', () => {
@@ -40,6 +42,7 @@ describe('menu do painel no celular', () => {
     const nav = navFor(true)
     expect(activeSection(nav, '/painel')?.label).toBe('Hoje')
     expect(activeSection(nav, '/painel/clientes/123')?.label).toBe('Clientes')
+    expect(activeSection(nav, '/painel/clube/assinatura/abc')?.label).toBe('Clube')
     expect(currentTab(SETTINGS_TABS, 'logins').label).toBe('Logins')
     expect(currentTab(SETTINGS_TABS, 'nao-existe').label).toBe('Serviços e preços')
   })

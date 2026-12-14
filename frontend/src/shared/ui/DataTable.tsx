@@ -92,6 +92,7 @@ export function DataTable<T>({
   footer,
   initialSort = null,
   mobileCard,
+  hideFilters,
 }: {
   rows: T[]
   columns: Column<T>[]
@@ -104,16 +105,18 @@ export function DataTable<T>({
   initialSort?: Sort
   /** No celular, cada linha vira um cartão (a tabela larga não cabe na tela). */
   mobileCard?: (row: T) => ReactNode
+  /** A página tem a própria tela de filtros: a tabela só ordena e mostra. */
+  hideFilters?: boolean
 }) {
   const [sort, setSort] = useState<Sort>(initialSort)
   const [showFilters, setShowFilters] = useState(false)
   const visible = useMemo(() => applySort(applyFilters(rows, columns, filters), columns, sort), [rows, columns, filters, sort])
-  const anyFilter = columns.some((c) => isActive(filters[c.key]))
+  const anyFilter = !hideFilters && columns.some((c) => isActive(filters[c.key]))
   const align = (c: Column<T>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')
 
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/[0.05]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm">
+      {!hideFilters && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm">
         <span className="font-semibold text-muted">
           {visible.length === rows.length ? `${rows.length} na lista` : `${visible.length} de ${rows.length} na lista`}
         </span>
@@ -134,8 +137,8 @@ export function DataTable<T>({
             <FilterX className="size-4" /> Limpar filtros
           </button>
         )}
-      </div>
-      {mobileCard && showFilters && (
+      </div>}
+      {mobileCard && showFilters && !hideFilters && (
         <div className="grid gap-3 border-b border-line bg-slate-50 p-4 md:hidden">
           <label className="flex flex-col gap-1">
             <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">Ordenar por</span>
@@ -204,7 +207,7 @@ export function DataTable<T>({
                 )
               })}
             </tr>
-            <tr className="border-b border-line">
+            <tr className={clsx('border-b border-line', hideFilters && 'hidden')}>
               {columns.map((c) => (
                 <th key={c.key} className="px-1 pb-3 font-normal" style={{ minWidth: c.minWidth }}>
                   <FilterInput column={c} value={filters[c.key]} onChange={(v) => onFiltersChange({ ...filters, [c.key]: v })} />

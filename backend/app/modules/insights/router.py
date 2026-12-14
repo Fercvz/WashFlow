@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.schemas import Ok
 from app.modules.auth.deps import Ctx, require
-from app.modules.auth.models import STAFF_ROLES, Role
+from app.modules.auth.models import Role
 from app.modules.campaigns.schemas import ContactIn
 from app.modules.insights import rules, service
 from app.modules.insights.schemas import ActionsOut, InsightsOut
@@ -38,12 +38,13 @@ def indicators(
 
 
 @router.get("/actions", response_model=ActionsOut)
-def actions(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> ActionsOut:
+def actions(ctx: Ctx = Depends(require(Role.OWNER))) -> ActionsOut:
+    """Sugestões de contato (retorno, prêmio, oferta): gestão do clube, só o dono."""
     return service.actions(ctx.db, _shop(ctx), datetime.now(UTC), ctx.base_url)
 
 
 @router.post("/actions/contacted", response_model=Ok)
-def contacted(body: ContactIn, ctx: Ctx = Depends(require(*STAFF_ROLES))) -> Ok:
-    """O atendente mandou a mensagem: a sugestão some por 14 dias."""
+def contacted(body: ContactIn, ctx: Ctx = Depends(require(Role.OWNER))) -> Ok:
+    """O dono mandou a mensagem: a sugestão some por 14 dias."""
     service.log_contact(ctx.db, body.customer_id, body.kind, ctx.me.name)
     return Ok()

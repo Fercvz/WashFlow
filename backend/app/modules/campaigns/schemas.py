@@ -15,6 +15,17 @@ class CampaignFilterIO(Schema):
     birthday_within_days: int | None = Field(default=None, ge=0, le=366)
     gender: str | None = Field(default=None, pattern="^[FM]$")  # vazio = todos
     vehicle_type_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    # Clube: none | no_subscription | no_package | subscriber | package | loyalty | debtor
+    club: str | None = Field(
+        default=None,
+        pattern="^(none|no_subscription|no_package|subscriber|package|loyalty|debtor)$",
+    )
+    subscription_plan_id: uuid.UUID | None = None
+    package_plan_id: uuid.UUID | None = None
+    loyalty_missing_max: int | None = Field(default=None, ge=0, le=100)
+    customer_ids: list[uuid.UUID] = Field(default_factory=list, max_length=5000)
+    # Cobrança ou lembrete de uso: vai também para quem não aceitou promoções.
+    service_message: bool = False
 
 
 class AudienceMember(Schema):

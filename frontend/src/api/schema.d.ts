@@ -365,6 +365,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{customer_id}/spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer Spending
+         * @description Em que o cliente gastou (abre ao tocar no gasto total).
+         */
+        get: operations["customer_spending_api_customers__customer_id__spending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{customer_id}/vehicles": {
         parameters: {
             query?: never;
@@ -893,6 +913,26 @@ export interface paths {
          * @description Todas as mensagens do sistema; as que o dono nunca mudou aparecem com o texto padrão.
          */
         get: operations["list_templates_api_message_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/message-templates/club-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Club Fields
+         * @description Campos das mensagens do clube e das campanhas.
+         */
+        get: operations["club_fields_api_message_templates_club_fields_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1676,6 +1716,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{customer_id}/club-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Club Messages
+         * @description Cobrança, lembrete da assinatura, do pacote e da fidelidade, e ofertas para este cliente.
+         *     Só o dono: a equipe manda apenas as mensagens do carro (pronto, extra, agradecimento).
+         */
+        get: operations["club_messages_api_customers__customer_id__club_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/benefits": {
         parameters: {
             query?: never;
@@ -1772,7 +1833,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Actions */
+        /**
+         * Actions
+         * @description Sugestões de contato (retorno, prêmio, oferta): gestão do clube, só o dono.
+         */
         get: operations["actions_api_insights_actions_get"];
         put?: never;
         post?: never;
@@ -1793,7 +1857,7 @@ export interface paths {
         put?: never;
         /**
          * Contacted
-         * @description O atendente mandou a mensagem: a sugestão some por 14 dias.
+         * @description O dono mandou a mensagem: a sugestão some por 14 dias.
          */
         post: operations["contacted_api_insights_actions_contacted_post"];
         delete?: never;
@@ -2259,6 +2323,21 @@ export interface components {
             gender?: string | null;
             /** Vehicle Type Ids */
             vehicle_type_ids?: string[];
+            /** Club */
+            club?: string | null;
+            /** Subscription Plan Id */
+            subscription_plan_id?: string | null;
+            /** Package Plan Id */
+            package_plan_id?: string | null;
+            /** Loyalty Missing Max */
+            loyalty_missing_max?: number | null;
+            /** Customer Ids */
+            customer_ids?: string[];
+            /**
+             * Service Message
+             * @default false
+             */
+            service_message: boolean;
         };
         /** CampaignIn */
         CampaignIn: {
@@ -2417,6 +2496,88 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * ClubFlags
+         * @description O que o cliente tem no clube, para bater o olho e filtrar.
+         */
+        ClubFlags: {
+            /** Subscriptions */
+            subscriptions?: components["schemas"]["ClubSubscription"][];
+            /** Packages */
+            packages?: components["schemas"]["ClubPackage"][];
+            /**
+             * Package Uses
+             * @default 0
+             */
+            package_uses: number;
+            /**
+             * Stamps
+             * @default 0
+             */
+            stamps: number;
+            /** Loyalty Missing */
+            loyalty_missing?: number | null;
+            /**
+             * Rewards Available
+             * @default 0
+             */
+            rewards_available: number;
+            /**
+             * Overdue Cents
+             * @default 0
+             */
+            overdue_cents: number;
+            /** Overdue Since */
+            overdue_since?: string | null;
+        };
+        /** ClubPackage */
+        ClubPackage: {
+            /**
+             * Package Id
+             * Format: uuid
+             */
+            package_id: string;
+            /**
+             * Package Plan Id
+             * Format: uuid
+             */
+            package_plan_id: string;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** Balance */
+            balance: number;
+            /** Expires On */
+            expires_on: string | null;
+            /** Expired */
+            expired: boolean;
+        };
+        /** ClubSubscription */
+        ClubSubscription: {
+            /**
+             * Subscription Id
+             * Format: uuid
+             */
+            subscription_id: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Plan Name */
+            plan_name: string;
+            /** State */
+            state: string;
+            /** Used In Cycle */
+            used_in_cycle: number;
+            /** Washes Per Cycle */
+            washes_per_cycle: number | null;
+            /** Uses */
+            uses: number;
+            /** Price Cents */
+            price_cents: number;
+        };
         /** ClubSubscriptionIn */
         ClubSubscriptionIn: {
             /**
@@ -2518,6 +2679,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Accepts Marketing
+             * @default false
+             */
+            accepts_marketing: boolean;
+            /** Gender */
+            gender?: string | null;
+            club?: components["schemas"]["ClubFlags"];
         };
         /** CustomerOut */
         CustomerOut: {
@@ -2625,6 +2794,11 @@ export interface components {
             last_visit: string | null;
             /** Receivable Cents */
             receivable_cents: number;
+            /**
+             * Overdue Cents
+             * @default 0
+             */
+            overdue_cents: number;
         };
         /** DamageIn */
         DamageIn: {
@@ -3951,6 +4125,20 @@ export interface components {
             /** Auth */
             auth: string;
         };
+        /**
+         * ReadyMessage
+         * @description Mensagem pronta para um cliente, já com os dados dele.
+         */
+        ReadyMessage: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** Whatsapp Url */
+            whatsapp_url: string;
+        };
         /** ReadyOut */
         ReadyOut: {
             order: components["schemas"]["OrderOut"];
@@ -4200,6 +4388,40 @@ export interface components {
             /** Slots */
             slots: string[];
         };
+        /** SpendingItem */
+        SpendingItem: {
+            /**
+             * When
+             * Format: date-time
+             */
+            when: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string | null;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Order Id */
+            order_id?: string | null;
+        };
+        /**
+         * SpendingOut
+         * @description Em que o cliente gastou: cada real aparece uma vez só.
+         */
+        SpendingOut: {
+            /** Total Cents */
+            total_cents: number;
+            /** Washes Cents */
+            washes_cents: number;
+            /** Subscriptions Cents */
+            subscriptions_cents: number;
+            /** Packages Cents */
+            packages_cents: number;
+            /** Items */
+            items: components["schemas"]["SpendingItem"][];
+        };
         /** SubscriptionIn */
         SubscriptionIn: {
             /** Endpoint */
@@ -4317,6 +4539,16 @@ export interface components {
             /** Days Since */
             days_since: number;
         };
+        /**
+         * TemplateField
+         * @description Campo que a equipe toca para pôr na mensagem (vira o dado do cliente).
+         */
+        TemplateField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** TemplateIn */
         TemplateIn: {
             /** Body */
@@ -4334,6 +4566,10 @@ export interface components {
             default_body: string;
             /** Placeholders */
             placeholders: string[];
+            /** Fields */
+            fields: components["schemas"]["TemplateField"][];
+            /** Service */
+            service: boolean;
         };
         /** TenantOut */
         TenantOut: {
@@ -5454,6 +5690,37 @@ export interface operations {
             };
         };
     };
+    customer_spending_api_customers__customer_id__spending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_vehicle_api_customers__customer_id__vehicles_post: {
         parameters: {
             query?: never;
@@ -6507,6 +6774,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    club_fields_api_message_templates_club_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateField"][];
                 };
             };
         };
@@ -8011,6 +8298,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BenefitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    club_messages_api_customers__customer_id__club_messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyMessage"][];
                 };
             };
             /** @description Validation Error */

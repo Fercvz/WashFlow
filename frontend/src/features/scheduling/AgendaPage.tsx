@@ -1,5 +1,30 @@
 import clsx from 'clsx'
-import { CalendarPlus, Car, Check, ChevronLeft, ChevronRight, Clock, Copy, Mail, MessageCircle, Plus, Sparkles, Tag, Trash2, User, XCircle } from 'lucide-react'
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarOff,
+  CalendarPlus,
+  CalendarX2,
+  Car,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  Link2,
+  Mail,
+  MessageCircle,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+  Tag,
+  Timer,
+  Trash2,
+  User,
+  XCircle,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { newKey } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
@@ -35,7 +60,7 @@ import {
 import { api, unwrap } from '@/api/client'
 import { useQuery } from '@tanstack/react-query'
 import { AGENDA_TABS } from '@/features/panel/nav'
-import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
+import { usePageTab } from '@/features/panel/PageTabs'
 
 /** Agenda do lava-rápido (painel): pedidos, o dia e as regras de agendamento. */
 export function AgendaPage() {
@@ -44,7 +69,7 @@ export function AgendaPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
       {/* Na lista de agendamentos o topo já diz "Agenda"; o título fica só nas regras. */}
-      {tab !== 'agenda' && <PageHeader title="Agenda" tabs={AGENDA_TABS} current={tab} />}
+      {tab !== 'agenda' && <h1 className="text-2xl font-extrabold tracking-tight lg:text-3xl">Regras da agenda</h1>}
       <div className={clsx(tab !== 'agenda' && 'mt-6')}>{tab === 'agenda' ? <AgendaTab /> : <RulesTab canEdit={isOwner(me)} />}</div>
     </div>
   )
@@ -568,6 +593,107 @@ function NewAppointmentSheet({ open, day: initialDay, onClose }: { open: boolean
   )
 }
 
+function IconTile({ children }: { children: ReactNode }) {
+  return <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-600">{children}</span>
+}
+
+/** Liga/desliga grande, fácil de tocar. */
+function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={clsx(
+        'relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-60',
+        checked ? 'bg-brand-600' : 'bg-slate-200',
+      )}
+    >
+      <span className={clsx('absolute top-1 left-1 size-6 rounded-full bg-white shadow transition', checked && 'translate-x-6')} />
+    </button>
+  )
+}
+
+/** Número com − e +; o meio também aceita digitar. */
+function Stepper({
+  label,
+  value,
+  unit,
+  min,
+  step,
+  disabled,
+  onChange,
+}: {
+  label: string
+  value: number
+  unit: string
+  min: number
+  step: number
+  disabled?: boolean
+  onChange: (v: number) => void
+}) {
+  const btn = 'grid size-9 place-items-center rounded-lg bg-white text-brand-600 shadow-sm disabled:text-slate-300'
+  return (
+    <div className="flex shrink-0 items-center gap-1 rounded-xl bg-slate-100 p-1">
+      <button type="button" className={btn} aria-label={`Diminuir ${label}`} disabled={disabled || value <= min} onClick={() => onChange(value - step)}>
+        <Minus className="size-5" />
+      </button>
+      <label className="tabular flex w-16 items-baseline justify-center text-base font-bold">
+        <input
+          type="number"
+          inputMode="numeric"
+          aria-label={label}
+          min={min}
+          step={step}
+          disabled={disabled}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-9 bg-transparent text-right outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          style={{ width: `${String(value).length + 0.6}ch` }}
+        />
+        {unit && <span className="ml-0.5 font-semibold">{unit.trim()}</span>}
+      </label>
+      <button type="button" className={btn} aria-label={`Aumentar ${label}`} disabled={disabled} onClick={() => onChange(value + step)}>
+        <Plus className="size-5" />
+      </button>
+    </div>
+  )
+}
+
+/** Cartão com ícone e título que recolhe; o aparelho lembra se estava aberto. */
+function PanelCard({ id, title, icon, defaultOpen = true, children }: { id: string; title: string; icon: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+  const key = `washflow.aberto.${id}`
+  const [open, setOpen] = useState(() => {
+    try {
+      const v = localStorage.getItem(key)
+      return v === null ? defaultOpen : v === '1'
+    } catch {
+      return defaultOpen
+    }
+  })
+  const toggle = () => {
+    try {
+      localStorage.setItem(key, open ? '0' : '1')
+    } catch {
+      /* sem armazenamento: só não lembra */
+    }
+    setOpen(!open)
+  }
+  return (
+    <Card className="px-4 sm:px-5">
+      <button type="button" onClick={toggle} aria-expanded={open} className={clsx('flex w-full items-center gap-4 py-4 text-left', open && 'border-b border-line')}>
+        <IconTile>{icon}</IconTile>
+        <span className="min-w-0 flex-1 text-lg font-bold">{title}</span>
+        <ChevronDown className={clsx('size-6 shrink-0 text-slate-500 transition', open && 'rotate-180')} />
+      </button>
+      {open && children}
+    </Card>
+  )
+}
+
 type Hours = { weekday: number; opens: string; closes: string; break_start: string | null; break_end: string | null }
 
 function RulesTab({ canEdit }: { canEdit: boolean }) {
@@ -577,6 +703,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
   const toast = useToast()
   const [settings, setSettings] = useState<NonNullable<typeof config.data>['settings'] | null>(null)
   const [hours, setHours] = useState<Record<number, Hours | null>>({})
+  const [openDays, setOpenDays] = useState<number[]>([])
 
   useEffect(() => {
     if (!config.data) return
@@ -608,108 +735,104 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
       toast.error((e as Error).message)
     }
   }
-  const num = (k: keyof typeof settings) => (e: React.ChangeEvent<HTMLInputElement>) => setSettings({ ...settings, [k]: Number(e.target.value) })
-
-  const settingRows: [keyof typeof settings, string, number, number][] = [
-    ['cars_per_slot', 'Carros ao mesmo tempo', 1, 1],
-    ['slot_minutes', 'Intervalo entre horários (min)', 10, 5],
-    ['min_notice_hours', 'Antecedência mínima (horas)', 0, 1],
-    ['cancel_hours', 'Cliente cancela até (horas antes)', 0, 1],
+  
+  const settingRows: [keyof typeof settings, string, ReactNode, number, number, string][] = [
+    ['cars_per_slot', 'Veículos simultâneos', <Car key="i" className="size-6" />, 1, 1, ''],
+    ['slot_minutes', 'Intervalo entre horários', <Timer key="i" className="size-6" />, 10, 5, ' min'],
+    ['min_notice_hours', 'Antecedência mínima', <CalendarClock key="i" className="size-6" />, 0, 1, ' h'],
+    ['cancel_hours', 'Prazo de cancelamento', <CalendarX2 key="i" className="size-6" />, 0, 1, ' h'],
   ]
   const time = (value: string | null, onChange: (v: string) => void, label: string) => (
     <input
       type="time"
       aria-label={label}
       disabled={!canEdit}
-      className="tabular h-9 w-full min-w-0 rounded-lg bg-white px-1 text-sm ring-1 ring-line focus:ring-2 focus:ring-brand-500"
+      className="tabular h-10 w-full min-w-0 rounded-lg bg-white px-1 text-sm ring-1 ring-line focus:ring-2 focus:ring-brand-500"
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
     />
   )
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card className="flex flex-col gap-3 p-4 sm:p-5">
-        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-lg font-semibold">
-          Agendamento liberado
-          <input
-            type="checkbox"
-            className="size-7 shrink-0 accent-brand-600"
-            disabled={!canEdit}
-            checked={settings.online_enabled}
-            onChange={(e) => setSettings({ ...settings, online_enabled: e.target.checked })}
-          />
-        </label>
-        <div className="flex flex-col gap-1 rounded-xl bg-slate-50 py-1 pr-1 pl-3 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold">Página para divulgar</span>
-            <button
-              type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-xl text-brand-700 hover:bg-white active:bg-white"
-              aria-label="Copiar endereço"
-              title="Copiar endereço"
-              onClick={() => navigator.clipboard.writeText(config.data.public_url).then(() => toast.success('Endereço copiado.'))}
-            >
-              <Copy className="size-5" />
-            </button>
+    <div className="flex flex-col gap-4">
+      <Card className="p-4 sm:p-5">
+        <div className="flex items-center gap-4">
+          <IconTile>
+            <CalendarCheck className="size-6" />
+          </IconTile>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-bold">Agendamento online</p>
+            <p className="text-muted">{settings.online_enabled ? 'Liberado' : 'Desligado'}</p>
           </div>
-          <span className="pr-2 pb-2 break-all text-slate-700">{config.data.public_url}</span>
+          <Switch
+            label="Agendamento online"
+            checked={settings.online_enabled}
+            disabled={!canEdit}
+            onChange={(v) => setSettings({ ...settings, online_enabled: v })}
+          />
         </div>
+        <button
+          type="button"
+          className="mt-4 flex min-h-12 w-full items-center gap-3 border-t border-line pt-3 text-left font-semibold text-brand-700"
+          onClick={() => navigator.clipboard.writeText(config.data.public_url).then(() => toast.success('Link copiado.'))}
+        >
+          <Link2 className="size-5 shrink-0" />
+          <span className="flex-1">Copiar link de agendamento</span>
+          <Copy className="size-5 shrink-0" />
+        </button>
       </Card>
 
-      <section>
-        <SectionTitle>Regras</SectionTitle>
-        <Card className="divide-y divide-line">
-          {settingRows.map(([key, label, min, step]) => (
-            <label key={key} className="flex items-center justify-between gap-3 px-4 py-1.5 sm:px-5">
-              <span className="text-sm font-medium text-slate-700 sm:text-base">{label}</span>
-              <input
-                type="number"
-                min={min}
-                step={step}
-                inputMode="numeric"
-                disabled={!canEdit}
-                value={settings[key] as number}
-                onChange={num(key)}
-                className="tabular h-9 w-16 shrink-0 rounded-lg bg-white px-1 text-center text-base font-bold ring-1 ring-line focus:ring-2 focus:ring-brand-500"
-              />
-            </label>
-          ))}
-        </Card>
-      </section>
+      <PanelCard id="agenda-regras" title="Regras de agendamento" icon={<SlidersHorizontal className="size-6" />}>
+        <div className="divide-y divide-line">
+          {settingRows.map(([key, label, icon, min, step, unit]) => {
+            const value = settings[key] as number
+            return (
+              <div key={key} className="flex items-center gap-3 py-3">
+                <span className="shrink-0 text-slate-500">{icon}</span>
+                <span className="min-w-0 flex-1 text-[15px] leading-snug font-medium sm:text-base">{label}</span>
+                <Stepper
+                  label={label}
+                  value={value}
+                  unit={unit}
+                  disabled={!canEdit}
+                  onChange={(v) => setSettings({ ...settings, [key]: Math.max(min, v) })}
+                  min={min}
+                  step={step}
+                />
+              </div>
+            )
+          })}
+        </div>
+      </PanelCard>
 
-      <section>
-        <SectionTitle>Dias e horários de funcionamento</SectionTitle>
-        <Card className="divide-y divide-line">
+      <PanelCard id="agenda-horarios" title="Horários de funcionamento" icon={<Clock className="size-6" />}>
+        <div className="divide-y divide-line">
           {WEEKDAYS.map((name, d) => {
             const h = hours[d]
+            const full = d < 5 ? `${name}-feira` : name
+            const editing = !!h && openDays.includes(d)
             return (
               <div key={name}>
-                {/* A linha inteira marca ou desmarca o dia. */}
-                <button
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => setDay(d, h ? null : {})}
-                  aria-pressed={!!h}
-                  className="flex min-h-12 w-full items-center gap-3 px-4 text-left sm:px-5"
-                >
-                  <span
-                    className={clsx(
-                      'grid size-7 shrink-0 place-items-center rounded-full',
-                      h ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300',
-                    )}
-                  >
-                    {h && <Check className="size-5" strokeWidth={3} />}
-                  </span>
-                  <span className={clsx('flex-1 text-base font-semibold', !h && 'text-slate-400')}>{name}</span>
-                  {h && (
-                    <span className="tabular text-sm text-muted">
-                      {h.opens} às {h.closes}
-                    </span>
+                <div className="flex min-h-14 items-center gap-3">
+                  <Switch label={full} checked={!!h} disabled={!canEdit} onChange={() => setDay(d, h ? null : {})} />
+                  <span className={clsx('min-w-0 flex-1 text-base font-semibold', !h && 'text-slate-400')}>{full}</span>
+                  {h ? (
+                    <button
+                      type="button"
+                      aria-expanded={editing}
+                      aria-label={`Horário de ${full}`}
+                      onClick={() => setOpenDays(editing ? openDays.filter((x) => x !== d) : [...openDays, d])}
+                      className="tabular flex h-11 items-center gap-1 rounded-lg pl-2 text-slate-600"
+                    >
+                      {h.opens} – {h.closes}
+                      <ChevronDown className={clsx('size-5 transition', editing && 'rotate-180')} />
+                    </button>
+                  ) : (
+                    <span className="pr-7 text-slate-400">Fechado</span>
                   )}
-                </button>
-                {h && (
-                  <div className="grid grid-cols-4 gap-x-1.5 px-3 pb-3 sm:gap-x-3 sm:px-5">
+                </div>
+                {editing && (
+                  <div className="grid grid-cols-4 gap-x-1.5 pb-3 sm:gap-x-3">
                     <label className="flex min-w-0 flex-col gap-0.5 text-xs font-semibold text-slate-500">
                       Abre
                       {time(h.opens, (v) => setDay(d, { opens: v }), `${name}: abre`)}
@@ -731,12 +854,11 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
               </div>
             )
           })}
-        </Card>
-      </section>
+        </div>
+      </PanelCard>
 
-      <section>
-        <SectionTitle>Feriados e dias fechados</SectionTitle>
-        <Card className="flex flex-col gap-3 p-4 sm:p-5">
+      <PanelCard id="agenda-feriados" title="Feriados e dias fechados" icon={<CalendarOff className="size-6" />} defaultOpen={false}>
+        <div className="flex flex-col gap-3 py-3">
           {canEdit && (
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold text-slate-700">Escolha um dia para fechar (pode adicionar quantos quiser)</span>
@@ -774,12 +896,12 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
                 ))}
             </div>
           )}
-        </Card>
-      </section>
+        </div>
+      </PanelCard>
 
       {canEdit && (
         <BottomBar>
-          <Button size="lg" loading={save.isPending} onClick={submit}>
+          <Button size="lg" loading={save.isPending} onClick={submit} icon={<Check className="size-6" />}>
             Salvar regras
           </Button>
         </BottomBar>

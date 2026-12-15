@@ -89,21 +89,25 @@ const customerColumns: Column<CustomerRow>[] = [
   },
 ]
 
-/** Cliente no celular: nome e números principais num cartão. */
+/** Cliente no celular: cartão baixo, com nome, números, ícones do clube e última visita. */
 function CustomerCardRow({ c, showDebt }: { c: CustomerRow; showDebt: boolean }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="font-bold break-words">{c.name}</p>
-        <p className="text-sm text-muted">
-          {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · {money(c.stats.total_spent_cents)}
-        </p>
-        {c.stats.last_visit && <p className="text-sm text-muted">Última visita: {dateBR(c.stats.last_visit)}</p>}
-        <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
-          <ClubIcons row={c} />
-          {showDebt && debtOf(c) > 0 && <Badge tone="receivable" className="shrink-0">deve {money(debtOf(c))}</Badge>}
-        </div>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 font-bold break-words">{c.name}</p>
+        {showDebt && debtOf(c) > 0 && <Badge tone="receivable" className="shrink-0">deve {money(debtOf(c))}</Badge>}
       </div>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-sm text-muted">
+          {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · <span className="font-semibold text-brand-700">{money(c.stats.total_spent_cents)}</span>
+        </p>
+        <ClubIcons row={c} />
+      </div>
+      {c.stats.last_visit && (
+        <p className="flex items-center gap-1.5 text-sm text-muted">
+          <CalendarDays className="size-4 shrink-0 text-slate-400" /> Última visita: {dateBR(c.stats.last_visit)}
+        </p>
+      )}
     </div>
   )
 }
@@ -127,11 +131,6 @@ export function CustomersPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
       <BottomBar>
-        {isOwner(me) && rows.length > 0 && (
-          <Button size="lg" variant="secondary" onClick={() => setSending(true)} icon={<MessageCircle className="size-6" />}>
-            Mensagem ({rows.length})
-          </Button>
-        )}
         <Button size="lg" onClick={() => setCreating(true)} icon={<UserPlus className="size-6" />}>
           Novo cliente
         </Button>
@@ -152,10 +151,23 @@ export function CustomersPage() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Nome, telefone ou placa"
                   aria-label="Buscar cliente"
-                  className="h-11 w-full rounded-xl bg-white pr-3 pl-10 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  className="h-12 w-full rounded-xl bg-white pr-3 pl-10 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500 focus:outline-none"
                 />
               </label>
             </FilterBar>
+            <div className="flex min-h-12 items-center justify-between gap-2">
+              <p className="text-muted">{rows.length === 1 ? '1 cliente' : `${rows.length} clientes`}</p>
+              {isOwner(me) && rows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSending(true)}
+                  className="flex h-12 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-brand-700 ring-1 ring-brand-200 transition active:scale-[0.98]"
+                >
+                  <MessageCircle className="size-5" /> Mensagens
+                  <span className="grid h-6 min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-sm font-bold text-white">{rows.length}</span>
+                </button>
+              )}
+            </div>
             <DataTable
               hideFilters
               rows={rows}

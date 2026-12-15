@@ -101,7 +101,9 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
               <MessageCircle className="size-4" strokeWidth={2.5} />
             </span>
             <span className="min-w-0 flex-1">{debt.label}</span>
-            <WhatsAppMark />
+            <span className="-my-2 -mr-2 grid size-12 shrink-0 place-items-center">
+              <WhatsAppMark />
+            </span>
           </button>
         )}
       </Card>
@@ -212,7 +214,7 @@ function SubscriptionRow({
           aria-label={`Cancelar assinatura ${s.plan_name}`}
           title="Cancelar assinatura"
         >
-          <Trash2 className="size-5" />
+          <Trash2 className="size-6" />
         </button>
       </div>
       <p className="text-sm text-slate-600">

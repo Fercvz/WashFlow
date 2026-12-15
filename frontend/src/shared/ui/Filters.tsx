@@ -1,28 +1,13 @@
 import clsx from 'clsx'
-import { Check, FilterX, Search, SlidersHorizontal, X } from 'lucide-react'
+import { FilterX, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from './Button'
+import { Pill } from './ChoicePills'
 
 /** Peças únicas de filtro do app: o mesmo botão, a mesma janela e a mesma faixa de "Filtro aplicado"
  *  em todas as listas (Clientes, Clube, Ordens). */
 
-export function FilterPill({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      onClick={onClick}
-      className={clsx(
-        'flex min-h-12 w-full min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-[15px] leading-tight font-semibold transition active:scale-[0.98]',
-        on ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
-      )}
-    >
-      {on && <Check className="size-4 shrink-0" strokeWidth={3} />}
-      <span className="min-w-0">{children}</span>
-    </button>
-  )
-}
+export const FilterPill = Pill
 
 /** Um bloco da janela de filtros: título em caixa alta e o conteúdo. */
 export function FilterSection({ title, children }: { title: string; children: ReactNode }) {

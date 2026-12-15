@@ -11,6 +11,7 @@ import { Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/pri
 import { StatusPill } from '@/shared/ui/StatusPill'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 /** Página do cliente, aberta pelo link pessoal do WhatsApp (sem senha). */
 const RECENT = 3
@@ -345,7 +346,7 @@ function ProfileSheet({
       onClose={onClose}
       title="Atualizar seus dados"
       footer={
-        <Button size="lg" block loading={save.isPending} onClick={() => save.mutate()}>
+        <Button icon={<Check className="size-5" />} size="lg" block loading={save.isPending} onClick={() => save.mutate()}>
           Salvar
         </Button>
       }
@@ -355,15 +356,7 @@ function ProfileSheet({
         <Field label="WhatsApp" inputMode="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} autoComplete="tel" />
         <Field label="E-mail" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
         <Field label="Data de nascimento" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
-        <label className="flex min-h-12 items-center gap-3 font-medium">
-          <input
-            type="checkbox"
-            className="size-6 accent-brand-600"
-            checked={form.accepts_marketing}
-            onChange={(e) => setForm({ ...form, accepts_marketing: e.target.checked })}
-          />
-          Quero receber promoções pelo WhatsApp
-        </label>
+        <SwitchRow label="Quero receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => setForm({ ...form, accepts_marketing })} />
         <p className="text-sm text-muted">O CPF só pode ser corrigido no lava-rápido.</p>
       </div>
     </Sheet>

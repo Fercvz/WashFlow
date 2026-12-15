@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Camera, Film, Plus } from 'lucide-react'
+import { Check, Camera, Film, Plus } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { compressImage, MAX_VIDEO_SECONDS, videoDuration } from '@/lib/media'
 import { Button } from '@/shared/ui/Button'
@@ -110,7 +110,7 @@ export function DamageSheet({ open, onClose, onSave }: { open: boolean; onClose:
       onClose={close}
       title="Que dano é esse?"
       footer={
-        <Button size="lg" block onClick={save} disabled={!type && detail.trim().length < 2}>
+        <Button icon={<Check className="size-5" />} size="lg" block onClick={save} disabled={!type && detail.trim().length < 2}>
           Marcar dano
         </Button>
       }

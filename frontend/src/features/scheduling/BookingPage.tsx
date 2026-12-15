@@ -369,7 +369,7 @@ export function BookingPage() {
         onClose={() => setPickingServices(false)}
         title="Serviços"
         footer={
-          <Button size="lg" block onClick={() => setPickingServices(false)}>
+          <Button icon={<Check className="size-5" />} size="lg" block onClick={() => setPickingServices(false)}>
             {services.length ? `Pronto · ${money(total)}` : 'Pronto'}
           </Button>
         }
@@ -407,7 +407,6 @@ export function BookingPage() {
             <Button
               size="lg"
               block
-              variant="success"
               disabled={!ready}
               loading={book.isPending}
               onClick={() => book.mutate()}

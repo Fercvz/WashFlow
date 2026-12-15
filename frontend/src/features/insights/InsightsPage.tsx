@@ -24,6 +24,7 @@ import {
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { money } from '@/lib/format'
+import { Stat } from '@/shared/ui/Layout'
 import { Card, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
 import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
@@ -152,18 +153,6 @@ const TONE = {
   rose: 'bg-rose-100 text-rose-700',
 }
 
-function Tile({ icon, tone, label, value, cur, prev }: { icon: LucideIcon; tone: string; label: string; value: string; cur: number; prev: number }) {
-  return (
-    <Card className="flex min-w-0 flex-col items-center gap-1 px-1 py-4 text-center">
-      <IconTile icon={icon} tone={tone} />
-      <p className={clsx('tabular mt-1 w-full truncate font-extrabold tracking-tight', value.length > 6 ? 'text-lg min-[380px]:text-xl' : 'text-2xl')} title={value}>
-        {value}
-      </p>
-      <p className="text-sm leading-tight text-slate-600">{label}</p>
-      <Delta cur={cur} prev={prev} />
-    </Card>
-  )
-}
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v}%`)
 const num = (v: number | null | undefined, unit = '') => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}${unit}`)
@@ -175,9 +164,9 @@ function Report({ data }: { data: Insights }) {
     <>
       <Revenue c={c} p={p} />
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Tile icon={Car} tone={TONE.blue} label="Lavagens" value={String(c.washes)} cur={c.washes} prev={p.washes} />
-        <Tile icon={ReceiptText} tone={TONE.violet} label="Ticket médio" value={money(c.average_ticket_cents)} cur={c.average_ticket_cents} prev={p.average_ticket_cents} />
-        <Tile icon={UserPlus} tone={TONE.green} label="Novos clientes" value={String(c.new_customers)} cur={c.new_customers} prev={p.new_customers} />
+        <Stat centered icon={Car} tone="brand" label="Lavagens" value={String(c.washes)} note={<Delta cur={c.washes} prev={p.washes} />} />
+        <Stat centered icon={ReceiptText} tone="subscription" label="Ticket médio" value={money(c.average_ticket_cents)} note={<Delta cur={c.average_ticket_cents} prev={p.average_ticket_cents} />} />
+        <Stat centered icon={UserPlus} tone="done" label="Novos clientes" value={String(c.new_customers)} note={<Delta cur={c.new_customers} prev={p.new_customers} />} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
@@ -256,16 +245,16 @@ function Report({ data }: { data: Insights }) {
       <div>
         <SectionTitle>Operação</SectionTitle>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Small icon={Timer} tone={TONE.blue} label="Tempo de lavagem" value={num(c.average_service_minutes, ' min')} hint={`Anterior: ${num(p.average_service_minutes, ' min')}`} />
-          <Small
+          <Stat icon={Timer} tone="brand" label="Tempo de lavagem" value={num(c.average_service_minutes, ' min')} note={`Anterior: ${num(p.average_service_minutes, ' min')}`} />
+          <Stat
             icon={CalendarCheck}
-            tone={TONE.violet}
+            tone="subscription"
             label="Agendamentos"
             value={String(c.appointments)}
-            hint={`${c.no_shows} ${c.no_shows === 1 ? 'falta' : 'faltas'} · Antes: ${p.appointments} (${p.no_shows})`}
+            note={`${c.no_shows} ${c.no_shows === 1 ? 'falta' : 'faltas'} · Antes: ${p.appointments} (${p.no_shows})`}
           />
-          <Small icon={CirclePlus} tone={TONE.green} label="Extras aprovados" value={money(c.extras_cents)} hint={`${c.extras_count} ${c.extras_count === 1 ? 'serviço' : 'serviços'}`} />
-          <Small icon={Percent} tone={TONE.orange} label="Descontos dados" value={money(c.discounts_cents)} hint={`Anterior: ${money(p.discounts_cents)}`} />
+          <Stat icon={CirclePlus} tone="done" label="Extras aprovados" value={money(c.extras_cents)} note={`${c.extras_count} ${c.extras_count === 1 ? 'serviço' : 'serviços'}`} />
+          <Stat icon={Percent} tone="money" label="Descontos dados" value={money(c.discounts_cents)} note={`Anterior: ${money(p.discounts_cents)}`} />
         </div>
       </div>
 
@@ -371,20 +360,6 @@ function ClubCount({ kind, label, value }: { kind: keyof typeof CLUB_ICONS; labe
   )
 }
 
-function Small({ icon, tone, label, value, hint }: { icon: LucideIcon; tone: string; label: string; value: string; hint: string }) {
-  return (
-    <Card className="flex min-w-0 flex-col gap-2 p-4">
-      <span className="flex items-center gap-2 text-sm leading-tight text-slate-600">
-        <IconTile icon={icon} tone={tone} size="sm" />
-        <span className="min-w-0">{label}</span>
-      </span>
-      <p className="tabular truncate text-2xl font-extrabold" title={value}>
-        {value}
-      </p>
-      <p className="text-xs text-muted">{hint}</p>
-    </Card>
-  )
-}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (

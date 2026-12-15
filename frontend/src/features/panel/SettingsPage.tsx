@@ -16,6 +16,8 @@ import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { DeleteButton } from '@/shared/ui/DeleteButton'
+import { ChoicePills } from '@/shared/ui/ChoicePills'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?: () => void) {
   const qc = useQueryClient()
@@ -145,24 +147,24 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           {service && <DeleteButton onConfirm={() => remove.mutate()} loading={remove.isPending} />}
-          <Button size="lg" className="flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
+          <Button icon={<Check className="size-5" />} size="lg" className="w-full sm:flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
             Salvar
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Nome" big className="[&>span:first-child]:text-base" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Field label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Categoria" className="[&>span:first-child]:text-base" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
-          <Field label="Tempo (min)" className="[&>span:first-child]:text-base" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
+          <Field label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+          <Field label="Tempo (min)" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
         </div>
         <div>
-          <p className="mb-2 text-base font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
+          <p className="mb-1.5 text-sm font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
           <div className="flex flex-col divide-y divide-line rounded-xl ring-1 ring-line">
             {types.map((t) => (
               <label key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="text-sm text-slate-600">{t.name}</span>
+                <span className="text-[15px] font-medium">{t.name}</span>
                 <input
                   inputMode="decimal"
                   placeholder="não oferecido"
@@ -175,10 +177,7 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
             ))}
           </div>
         </div>
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
-          Serviço ativo (aparece na entrada)
-        </label>
+        <SwitchRow label="Serviço ativo" hint="Aparece na entrada do carro" checked={form.active} onChange={(active) => setForm({ ...form, active })} />
         {service && <p className="text-sm text-muted">Desative para tirar da entrada por um tempo. Exclua se não for mais usar: as lavagens antigas continuam com o nome.</p>}
       </div>
     </Sheet>
@@ -326,7 +325,7 @@ function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, rem
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           {remove && <DeleteButton onConfirm={() => del.mutate()} loading={del.isPending} />}
-          <Button size="lg" className="flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
+          <Button icon={<Check className="size-5" />} size="lg" className="w-full sm:flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
             Salvar
           </Button>
         </div>
@@ -335,10 +334,7 @@ function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, rem
       <div className="flex flex-col gap-4">
         <Field label="Nome" autoFocus value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
         {withPrice && <Field label="Preço (R$)" inputMode="decimal" value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} />}
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />
-          Ativo
-        </label>
+        <SwitchRow label="Ativo" checked={v.active} onChange={(active) => setV({ ...v, active })} />
       </div>
     </Sheet>
   )
@@ -440,15 +436,12 @@ function ShopForm({ initial }: { initial: Establishment }) {
         value={v.instagram}
         onChange={(e) => setV({ ...v, instagram: e.target.value })}
       />
-      <label className="flex min-h-12 items-center gap-3 font-medium">
-        <input
-          type="checkbox"
-          className="size-6 accent-brand-600"
-          checked={v.send_welcome_email}
-          onChange={(e) => setV({ ...v, send_welcome_email: e.target.checked })}
-        />
-        Enviar e-mail de boas-vindas com o link pessoal para cada cliente novo
-      </label>
+      <SwitchRow
+        label="E-mail de boas-vindas"
+        hint="Envia o link pessoal para cada cliente novo"
+        checked={v.send_welcome_email}
+        onChange={(send_welcome_email) => setV({ ...v, send_welcome_email })}
+      />
     </Card>
   )
 }
@@ -500,7 +493,7 @@ function PasswordSheet({ user, onClose }: { user: User; onClose: () => void }) {
     },
   )
   return (
-    <Sheet open onClose={onClose} title={`Nova senha · ${user.name}`} footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={password.length < 8}>Salvar senha</Button>}>
+    <Sheet open onClose={onClose} title={`Nova senha · ${user.name}`} footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={password.length < 8}>Salvar senha</Button>}>
       <Field label="Nova senha (mínimo 8 caracteres)" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
     </Sheet>
   )
@@ -510,15 +503,19 @@ function NewUserSheet({ onClose }: { onClose: () => void }) {
   const [v, setV] = useState({ name: '', email: '', password: '', role: 'tablet' as 'tablet' | 'attendant' | 'owner' })
   const save = useSave(() => unwrap(api.POST('/api/users', { body: v })), ['users'], onClose)
   return (
-    <Sheet open onClose={onClose} title="Novo login" footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={v.password.length < 8}>Criar login</Button>}>
+    <Sheet open onClose={onClose} title="Novo login" footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={v.password.length < 8}>Criar login</Button>}>
       <div className="flex flex-col gap-4">
-        <div className="flex gap-2">
-          {(['tablet', 'attendant', 'owner'] as const).map((r) => (
-            <button key={r} onClick={() => setV({ ...v, role: r })} className={clsx('h-11 flex-1 rounded-xl font-semibold', v.role === r ? 'bg-brand-600 text-white' : 'bg-slate-100')}>
-              {{ tablet: 'Tablet', attendant: 'Atendente', owner: 'Dono' }[r]}
-            </button>
-          ))}
-        </div>
+        <ChoicePills
+          row
+          label="Perfil"
+          options={[
+            { value: 'tablet', label: 'Tablet' },
+            { value: 'attendant', label: 'Atendente' },
+            { value: 'owner', label: 'Dono' },
+          ]}
+          value={v.role}
+          onChange={(role) => setV({ ...v, role })}
+        />
         <Field label="Nome" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
         <Field label="E-mail de login" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
         <Field label="Senha (mínimo 8 caracteres)" type="password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} />

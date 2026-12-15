@@ -28,6 +28,7 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { CustomerLinkCard } from './CustomerLinkCard'
 import { AddVehicleSheet, NewCustomerSheet } from './CustomerForms'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 type CustomerRow = CustomerListItem
 
@@ -101,7 +102,7 @@ function CustomerCardRow({ c, showDebt }: { c: CustomerRow; showDebt: boolean })
       </div>
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 text-sm text-muted">
-          {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · <span className="font-semibold text-brand-700">{money(c.stats.total_spent_cents)}</span>
+          {c.stats.washes} {c.stats.washes === 1 ? 'lavagem' : 'lavagens'} · <span className="font-semibold text-ink">{money(c.stats.total_spent_cents)}</span>
         </p>
         <ClubIcons row={c} />
       </div>
@@ -353,10 +354,7 @@ function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () =
       <Field label="CPF" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
       <Field label="Aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
       <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
-      <label className="flex items-center gap-3">
-        <input type="checkbox" className="size-5 accent-brand-600" checked={form.accepts_marketing} onChange={(e) => set({ accepts_marketing: e.target.checked })} />
-        Aceita receber promoções
-      </label>
+      <SwitchRow label="Aceita receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => set({ accepts_marketing })} />
       <div className="flex gap-2">
         <Button onClick={() => save.mutate()} loading={save.isPending}>Salvar</Button>
         <Button variant="secondary" onClick={onDone}>Cancelar</Button>

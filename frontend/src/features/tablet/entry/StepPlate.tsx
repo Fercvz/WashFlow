@@ -10,6 +10,7 @@ import { GenderPicker } from '@/shared/ui/ChoicePills'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { maskCpf, maskPhone, type Draft } from './draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: boolean; onSelect: () => void }) {
   const open = card.open_order_number != null
@@ -145,7 +146,7 @@ export function StepPlate({
 
         {isNew && !draft.card && (
           <div className="flex flex-col gap-5 rounded-3xl bg-white p-4 shadow-card animate-pop sm:p-6">
-            <p className="text-xl font-extrabold">Carro novo</p>
+            <p className="text-[15px] font-bold tracking-wide text-slate-500 uppercase">Carro novo</p>
             {/* Lista na mesma linha do rótulo: ocupa pouco espaço, qualquer número de tipos. */}
             <label className="flex items-center gap-3">
               <span className="w-24 shrink-0 text-sm leading-tight font-semibold text-slate-700">Tipo do veículo</span>
@@ -189,7 +190,7 @@ export function StepPlate({
               />
             </div>
             <div className="border-t border-line pt-5">
-              <p className="mb-4 text-lg font-bold">Cliente</p>
+              <p className="mb-4 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Cliente</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Nome completo" className="sm:col-span-2" value={draft.customer.name} onChange={(e) => setCustomer({ name: e.target.value })} />
                 <Field
@@ -206,15 +207,14 @@ export function StepPlate({
                   <GenderPicker value={draft.customer.gender ?? ''} onChange={(gender) => setCustomer({ gender })} />
                 </div>
               </div>
-              <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
-                <input
-                  type="checkbox"
-                  className="size-6 accent-brand-600"
+              <div className="mt-4">
+                <SwitchRow
+                  label="Aceita receber promoções"
+                  hint="Pelo WhatsApp"
                   checked={draft.customer.accepts_marketing}
-                  onChange={(e) => setCustomer({ accepts_marketing: e.target.checked })}
+                  onChange={(accepts_marketing) => setCustomer({ accepts_marketing })}
                 />
-                <span className="font-medium">Cliente aceita receber promoções pelo WhatsApp</span>
-              </label>
+              </div>
               <Field
                 label="Código de indicação (se alguém indicou)"
                 className="mt-4"

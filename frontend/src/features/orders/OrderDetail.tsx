@@ -7,6 +7,7 @@ import {
   Camera,
   CalendarDays,
   Car,
+  Check,
   ChevronDown,
   CircleCheck,
   ClipboardList,
@@ -533,7 +534,7 @@ function ServicesSheet({ order, open, onClose }: { order: Order; open: boolean; 
       { onSuccess: () => (onClose(), toast.success('Serviços atualizados.')), onError: (e) => toast.error(e.message) },
     )
   return (
-    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button size="lg" block onClick={save} loading={actions.items.isPending} disabled={!services.length}>Salvar</Button>}>
+    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.items.isPending} disabled={!services.length}>Salvar</Button>}>
       <StepServices
         catalog={catalog.data}
         vehicleTypeId={order.vehicle_type_id}
@@ -565,7 +566,7 @@ function DiscountSheet({ order, open, onClose, employees }: { order: Order; open
       onClose={onClose}
       title="Desconto"
       footer={
-        <Button size="lg" block onClick={save} loading={actions.discount.isPending} disabled={cents > order.subtotal_cents || (needActor && !actor)}>
+        <Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.discount.isPending} disabled={cents > order.subtotal_cents || (needActor && !actor)}>
           Aplicar desconto
         </Button>
       }

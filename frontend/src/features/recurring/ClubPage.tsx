@@ -19,7 +19,7 @@ import { CampaignsTab } from './CampaignsTab'
 import { weekdaysText } from './club'
 import { clubPeopleHref } from './ClubPeoplePage'
 import { Sheet } from '@/shared/ui/Sheet'
-import { Switch } from '@/shared/ui/Switch'
+import { Switch, SwitchRow } from '@/shared/ui/Switch'
 import { useToast } from '@/shared/ui/Toast'
 import { CLUB_TABS } from '@/features/panel/nav'
 import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
@@ -382,7 +382,7 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
       title={plan ? 'Editar assinatura' : 'Nova assinatura'}
       wide
       footer={
-        <Button block size="lg" variant={status === 'delete' ? 'danger' : 'primary'} loading={actions.savePlan.isPending || actions.deletePlan.isPending} onClick={save}>
+        <Button icon={status === 'delete' ? <Trash2 className="size-5" /> : <Check className="size-5" />} block size="lg" variant={status === 'delete' ? 'danger' : 'primary'} loading={actions.savePlan.isPending || actions.deletePlan.isPending} onClick={save}>
           {status === 'delete' ? 'Excluir assinatura' : 'Salvar'}
         </Button>
       }
@@ -453,7 +453,7 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
       title={plan ? 'Editar pacote' : 'Novo pacote'}
       wide
       footer={
-        <Button block size="lg" variant={status === 'delete' ? 'danger' : 'primary'} loading={actions.savePackagePlan.isPending || actions.deletePackagePlan.isPending} onClick={save}>
+        <Button icon={status === 'delete' ? <Trash2 className="size-5" /> : <Check className="size-5" />} block size="lg" variant={status === 'delete' ? 'danger' : 'primary'} loading={actions.savePackagePlan.isPending || actions.deletePackagePlan.isPending} onClick={save}>
           {status === 'delete' ? 'Excluir pacote' : 'Salvar'}
         </Button>
       }
@@ -688,7 +688,7 @@ function LoyaltyForm({
                       on ? 'bg-brand-50 font-semibold ring-brand-200' : 'bg-white ring-line',
                     )}
                   >
-                    <span className={clsx('grid size-5 shrink-0 place-items-center rounded-md', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+                    <span className={clsx('grid size-5 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
                       {on && <Check className="size-3.5" strokeWidth={3.5} />}
                     </span>
                     <span className="min-w-0">{sv.name}</span>
@@ -849,7 +849,7 @@ function PromotionSheet({ promo, onClose }: { promo: Promotion | null; onClose: 
       { onSuccess: () => (toast.success('Promoção salva.'), onClose()), onError: (e) => toast.error(e.message) },
     )
   return (
-    <Sheet open onClose={onClose} title={promo ? 'Editar promoção' : 'Nova promoção'} footer={<Button block size="lg" loading={actions.savePromotion.isPending} onClick={save}>Salvar</Button>}>
+    <Sheet open onClose={onClose} title={promo ? 'Editar promoção' : 'Nova promoção'} footer={<Button icon={<Check className="size-5" />} block size="lg" loading={actions.savePromotion.isPending} onClick={save}>Salvar</Button>}>
       <div className="flex flex-col gap-4">
         <Field label="Nome" placeholder="Ex.: Manhã de terça" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <CheckList
@@ -865,9 +865,7 @@ function PromotionSheet({ promo, onClose }: { promo: Promotion | null; onClose: 
         <Field inline label="Às" type="time" value={form.ends} onChange={(e) => setForm({ ...form, ends: e.target.value })} />
         <Field inline label="Desconto (%)" type="number" min={1} max={100} value={form.percent} onChange={(e) => setForm({ ...form, percent: Number(e.target.value) })} />
         <AudiencePicker value={audience} onChange={setAudience} />
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Promoção ligada
-        </label>
+        <SwitchRow label="Promoção ligada" checked={form.active} onChange={(active) => setForm({ ...form, active })} />
       </div>
     </Sheet>
   )

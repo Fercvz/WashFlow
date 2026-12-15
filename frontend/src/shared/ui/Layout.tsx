@@ -84,6 +84,7 @@ export function Stat({
       <span className={clsx('tabular w-full truncate text-[15px] font-extrabold sm:text-xl', warn && 'text-orange-700')} title={value}>
         {value}
       </span>
+      {note && <span className="w-full text-xs leading-tight text-muted sm:text-sm">{note}</span>}
     </Card>
   )
   // Tamanho compacto (o mesmo dos cartões da tela Hoje): ícone pequeno junto do nome.

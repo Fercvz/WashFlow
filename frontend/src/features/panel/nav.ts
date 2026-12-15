@@ -32,6 +32,8 @@ export type NavSection = {
   label: string
   icon: LucideIcon
   end?: boolean
+  /** Outros endereços que também pertencem a esta área (ex.: a OS aberta pertence a Ordens). */
+  also?: string[]
   ownerOnly?: boolean
   tabs?: readonly SubTab[]
 }
@@ -39,7 +41,7 @@ export type NavSection = {
 export const NAV: NavSection[] = [
   { to: '/painel', label: 'Hoje', icon: Home, end: true },
   { to: '/painel/agenda', label: 'Agenda', icon: CalendarDays, tabs: AGENDA_TABS },
-  { to: '/painel/ordens', label: 'Ordens', icon: ClipboardList },
+  { to: '/painel/ordens', label: 'Ordens', icon: ClipboardList, also: ['/painel/os'] },
   { to: '/painel/clientes', label: 'Clientes', icon: Users },
   { to: '/painel/clube', label: 'Clube', icon: Crown, tabs: CLUB_TABS },
   { to: '/painel/numeros', label: 'Indicadores', icon: BarChart3, ownerOnly: true },
@@ -62,7 +64,11 @@ export const tabHref = (section: NavSection, tab: SubTab) =>
 export function activeSection(nav: NavSection[], pathname: string): NavSection | undefined {
   return [...nav]
     .sort((a, b) => b.to.length - a.to.length)
-    .find((n) => (n.end ? pathname === n.to || pathname === `${n.to}/` : pathname === n.to || pathname.startsWith(`${n.to}/`)))
+    .find(
+      (n) =>
+        (n.end ? pathname === n.to || pathname === `${n.to}/` : pathname === n.to || pathname.startsWith(`${n.to}/`)) ||
+        n.also?.some((a) => pathname === a || pathname.startsWith(`${a}/`)),
+    )
 }
 
 /** Sub-opção atual de uma lista, lida de ?aba=. Sem aba (ou aba que o perfil não vê): a primeira. */

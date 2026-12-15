@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, ArrowRight, CalendarCheck, Check, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarCheck, Check, ChevronRight, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { newKey, type ItemIn } from '@/api/client'
@@ -9,6 +9,7 @@ import { useAppointment } from '@/features/scheduling/api'
 import { clock, money } from '@/lib/format'
 import { cleanPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
+import { List } from '@/shared/ui/Layout'
 import { PageLoader } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
 import { emptyDraft, maskPhone, plateStepMissing, toggleService, vehicleTypeOf, type Draft } from './draft'
@@ -169,20 +170,26 @@ export function EntryWizard() {
         {step === 2 && <StepPhotos draft={draft} set={set} />}
         {step === 3 && (
           <div className="mx-auto max-w-3xl">
-            <h2 className="text-center text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
+            <h2 className="text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
             {/* Um funcionário por linha, o nome inteiro à mostra. */}
-            <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:gap-3">
-              {(employees.data ?? []).map((e) => (
-                <button
-                  key={e.id}
-                  onClick={() => submit(e.id)}
-                  disabled={actions.create.isPending}
-                  className="flex min-h-16 items-center rounded-2xl bg-white px-5 py-3 text-left text-xl font-bold shadow-card ring-1 ring-slate-900/[0.04] transition active:scale-[0.98] disabled:opacity-50"
-                >
-                  {e.name}
-                </button>
-              ))}
-            </div>
+            {!!employees.data?.length && (
+              <List className="mt-5 sm:mt-6">
+                {employees.data.map((e) => (
+                  <button
+                    key={e.id}
+                    onClick={() => submit(e.id)}
+                    disabled={actions.create.isPending}
+                    className="flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 sm:px-5"
+                  >
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-lg font-extrabold text-brand-700">
+                      {e.name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1 text-xl font-bold">{e.name}</span>
+                    <ChevronRight className="size-6 shrink-0 text-slate-300" />
+                  </button>
+                ))}
+              </List>
+            )}
             {!employees.data?.length && (
               <p className="mt-8 rounded-2xl bg-amber-50 p-5 text-center text-lg text-amber-800">
                 Nenhum funcionário cadastrado. Peça ao dono para cadastrar em Ajustes › Funcionários.

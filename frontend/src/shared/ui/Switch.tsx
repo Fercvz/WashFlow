@@ -19,3 +19,16 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
     </button>
   )
 }
+
+/** Opção de ligar/desligar numa linha: texto à esquerda, chave à direita (padrão do app para "ativo", "aceita promoções" etc.). */
+export function SwitchRow({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className="flex min-h-14 items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{label}</span>
+        {hint && <span className="block text-sm text-muted">{hint}</span>}
+      </span>
+      <Switch checked={checked} onChange={onChange} label={label} disabled={disabled} />
+    </div>
+  )
+}

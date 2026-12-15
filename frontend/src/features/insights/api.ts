@@ -91,3 +91,20 @@ export function heatStep(value: number, max: number): number {
   if (value <= 0 || max <= 0) return 0
   return Math.min(HEAT_STEPS.length - 1, 1 + Math.floor(((value / max) * (HEAT_STEPS.length - 2)) + 0.0001))
 }
+
+const DAY_NAMES = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
+
+/** Dia e hora com mais carros entrando, ex.: "Segunda · 6h". Nada quando não teve movimento. */
+export function busiestSlot(grid: number[][]): string | null {
+  let best = 0
+  let day = -1
+  let hour = -1
+  for (const [d, row] of grid.entries())
+    for (const [h, v] of row.entries())
+      if (v > best) {
+        best = v
+        day = d
+        hour = h
+      }
+  return day < 0 ? null : `${DAY_NAMES[day] ?? ''} · ${hour}h`
+}

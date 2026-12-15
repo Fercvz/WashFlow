@@ -1,11 +1,32 @@
 import clsx from 'clsx'
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarCheck,
+  CalendarDays,
+  Car,
+  ChevronDown,
+  ChevronRight,
+  CirclePlus,
+  Clock,
+  Megaphone,
+  Percent,
+  PieChart,
+  ReceiptText,
+  Timer,
+  Trophy,
+  UserPlus,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { money } from '@/lib/format'
 import { Card, PageLoader, SectionTitle } from '@/shared/ui/primitives'
-import { ClubIcon } from '@/features/recurring/ClubIcons'
-import { delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
+import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
+import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
 
 /** Indicadores do dono: faturamento, clube, clientes e operação do período. */
 export function InsightsPage() {
@@ -28,62 +49,84 @@ const fmtDay = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('
 function NumbersTab() {
   const [preset, setPreset] = useState<Preset | 'custom'>('30d')
   const [range, setRange] = useState<[string, string]>(() => presetRange('30d'))
+  const [picking, setPicking] = useState(false)
   const q = useInsights(range[0], range[1])
   const pick = (p: Preset) => {
     setPreset(p)
     setRange(presetRange(p))
   }
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:gap-2">
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-4 gap-2 sm:flex">
         {PRESETS.map((p) => (
           <button
             key={p.key}
             onClick={() => pick(p.key)}
-            className={clsx('h-11 min-w-0 rounded-full px-1 text-sm leading-tight font-semibold sm:px-4 sm:text-base', preset === p.key ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-line')}
+            className={clsx(
+              'h-12 min-w-0 rounded-2xl px-1 text-sm leading-tight font-semibold sm:px-5 sm:text-base',
+              preset === p.key ? 'bg-brand-600 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-line',
+            )}
           >
             {p.label}
           </button>
         ))}
-        </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-        <label className="flex flex-col text-xs font-semibold text-slate-500">
-          De
-          <input
-            type="date"
-            value={range[0]}
-            max={range[1]}
-            onChange={(e) => e.target.value && (setPreset('custom'), setRange([e.target.value, range[1]]))}
-            className="h-11 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
-          />
-        </label>
-        <label className="flex flex-col text-xs font-semibold text-slate-500">
-          Até
-          <input
-            type="date"
-            value={range[1]}
-            min={range[0]}
-            onChange={(e) => e.target.value && (setPreset('custom'), setRange([range[0], e.target.value]))}
-            className="h-11 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
-          />
-        </label>
-        </div>
       </div>
+      <Card className="overflow-hidden">
+        <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+          <CalendarDays className="size-6 shrink-0 text-brand-600" />
+          <span className="min-w-0 flex-1">
+            <span className="tabular block font-semibold">
+              {fmtFull(range[0])} – {fmtFull(range[1])}
+            </span>
+            {q.data && (
+              <span className="block text-sm text-muted">
+                Comparado com {fmtDay(q.data.previous_start)} a {fmtDay(q.data.previous_end)}
+              </span>
+            )}
+          </span>
+          <ChevronDown className={clsx('size-5 shrink-0 text-slate-500 transition', picking && 'rotate-180')} />
+        </button>
+        {picking && (
+          <div className="grid grid-cols-2 gap-2 px-4 pb-4">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+              De
+              <input
+                type="date"
+                value={range[0]}
+                max={range[1]}
+                onChange={(e) => e.target.value && (setPreset('custom'), setRange([e.target.value, range[1]]))}
+                className="h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
+              Até
+              <input
+                type="date"
+                value={range[1]}
+                min={range[0]}
+                onChange={(e) => e.target.value && (setPreset('custom'), setRange([range[0], e.target.value]))}
+                className="h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
+              />
+            </label>
+          </div>
+        )}
+      </Card>
       {q.isError && <Card className="p-5 text-red-700">{(q.error as Error).message}</Card>}
       {q.isLoading || !q.data ? !q.isError && <PageLoader /> : <Report data={q.data} />}
     </div>
   )
 }
 
-function Delta({ cur, prev, inverse = false }: { cur: number; prev: number; inverse?: boolean }) {
+const fmtFull = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR')
+
+function Delta({ cur, prev, inverse = false, dark = false }: { cur: number; prev: number; inverse?: boolean; dark?: boolean }) {
   const d = delta(cur, prev)
-  if (d === null) return <span className="text-sm text-muted">sem comparação</span>
-  if (d === 0) return <span className="text-sm text-muted">igual</span>
+  if (d === null) return <span className={clsx('text-sm', dark ? 'text-slate-400' : 'text-muted')}>Sem comparação</span>
+  if (d === 0) return <span className={clsx('text-sm', dark ? 'text-slate-400' : 'text-muted')}>Igual</span>
   const good = inverse ? d < 0 : d > 0
   const Icon = d > 0 ? ArrowUpRight : ArrowDownRight
   return (
-    <span className={clsx('inline-flex items-center gap-0.5 text-sm font-semibold', good ? 'text-emerald-700' : 'text-red-700')}>
+    <span className={clsx('inline-flex items-center gap-0.5 text-sm font-semibold', good ? (dark ? 'text-emerald-300' : 'text-emerald-700') : dark ? 'text-red-300' : 'text-red-700')}>
       <Icon className="size-4" />
       {d > 0 ? '+' : ''}
       {d}%
@@ -91,17 +134,33 @@ function Delta({ cur, prev, inverse = false }: { cur: number; prev: number; inve
   )
 }
 
-function Tile({ label, value, cur, prev, prevText, inverse }: { label: string; value: string; cur: number; prev: number; prevText: string; inverse?: boolean }) {
+/** Quadradinho colorido do ícone: a mesma linguagem do resto do app. */
+function IconTile({ icon: Icon, tone, size = 'md' }: { icon: LucideIcon; tone: string; size?: 'sm' | 'md' }) {
   return (
-    <Card className="flex min-w-0 flex-col gap-1 p-3 sm:p-5">
-      <p className="truncate text-sm font-semibold text-slate-500">{label}</p>
-      <p className="tabular truncate text-xl font-extrabold tracking-tight sm:text-3xl" title={value}>
+    <span className={clsx('grid shrink-0 place-items-center rounded-xl', size === 'sm' ? 'size-9' : 'size-11', tone)}>
+      <Icon className={size === 'sm' ? 'size-5' : 'size-6'} />
+    </span>
+  )
+}
+
+const TONE = {
+  blue: 'bg-brand-50 text-brand-700',
+  violet: 'bg-violet-100 text-violet-700',
+  green: 'bg-emerald-50 text-emerald-700',
+  orange: 'bg-orange-50 text-orange-600',
+  cyan: 'bg-cyan-100 text-cyan-800',
+  rose: 'bg-rose-100 text-rose-700',
+}
+
+function Tile({ icon, tone, label, value, cur, prev }: { icon: LucideIcon; tone: string; label: string; value: string; cur: number; prev: number }) {
+  return (
+    <Card className="flex min-w-0 flex-col items-center gap-1 px-1 py-4 text-center">
+      <IconTile icon={icon} tone={tone} />
+      <p className={clsx('tabular mt-1 w-full truncate font-extrabold tracking-tight', value.length > 6 ? 'text-lg min-[380px]:text-xl' : 'text-2xl')} title={value}>
         {value}
       </p>
-      <p className="flex flex-wrap items-center gap-x-2">
-        <Delta cur={cur} prev={prev} inverse={inverse} />
-        <span className="hidden text-xs text-muted sm:inline">antes: {prevText}</span>
-      </p>
+      <p className="text-sm leading-tight text-slate-600">{label}</p>
+      <Delta cur={cur} prev={prev} />
     </Card>
   )
 }
@@ -114,54 +173,81 @@ function Report({ data }: { data: Insights }) {
   const p = data.previous
   return (
     <>
-      <p className="-mt-3 text-sm text-muted">
-        {fmtDay(data.start)} a {fmtDay(data.end)} · comparado com {fmtDay(data.previous_start)} a {fmtDay(data.previous_end)}
-      </p>
       <Revenue c={c} p={p} />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
-        <Tile label="Lavagens" value={String(c.washes)} cur={c.washes} prev={p.washes} prevText={String(p.washes)} />
-        <Tile label="Ticket médio" value={money(c.average_ticket_cents)} cur={c.average_ticket_cents} prev={p.average_ticket_cents} prevText={money(p.average_ticket_cents)} />
-        <Tile label="Clientes novos" value={String(c.new_customers)} cur={c.new_customers} prev={p.new_customers} prevText={String(p.new_customers)} />
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <Tile icon={Car} tone={TONE.blue} label="Lavagens" value={String(c.washes)} cur={c.washes} prev={p.washes} />
+        <Tile icon={ReceiptText} tone={TONE.violet} label="Ticket médio" value={money(c.average_ticket_cents)} cur={c.average_ticket_cents} prev={p.average_ticket_cents} />
+        <Tile icon={UserPlus} tone={TONE.green} label="Novos clientes" value={String(c.new_customers)} cur={c.new_customers} prev={p.new_customers} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <div>
-          <SectionTitle action={<Link to="/painel/clube" className="text-sm font-semibold text-brand-700">Abrir o Clube</Link>}>Clube</SectionTitle>
-          <Card className="flex flex-col gap-4 p-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Big icon={<ClubIcon kind="subscription" />} label="Assinantes" value={String(data.active_subscriptions)} />
-              <Big icon={<ClubIcon kind="package" />} label="Recebido do clube" value={money(c.recurring_revenue_cents)} />
+          <SectionTitle
+            action={
+              <Link to="/painel/clube" className="flex items-center gap-0.5 text-sm font-semibold text-brand-700">
+                Abrir Clube <ChevronRight className="size-4" />
+              </Link>
+            }
+          >
+            Clube
+          </SectionTitle>
+          <Card className="divide-y divide-line">
+            <div className="grid grid-cols-2 gap-3 p-4">
+              <Headline icon={CLUB_ICONS.subscription} tone={TONE.violet} label="Assinantes" value={String(data.active_subscriptions)} />
+              <Headline icon={Wallet} tone={TONE.cyan} label="Recebido do clube" value={money(c.recurring_revenue_cents)} />
             </div>
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
-              <Mini label="Assinatura" value={c.subscription_washes} />
-              <Mini label="Pacote" value={c.package_washes} />
-              <Mini label="Grátis" value={c.loyalty_rewards} />
+            <div className="p-4">
+              <div className="grid grid-cols-3 gap-2">
+                <ClubCount kind="subscription" label="Assinatura" value={c.subscription_washes} />
+                <ClubCount kind="package" label="Pacote" value={c.package_washes} />
+                <ClubCount kind="loyalty" label="Grátis" value={c.loyalty_rewards} />
+              </div>
+              <p className="mt-2 text-center text-sm text-muted">Lavagens feitas pelo Clube</p>
             </div>
-            <Row label="Campanhas: enviadas → voltaram" value={`${c.campaign_messages} → ${c.campaign_returns}`} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
+              <Megaphone className="size-5 shrink-0 text-slate-500" />
+              <span className="font-semibold">Campanhas</span>
+              <span className="ml-auto flex shrink-0 items-center gap-1.5 text-sm text-slate-600">
+                <span className="tabular text-base font-bold text-ink">{c.campaign_messages}</span> enviadas
+                <ArrowRight className="size-4 text-slate-400" />
+                <span className="tabular text-base font-bold text-ink">{c.campaign_returns}</span> voltaram
+              </span>
+            </div>
           </Card>
         </div>
         <div>
           <SectionTitle>Clientes</SectionTitle>
-          <Card className="flex flex-col gap-4 p-5">
-            <div>
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="font-medium">Voltaram em até 60 dias</p>
-                <p className="tabular text-xl font-extrabold">{pct(c.return_rate_pct)}</p>
+          <Card className="divide-y divide-line">
+            <div className="p-4">
+              <div className="flex items-center gap-3">
+                <IconTile icon={Users} tone={TONE.green} />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-tight">Retorno em até 60 dias</p>
+                  <p className="text-sm text-muted">Anterior: {pct(p.return_rate_pct)}</p>
+                </div>
+                <p className="tabular text-2xl font-extrabold text-emerald-700 min-[380px]:text-3xl">{pct(c.return_rate_pct)}</p>
               </div>
-              <div className="mt-2 h-2.5 rounded-full bg-slate-100">
-                <div className="h-2.5 rounded-full bg-brand-500" style={{ width: `${Math.min(100, c.return_rate_pct ?? 0)}%` }} />
+              <div className="mt-3 h-2.5 rounded-full bg-slate-100">
+                <div className="h-2.5 rounded-full bg-emerald-500" style={{ width: `${Math.min(100, c.return_rate_pct ?? 0)}%` }} />
               </div>
-              <p className="mt-1 text-xs text-muted">antes: {pct(p.return_rate_pct)}</p>
             </div>
-            <Row label="Novos × recorrentes" value={`${c.new_customers} × ${c.returning_customers}`} />
-            <Row label="Intervalo médio entre visitas" value={num(c.average_interval_days, ' dias')} />
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
-              <div>
-                <p className="font-semibold text-orange-900">{data.inactive_customers} sem vir há +60 dias</p>
+            <div className="flex flex-col gap-3 p-4">
+              <Row label="Novos clientes" value={String(c.new_customers)} />
+              <Row label="Clientes recorrentes" value={String(c.returning_customers)} />
+              <Row label="Intervalo médio entre visitas" value={num(c.average_interval_days, ' dias')} />
+            </div>
+            <div className="flex items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="font-semibold">Ausentes há +60 dias</p>
+                <p className="tabular text-2xl font-extrabold">{data.inactive_customers}</p>
               </div>
-              <Link to="/painel/clube?aba=campanhas&inativos=60" className="flex h-11 shrink-0 items-center rounded-xl bg-receivable px-4 font-semibold text-white">
-                Chamar de volta
-              </Link>
+              {data.inactive_customers > 0 ? (
+                <Link to="/painel/clube?aba=campanhas&inativos=60" className="flex h-12 shrink-0 items-center rounded-xl bg-receivable px-3 font-semibold text-white">
+                  Chamar de volta
+                </Link>
+              ) : (
+                <span className="flex h-12 shrink-0 items-center rounded-xl bg-slate-100 px-3 font-semibold text-slate-400">Chamar de volta</span>
+              )}
             </div>
           </Card>
         </div>
@@ -170,167 +256,181 @@ function Report({ data }: { data: Insights }) {
       <div>
         <SectionTitle>Operação</SectionTitle>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Small label="Tempo até ficar pronto" value={num(c.average_service_minutes, ' min')} hint={`antes: ${num(p.average_service_minutes, ' min')}`} />
-          <Small label="Agendamentos (faltas)" value={`${c.appointments} (${c.no_shows})`} hint={`antes: ${p.appointments} (${p.no_shows})`} />
-          <Small label="Extras aprovados" value={money(c.extras_cents)} hint={`${c.extras_count} ${c.extras_count === 1 ? 'serviço' : 'serviços'}`} />
-          <Small label="Descontos dados" value={money(c.discounts_cents)} hint={`antes: ${money(p.discounts_cents)}`} />
+          <Small icon={Timer} tone={TONE.blue} label="Tempo de lavagem" value={num(c.average_service_minutes, ' min')} hint={`Anterior: ${num(p.average_service_minutes, ' min')}`} />
+          <Small
+            icon={CalendarCheck}
+            tone={TONE.violet}
+            label="Agendamentos"
+            value={String(c.appointments)}
+            hint={`${c.no_shows} ${c.no_shows === 1 ? 'falta' : 'faltas'} · Antes: ${p.appointments} (${p.no_shows})`}
+          />
+          <Small icon={CirclePlus} tone={TONE.green} label="Extras aprovados" value={money(c.extras_cents)} hint={`${c.extras_count} ${c.extras_count === 1 ? 'serviço' : 'serviços'}`} />
+          <Small icon={Percent} tone={TONE.orange} label="Descontos dados" value={money(c.discounts_cents)} hint={`Anterior: ${money(p.discounts_cents)}`} />
         </div>
       </div>
 
       <div>
-        <SectionTitle>Movimento por dia e hora</SectionTitle>
-        <Heatmap grid={data.heatmap} />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <RankList
-          title="Serviços mais feitos"
-          empty="Nenhum serviço no período."
-          rows={data.top_services.map((s) => ({ key: s.service_id, label: s.name, value: s.count, text: `${s.count}× · ${money(s.amount_cents)}` }))}
-        />
-        <RankList
-          title="Faturamento por tipo de veículo"
-          empty="Nenhum pagamento no período."
-          rows={data.by_vehicle_type.map((t) => ({ key: t.name, label: t.name, value: t.amount_cents, text: money(t.amount_cents) }))}
-        />
-        <RankList
-          title="Clientes mais fiéis"
-          empty="Nenhum cliente no período."
-          rows={data.top_customers.map((t) => ({
-            key: t.customer_id,
-            label: t.name,
-            value: t.washes,
-            text: `${t.washes} ${t.washes === 1 ? 'lavagem' : 'lavagens'}`,
-            to: `/painel/clientes/${t.customer_id}`,
-          }))}
-        />
+        <SectionTitle>Desempenho</SectionTitle>
+        <div className="flex flex-col gap-3">
+          <Heatmap grid={data.heatmap} />
+          <div className="grid gap-3 lg:grid-cols-3 [&>*]:min-w-0">
+            <RankList
+              icon={Car}
+              title="Serviços mais realizados"
+              empty="Nenhum serviço no período."
+              rows={data.top_services.slice(0, 5).map((s) => ({ key: s.service_id, label: s.name, sub: `${s.count} ${s.count === 1 ? 'serviço' : 'serviços'}`, value: s.count, text: money(s.amount_cents) }))}
+            />
+            <RankList
+              icon={PieChart}
+              title="Faturamento por veículo"
+              empty="Nenhum pagamento no período."
+              rows={data.by_vehicle_type.map((t) => ({ key: t.name, label: t.name, value: t.amount_cents, text: money(t.amount_cents) }))}
+            />
+            <RankList
+              icon={Trophy}
+              iconClass="text-orange-500"
+              title="Clientes mais fiéis"
+              empty="Nenhum cliente no período."
+              numbered
+              rows={data.top_customers.map((t) => ({
+                key: t.customer_id,
+                label: t.name,
+                value: t.washes,
+                text: `${t.washes} ${t.washes === 1 ? 'lavagem' : 'lavagens'}`,
+                to: `/painel/clientes/${t.customer_id}`,
+              }))}
+            />
+          </div>
+        </div>
       </div>
     </>
   )
 }
 
-/** Faturamento em destaque, com a parte das lavagens e a do clube numa barra só. */
+/** Faturamento em destaque num cartão escuro, com a parte das lavagens e a do clube numa barra só. */
 function Revenue({ c, p }: { c: Insights['current']; p: Insights['previous'] }) {
   const total = Math.max(1, c.revenue_cents)
   const parts = [
-    { key: 'Lavagens', cents: c.order_revenue_cents, color: 'bg-brand-600' },
-    { key: 'Clube', cents: c.recurring_revenue_cents, color: 'bg-violet-500' },
+    { key: 'Lavagens', cents: c.order_revenue_cents, color: 'bg-brand-400' },
+    { key: 'Clube', cents: c.recurring_revenue_cents, color: 'bg-violet-400' },
   ]
   return (
-    <Card className="flex flex-col gap-4 p-5 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-500">Faturamento</p>
-          <p className="tabular text-4xl font-extrabold tracking-tight sm:text-5xl">{money(c.revenue_cents)}</p>
-        </div>
-        <p className="flex items-center gap-2">
-          <Delta cur={c.revenue_cents} prev={p.revenue_cents} />
-          <span className="text-sm text-muted">antes: {money(p.revenue_cents)}</span>
+    <div className="flex flex-col gap-4 rounded-3xl bg-[#0f1a3a] p-5 text-white shadow-sm sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-medium text-slate-300">Faturamento no período</p>
+        <Wallet className="size-6 shrink-0 text-slate-300" />
+      </div>
+      <div>
+        <p className="tabular text-4xl font-extrabold tracking-tight sm:text-5xl">{money(c.revenue_cents)}</p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-slate-400">
+          Período anterior: {money(p.revenue_cents)}
+          <Delta cur={c.revenue_cents} prev={p.revenue_cents} dark />
         </p>
       </div>
-      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-slate-100">
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-white/10">
         {parts.map((x) =>
           x.cents > 0 ? <div key={x.key} title={`${x.key}: ${money(x.cents)}`} className={clsx('h-3 first:rounded-l-full last:rounded-r-full', x.color)} style={{ width: `${(x.cents / total) * 100}%` }} /> : null,
         )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="flex flex-col gap-2">
         {parts.map((x) => (
-          <p key={x.key} className="flex items-center justify-between gap-2 text-[15px]">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className={clsx('size-3 shrink-0 rounded-sm', x.color)} />
-              <span className="truncate text-slate-600">{x.key}</span>
-            </span>
-            <span className="tabular shrink-0 font-bold">
-              {money(x.cents)} <span className="font-normal text-muted">· {Math.round((x.cents * 100) / total)}%</span>
-            </span>
+          <p key={x.key} className="flex items-center gap-2 text-[15px]">
+            <span className={clsx('size-3 shrink-0 rounded-full', x.color)} />
+            <span className="min-w-0 flex-1 truncate">{x.key}</span>
+            <span className="tabular shrink-0 font-bold">{money(x.cents)}</span>
+            <span className="tabular w-11 shrink-0 text-right text-sm text-slate-400">{Math.round((x.cents * 100) / total)}%</span>
           </p>
         ))}
       </div>
-    </Card>
+    </div>
   )
 }
 
-function Big({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function Headline({ icon, tone, label, value }: { icon: LucideIcon; tone: string; label: string; value: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="flex items-center gap-2 text-sm text-slate-500">
-        {icon}
-        <span className="truncate">{label}</span>
+    <div className="flex min-w-0 flex-col gap-2">
+      <span className="flex items-center gap-2 text-sm leading-tight text-slate-600">
+        <IconTile icon={icon} tone={tone} size="sm" />
+        <span className="min-w-0">{label}</span>
       </span>
-      <span className="tabular truncate text-2xl font-extrabold">{value}</span>
+      <span className="tabular truncate text-xl font-extrabold min-[380px]:text-2xl" title={value}>
+        {value}
+      </span>
     </div>
   )
 }
 
-function Mini({ label, value }: { label: string; value: number }) {
+function ClubCount({ kind, label, value }: { kind: keyof typeof CLUB_ICONS; label: string; value: number }) {
+  const tone = kind === 'subscription' ? TONE.violet : kind === 'package' ? TONE.cyan : TONE.rose
   return (
-    <div>
-      <p className="tabular text-xl font-extrabold">{value}</p>
-      <p className="text-xs text-muted">lavagens {label === 'Grátis' ? 'grátis' : `de ${label.toLowerCase()}`}</p>
+    <div className="flex flex-col items-center gap-1 rounded-xl bg-slate-50 py-3">
+      <IconTile icon={CLUB_ICONS[kind]} tone={tone} size="sm" />
+      <p className="tabular text-2xl font-extrabold">{value}</p>
+      <p className="text-sm text-slate-600">{label}</p>
     </div>
   )
 }
 
-function Small({ label, value, hint }: { label: string; value: string; hint: string }) {
+function Small({ icon, tone, label, value, hint }: { icon: LucideIcon; tone: string; label: string; value: string; hint: string }) {
   return (
-    <Card className="flex min-w-0 flex-col gap-1 p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="tabular truncate text-xl font-extrabold">{value}</p>
-      <p className="truncate text-xs text-muted">{hint}</p>
+    <Card className="flex min-w-0 flex-col gap-2 p-4">
+      <span className="flex items-center gap-2 text-sm leading-tight text-slate-600">
+        <IconTile icon={icon} tone={tone} size="sm" />
+        <span className="min-w-0">{label}</span>
+      </span>
+      <p className="tabular truncate text-2xl font-extrabold" title={value}>
+        {value}
+      </p>
+      <p className="text-xs text-muted">{hint}</p>
     </Card>
   )
 }
 
-function Row({ label, value, hint, link }: { label: string; value: string; hint?: string; link?: { to: string; text: string } }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <p className="font-medium">{label}</p>
-        {hint && <p className="text-xs text-muted">{hint}</p>}
-      </div>
-      <div className="text-right">
-        <p className="tabular font-bold">{value}</p>
-        {link && (
-          <Link to={link.to} className="text-sm font-semibold text-brand-700">
-            {link.text}
-          </Link>
-        )}
-      </div>
+      <p className="text-slate-600">{label}</p>
+      <p className="tabular shrink-0 font-bold">{value}</p>
     </div>
   )
 }
 
-type RankRow = { key: string; label: string; value: number; text: string; to?: string }
+type RankRow = { key: string; label: string; sub?: string; value: number; text: string; to?: string }
 
-function RankList({ title, rows, empty }: { title: string; rows: RankRow[]; empty: string }) {
+function RankList({ icon: Icon, iconClass, title, rows, empty, numbered }: { icon: LucideIcon; iconClass?: string; title: string; rows: RankRow[]; empty: string; numbered?: boolean }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
-    <div>
-      <SectionTitle>{title}</SectionTitle>
-      <Card className="flex flex-col gap-3 p-5">
-        {rows.length === 0 && <p className="text-muted">{empty}</p>}
-        {rows.map((r) => {
-          const label = r.to ? (
-            <Link to={r.to} className="truncate font-semibold hover:text-brand-700">
-              {r.label}
-            </Link>
-          ) : (
-            <span className="truncate font-semibold">{r.label}</span>
-          )
-          return (
-            <div key={r.key} title={`${r.label}: ${r.text}`}>
-              <div className="flex items-baseline justify-between gap-2">
+    <Card className="flex flex-col gap-4 p-4">
+      <p className="flex items-center gap-2 text-lg font-bold">
+        <Icon className={clsx('size-5 shrink-0', iconClass ?? 'text-brand-600')} />
+        {title}
+      </p>
+      {rows.length === 0 && <p className="text-muted">{empty}</p>}
+      {rows.map((r, i) => {
+        const label = r.to ? (
+          <Link to={r.to} className="min-w-0 truncate font-semibold hover:text-brand-700">
+            {r.label}
+          </Link>
+        ) : (
+          <span className="min-w-0 truncate font-semibold">{r.label}</span>
+        )
+        return (
+          <div key={r.key} title={`${r.label}: ${r.text}`}>
+            <div className="flex items-center gap-2">
+              {numbered && <span className="tabular w-6 shrink-0 font-bold text-brand-600">{String(i + 1).padStart(2, '0')}</span>}
+              <div className="flex min-w-0 flex-1 flex-col">
                 {label}
-                <span className="tabular shrink-0 text-sm text-slate-600">{r.text}</span>
+                {r.sub && <span className="text-sm text-muted">{r.sub}</span>}
               </div>
-              <div className="mt-1 h-2 rounded-full bg-slate-100">
-                <div className="h-2 rounded-full bg-brand-500" style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} />
-              </div>
+              <span className="tabular shrink-0 text-slate-700">{r.text}</span>
             </div>
-          )
-        })}
-      </Card>
-    </div>
+            <div className="mt-2 h-2 rounded-full bg-slate-100">
+              <div className="h-2 rounded-full bg-brand-600" style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} />
+            </div>
+          </div>
+        )
+      })}
+    </Card>
   )
 }
 
@@ -341,50 +441,72 @@ function Heatmap({ grid }: { grid: number[][] }) {
   const used = grid[0]?.map((_, h) => grid.some((row) => (row[h] ?? 0) > 0)) ?? []
   const first = Math.max(0, used.indexOf(true) - 1)
   const last = used.lastIndexOf(true) === -1 ? -1 : Math.min(23, used.lastIndexOf(true) + 1)
-  if (last === -1) return <Card className="p-5 text-muted">Nenhuma lavagem no período.</Card>
+  const title = (
+    <p className="flex items-center gap-2 text-lg font-bold">
+      <Clock className="size-5 shrink-0 text-brand-600" />
+      Movimento por dia e hora
+    </p>
+  )
+  if (last === -1)
+    return (
+      <Card className="flex flex-col gap-3 p-4">
+        {title}
+        <p className="text-muted">Nenhuma lavagem no período.</p>
+      </Card>
+    )
   const hours = Array.from({ length: last - first + 1 }, (_, i) => first + i)
   const max = Math.max(...grid.flat())
+  const peak = busiestSlot(grid)
   return (
-    <Card className="overflow-x-auto p-5">
-      <table className="border-separate border-spacing-0.5 text-xs">
-        <thead>
-          <tr>
-            <th />
-            {hours.map((h) => (
-              <th key={h} className="w-9 font-semibold text-slate-500">
-                {h}h
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {grid.map((row, d) => (
-            <tr key={DAYS[d]}>
-              <th className="pr-2 text-left font-semibold text-slate-500">{DAYS[d]}</th>
-              {hours.map((h) => {
-                const v = row[h] ?? 0
-                const step = heatStep(v, max)
-                return (
-                  <td
-                    key={h}
-                    title={`${DAYS[d]}, ${h}h: ${v} ${v === 1 ? 'carro' : 'carros'}`}
-                    className={clsx('h-8 w-9 rounded-md text-center tabular font-semibold', HEAT_STEPS[step], step >= 3 ? 'text-white' : 'text-slate-600')}
-                  >
-                    {v || ''}
-                  </td>
-                )
-              })}
+    <Card className="flex flex-col gap-4 p-4">
+      {title}
+      <div className="overflow-x-auto">
+        <table className="w-full border-separate border-spacing-1 text-xs">
+          <thead>
+            <tr>
+              <th className="w-10" />
+              {hours.map((h) => (
+                <th key={h} className="min-w-8 font-semibold text-slate-500">
+                  {h}h
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-3 flex items-center gap-2 text-xs text-muted">
+          </thead>
+          <tbody>
+            {grid.map((row, d) => (
+              <tr key={DAYS[d]}>
+                <th className="pr-1 text-left font-semibold text-slate-500">{DAYS[d]}</th>
+                {hours.map((h) => {
+                  const v = row[h] ?? 0
+                  const step = heatStep(v, max)
+                  return (
+                    <td
+                      key={h}
+                      title={`${DAYS[d]}, ${h}h: ${v} ${v === 1 ? 'carro' : 'carros'}`}
+                      className={clsx('h-7 min-w-8 rounded-md text-center tabular font-semibold', step === 0 ? 'bg-slate-100' : HEAT_STEPS[step], step >= 3 ? 'text-white' : 'text-slate-600')}
+                    >
+                      {v || ''}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="flex items-center justify-center gap-1.5 text-sm text-muted">
         Menos
-        {HEAT_STEPS.map((s) => (
-          <span key={s} className={clsx('size-4 rounded', s)} />
+        {HEAT_STEPS.map((s, i) => (
+          <span key={s} className={clsx('size-4 rounded-full', i === 0 ? 'bg-slate-100' : s)} />
         ))}
-        Mais carros entrando
+        Mais
       </p>
+      {peak && (
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+          <span className="text-slate-600">Maior movimento</span>
+          <span className="font-bold">{peak}</span>
+        </div>
+      )}
     </Card>
   )
 }

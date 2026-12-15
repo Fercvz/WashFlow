@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, ChevronRight, Mail, MessageCircle, Pencil, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, Banknote, CalendarDays, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
 import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
@@ -23,6 +23,7 @@ import { BottomBar } from '@/shared/ui/BottomBar'
 import { Collapsible } from '@/shared/ui/Collapsible'
 import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
+import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { CustomerLinkCard } from './CustomerLinkCard'
 import { AddVehicleSheet, NewCustomerSheet } from './CustomerForms'
@@ -202,6 +203,7 @@ export function CustomerPage() {
   const [addingCar, setAddingCar] = useState(false)
   const [allOrders, setAllOrders] = useState(false)
   const [spending, setSpending] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
   const { data: me } = useMe()
   if (!detail.data) return <PageLoader />
   const { customer: c, vehicles, stats, orders } = detail.data
@@ -211,7 +213,7 @@ export function CustomerPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
       <button onClick={() => navigate('/painel/clientes')} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
-        <ArrowLeft className="size-5" /> Clientes
+        <ArrowLeft className="size-5" /> Detalhes do cliente
       </button>
       {/* Uma coluna só, na ordem do dia a dia: dados e números, carros, histórico, link e LGPD. */}
       <div className="flex flex-col gap-5">
@@ -244,29 +246,18 @@ export function CustomerPage() {
                 <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
                 <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email}</span></li>
                 <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}{genderLabel(c.gender) ? ` · ${genderLabel(c.gender)}` : ''}</li>
-                <li className="text-muted">CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
+                <li className="flex items-center gap-2.5 text-muted"><IdCard className="size-4 shrink-0 text-slate-400" /> CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
               </ul>
             </>
           )}
         </Card>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <button type="button" onClick={() => setSpending(true)} className="col-span-2 text-left sm:col-span-1" aria-label="Ver em que o cliente gastou">
-            <Card className="flex min-w-0 items-center gap-2 p-3 transition hover:ring-brand-200 active:bg-slate-50 sm:p-5">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted">Gasto total</p>
-                <p className="tabular text-xl font-extrabold sm:text-2xl">{money(stats.total_spent_cents)}</p>
-              </div>
-              <ChevronRight className="size-5 shrink-0 text-slate-400" />
-            </Card>
+        {/* Três números lado a lado; lavagens no meio, em destaque. */}
+        <div className="grid grid-cols-[1.15fr_0.85fr_1fr] gap-2 sm:gap-3">
+          <button type="button" onClick={() => setSpending(true)} className="min-w-0 text-left" aria-label="Ver em que o cliente gastou">
+            <StatTile icon={<Coins className="size-6" />} label="Gasto total" value={money(stats.total_spent_cents)} more />
           </button>
-          <Card className="min-w-0 p-3 sm:p-5">
-            <p className="text-sm text-muted">Lavagens</p>
-            <p className="tabular text-xl font-extrabold sm:text-2xl">{stats.washes}</p>
-          </Card>
-          <Card className={clsx('min-w-0 p-3 sm:p-5', owed > 0 && 'ring-2 ring-orange-200')}>
-            <p className="text-sm text-muted">{owed > 0 ? 'Devendo' : 'A receber'}</p>
-            <p className={clsx('tabular text-xl font-extrabold sm:text-2xl', owed > 0 && 'text-orange-700')}>{money(owed)}</p>
-          </Card>
+          <StatTile icon={<Car className="size-6" />} label="Lavagens" value={String(stats.washes)} highlight />
+          <StatTile icon={<Banknote className="size-6" />} label={owed > 0 ? 'Devendo' : 'A receber'} value={money(owed)} warn={owed > 0} />
         </div>
         <SpendingSheet open={spending} onClose={() => setSpending(false)} customerId={c.id} />
         {!bucket && <Collapsible
@@ -320,7 +311,16 @@ export function CustomerPage() {
               <CustomerBenefits customerId={c.id} vehicles={vehicles} canMessage={!c.erased_at} />
             </Collapsible>
             <Collapsible id="cliente.link" title="Link pessoal">
-              <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} />
+              <Card>
+                <button type="button" onClick={() => setLinkOpen(true)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-slate-50">
+                  <Link2 className="size-5 shrink-0 text-slate-500" />
+                  <span className="min-w-0 flex-1 text-slate-600">Histórico, fotos da inspeção e dados</span>
+                  <ChevronRight className="size-5 shrink-0 text-slate-400" />
+                </button>
+              </Card>
+              <Sheet open={linkOpen} onClose={() => setLinkOpen(false)} title="Link pessoal">
+                <CustomerLinkCard customerId={c.id} name={c.name} whatsapp={c.whatsapp} bare />
+              </Sheet>
             </Collapsible>
             {owner && (
               <Collapsible id="cliente.lgpd" title="Baixar dados ou excluir cliente" defaultOpen={false}>
@@ -331,6 +331,26 @@ export function CustomerPage() {
         )}
       </div>
     </div>
+  )
+}
+
+/** Número da ficha: ícone, rótulo e valor. No celular o ícone fica em cima para caber três lado a lado. */
+function StatTile({ icon, label, value, highlight, warn, more }: { icon: ReactNode; label: string; value: string; highlight?: boolean; warn?: boolean; more?: boolean }) {
+  return (
+    <Card
+      className={clsx(
+        'flex h-full min-w-0 flex-col items-center gap-1 px-2 py-3 text-center transition sm:flex-row sm:gap-3 sm:p-4 sm:text-left',
+        highlight && 'bg-brand-50 ring-brand-200',
+        warn && 'ring-2 ring-orange-200',
+        more && 'hover:ring-brand-200 active:bg-slate-50',
+      )}
+    >
+      <span className={clsx('shrink-0', highlight ? 'text-brand-600' : warn ? 'text-orange-600' : 'text-slate-500')}>{icon}</span>
+      <span className={clsx('flex min-w-0 flex-col', highlight && 'sm:items-center sm:flex-1')}>
+        <span className="text-xs text-muted sm:text-sm">{label}</span>
+        <span className={clsx('tabular font-extrabold', highlight ? 'text-2xl' : 'text-[15px] sm:text-xl', warn && 'text-orange-700')}>{value}</span>
+      </span>
+    </Card>
   )
 }
 

@@ -110,9 +110,10 @@ export const useClubFields = () =>
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => unwrap(api.GET('/api/message-templates')) })
 
 /** Cobrança, lembretes e ofertas já com os dados deste cliente. */
-export const useClubMessages = (customerId: string) =>
+export const useClubMessages = (customerId: string, enabled = true) =>
   useQuery({
     queryKey: ['recurring', 'messages', customerId],
+    enabled,
     queryFn: () => unwrap(api.GET('/api/customers/{customer_id}/club-messages', { params: { path: { customer_id: customerId } } })),
   })
 

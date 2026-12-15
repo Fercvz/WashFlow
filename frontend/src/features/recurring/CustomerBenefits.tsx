@@ -1,18 +1,17 @@
 import clsx from 'clsx'
-import { Check, MessageCircle, Package, Repeat, XCircle } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Check, MessageCircle, Package, Repeat, Trash2 } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import { newKey, type S } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
 import { openWhatsApp, useCatalog } from '@/features/orders/api'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { DeleteButton } from '@/shared/ui/DeleteButton'
 import { Badge, Card } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { ClubIcon } from './ClubIcons'
-import { MONEY_METHODS, useBenefits, useClubMessages, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type Subscription } from './api'
+import { MONEY_METHODS, useBenefits, useClubMessages, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type ReadyMessage, type Subscription } from './api'
 
 const STATE = { ok: ['Em dia', 'ready'], overdue: ['Atrasada', 'receivable'], cancelled: ['Cancelada', 'neutral'] } as const
 
@@ -22,116 +21,125 @@ const plateOf = (v: Vehicle) => v.plate_display ?? v.provisional_label ?? ''
 /** Mensalidade em aberto que já venceu ou vence hoje. */
 const openCharge = (s: Subscription) => s.charges.find((c) => !c.paid_at && c.due_date <= isoDate(new Date()))
 
-/** Na ficha do cliente: tudo do clube num lugar só, com vender e receber na mesma tela. */
+/** Na ficha do cliente: tudo do clube num lugar só, com vender, receber e mandar mensagem na mesma tela. */
 export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { customerId: string; vehicles: Vehicle[]; canMessage?: boolean }) {
   const benefits = useBenefits(customerId)
   const { data: me } = useMe()
+  const owner = isOwner(me)
+  const messages = useClubMessages(customerId, canMessage && owner)
   const [sheet, setSheet] = useState<null | 'package' | 'subscribe'>(null)
   const [receiving, setReceiving] = useState<{ sub: Subscription; chargeId: string; amount: number } | null>(null)
+  const [cancelling, setCancelling] = useState<Subscription | null>(null)
   const b = benefits.data
   if (!b) return null
   const subs = b.subscriptions ?? (b.subscription ? [b.subscription] : [])
   const free = vehicles.filter((v) => !subs.some((s) => s.vehicle_id === v.id))
+  // Só o dono manda mensagem do clube; cada linha leva a mensagem certa para o momento do cliente.
+  const pick = (...keys: string[]) => (canMessage && owner ? messages.data?.find((m) => keys.includes(m.key)) : undefined)
+  const debt = pick('debt')
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Button size="lg" onClick={() => setSheet('subscribe')} disabled={free.length === 0} icon={<Repeat className="size-5" />}>
+      <div className="grid grid-cols-2 gap-2">
+        <Button size="lg" className="px-2 text-[15px] sm:px-6 sm:text-base" onClick={() => setSheet('subscribe')} disabled={free.length === 0} icon={<Repeat className="size-5" />}>
           Vender assinatura
         </Button>
-        <Button size="lg" variant="secondary" onClick={() => setSheet('package')} icon={<Package className="size-5" />}>
+        <Button size="lg" variant="secondary" className="px-2 text-[15px] sm:px-6 sm:text-base" onClick={() => setSheet('package')} icon={<Package className="size-5" />}>
           Vender pacote
         </Button>
       </div>
       {vehicles.length === 0 && <p className="text-sm text-muted">Para vender assinatura, inclua o carro do cliente em Veículos.</p>}
 
       <Card className="divide-y divide-line">
-        <section className="flex flex-col gap-3 p-4">
-          <h3 className="flex items-center gap-2 font-bold">
-            <ClubIcon kind="subscription" /> Assinatura
-          </h3>
+        <ClubLine kind="subscription" label="Assinatura" message={subs.length ? pick('subscription_use') : pick('offer_subscriptions')}>
           {subs.length === 0 && <p className="text-muted">Nenhuma assinatura.</p>}
           {subs.map((s) => (
-            <SubscriptionRow key={s.id} s={s} manyCars={subs.length > 1} onReceive={(chargeId, amount) => setReceiving({ sub: s, chargeId, amount })} />
+            <SubscriptionRow
+              key={s.id}
+              s={s}
+              manyCars={subs.length > 1}
+              onReceive={(chargeId, amount) => setReceiving({ sub: s, chargeId, amount })}
+              onCancel={() => setCancelling(s)}
+            />
           ))}
-        </section>
-        <section className="flex flex-col gap-2 p-4">
-          <h3 className="flex items-center gap-2 font-bold">
-            <ClubIcon kind="package" /> Pacotes
-          </h3>
-          {b.packages.length === 0 && <p className="text-muted">Nenhum pacote com lavagens.</p>}
+        </ClubLine>
+        <ClubLine kind="package" label="Pacotes" message={b.packages.length ? pick('package_use') : pick('offer_packages')}>
+          {b.packages.length === 0 && <p className="text-muted">Nenhum pacote.</p>}
           {b.packages.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-semibold">{p.name}</span>
-              <span className="text-sm text-muted">
+            <div key={p.id}>
+              <p className="font-semibold">{p.name}</p>
+              <p className="text-sm text-muted">
                 restam {p.balance} de {p.quantity}
                 {p.expires_on ? ` · vale até ${dateBR(p.expires_on)}` : ''}
-              </span>
+              </p>
             </div>
           ))}
-        </section>
+        </ClubLine>
         {b.loyalty.enabled && (
-          <section className="flex flex-col gap-2 p-4">
-            <h3 className="flex items-center gap-2 font-bold">
-              <ClubIcon kind="loyalty" /> Fidelidade
-            </h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <span>
-                Cartela: {b.loyalty.stamps} de {b.loyalty.required}
-              </span>
-              {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
-            </div>
-          </section>
+          <ClubLine kind="loyalty" label="Fidelidade" message={pick('reward_ready', 'loyalty_progress')}>
+            <p>
+              Cartela: {b.loyalty.stamps} de {b.loyalty.required}
+            </p>
+            {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+          </ClubLine>
+        )}
+        {debt && (
+          <button type="button" onClick={() => openWhatsApp(debt.whatsapp_url)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left font-semibold text-orange-900 hover:bg-orange-50">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-orange-100 text-orange-700">
+              <MessageCircle className="size-4" strokeWidth={2.5} />
+            </span>
+            <span className="min-w-0 flex-1">{debt.label}</span>
+            <WhatsAppMark />
+          </button>
         )}
       </Card>
-      {canMessage && isOwner(me) && <ReadyMessages customerId={customerId} />}
       {sheet === 'package' && <SellPackageSheet customerId={customerId} vehicles={vehicles} onClose={() => setSheet(null)} />}
       {sheet === 'subscribe' && <SubscribeSheet vehicles={free} onClose={() => setSheet(null)} />}
       {receiving && <ReceiveSheet {...receiving} onClose={() => setReceiving(null)} />}
+      <CancelSubscriptionSheet sub={cancelling} onClose={() => setCancelling(null)} />
     </div>
   )
 }
 
-const MESSAGE_ICON: Record<string, 'subscription' | 'package' | 'loyalty' | undefined> = {
-  subscription_use: 'subscription',
-  offer_subscriptions: 'subscription',
-  package_use: 'package',
-  offer_packages: 'package',
-  loyalty_progress: 'loyalty',
-  reward_ready: 'loyalty',
+function WhatsAppMark() {
+  return <MessageCircle className="size-6 shrink-0 text-emerald-600" />
 }
 
-/** Mensagens prontas para este cliente (mesma ideia do link pessoal: um toque abre o WhatsApp). */
-function ReadyMessages({ customerId }: { customerId: string }) {
-  const q = useClubMessages(customerId)
-  if (!q.data?.length) return null
+/** Uma linha do clube: ícone e nome à esquerda, o que o cliente tem no meio e o WhatsApp à direita. */
+function ClubLine({ kind, label, message, children }: { kind: 'subscription' | 'package' | 'loyalty'; label: string; message?: ReadyMessage; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm font-bold tracking-wide text-slate-500 uppercase">Enviar no WhatsApp</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {q.data.map((m) => {
-          const kind = MESSAGE_ICON[m.key]
-          return (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => openWhatsApp(m.whatsapp_url)}
-              className={clsx(
-                'flex min-h-14 items-center gap-3 rounded-xl px-4 text-left font-semibold ring-1 active:scale-[0.99]',
-                m.key === 'debt' ? 'bg-orange-50 text-orange-900 ring-orange-200' : 'bg-white ring-line hover:bg-slate-50',
-              )}
-            >
-              {kind ? <ClubIcon kind={kind} /> : <MessageCircle className="size-6 shrink-0 text-orange-600" />}
-              <span className="min-w-0 flex-1">{m.label}</span>
-              <MessageCircle className="size-5 shrink-0 text-emerald-600" />
-            </button>
-          )
-        })}
+    // No celular o nome fica em cima e o detalhe embaixo (três colunas não cabem); do tablet em diante, lado a lado.
+    <section className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 px-4 py-3 sm:grid-cols-[9rem_1fr_auto] sm:gap-x-3">
+      <div className="flex items-center gap-2 sm:self-stretch sm:border-r sm:border-line">
+        <ClubIcon kind={kind} />
+        <span className="font-bold">{label}</span>
       </div>
-    </div>
+      <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-2 sm:col-start-2 sm:row-start-1">{children}</div>
+      {message && (
+        <button
+          type="button"
+          onClick={() => openWhatsApp(message.whatsapp_url)}
+          className="col-start-2 row-span-2 row-start-1 grid size-12 place-items-center rounded-xl hover:bg-emerald-50 active:bg-emerald-100 sm:col-start-3 sm:row-span-1"
+          aria-label={`${message.label} no WhatsApp`}
+          title={message.label}
+        >
+          <WhatsAppMark />
+        </button>
+      )}
+    </section>
   )
 }
 
-function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars: boolean; onReceive: (chargeId: string, amount: number) => void }) {
+function SubscriptionRow({
+  s,
+  manyCars,
+  onReceive,
+  onCancel,
+}: {
+  s: Subscription
+  manyCars: boolean
+  onReceive: (chargeId: string, amount: number) => void
+  onCancel: () => void
+}) {
   const actions = useRecurringActions()
   const toast = useToast()
   const { data: me } = useMe()
@@ -143,25 +151,31 @@ function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars
       toast.error((e as Error).message)
     }
   }
-  const cancel = () =>
-    actions.cancelSubscription.mutate(s.id, {
-      onSuccess: () => toast.success('Assinatura cancelada. As mensalidades em aberto não serão cobradas.'),
-      onError: (e) => toast.error(e.message),
-    })
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-slate-50 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">{s.plan_name}</span>
-        <Badge tone={STATE[s.state][1]}>{STATE[s.state][0]}</Badge>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold">{s.plan_name}</span>
+          <Badge tone={STATE[s.state][1]}>{STATE[s.state][0]}</Badge>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="-mt-2 -mr-1 grid size-10 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-600"
+          aria-label={`Cancelar assinatura ${s.plan_name}`}
+          title="Cancelar assinatura"
+        >
+          <Trash2 className="size-5" />
+        </button>
       </div>
       <p className="text-sm text-slate-600">
         {money(s.price_cents)} por mês{manyCars ? ` · ${s.vehicle_model}` : ''}
       </p>
-      <p className="text-sm font-semibold text-slate-700">
+      <p className="text-sm text-slate-600">
         {s.washes_per_cycle ? `Usou ${s.used_in_cycle} de ${s.washes_per_cycle} lavagens neste mês` : `Usou ${s.used_in_cycle} lavagens neste mês`}
       </p>
       {due ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
+        <div className="mt-1 flex flex-col gap-2 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
           <p className="font-semibold text-orange-900">
             Mensalidade de {dateBR(due.due_date)}: {money(due.amount_cents)}
           </p>
@@ -171,16 +185,54 @@ function SubscriptionRow({ s, manyCars, onReceive }: { s: Subscription; manyCars
             </Button>
             {isOwner(me) && (
               <Button variant="secondary" onClick={() => charge(due.id)} icon={<MessageCircle className="size-5" />}>
-                Cobrar no WhatsApp
+                Cobrar
               </Button>
             )}
           </div>
         </div>
       ) : (
-        <p className="text-sm font-semibold text-emerald-700">Mensalidade paga. Próxima em {dateBR(s.cycle_end)}.</p>
+        <p className="text-sm font-semibold text-emerald-700">Próxima em {dateBR(s.cycle_end)}</p>
       )}
-      <DeleteButton block size="lg" icon={<XCircle className="size-5" />} label="Cancelar assinatura" armedLabel="Toque de novo para cancelar" loading={actions.cancelSubscription.isPending} onConfirm={cancel} />
     </div>
+  )
+}
+
+/** Cancelar assinatura pede confirmação: some do dia a dia do cliente e para de cobrar. */
+function CancelSubscriptionSheet({ sub, onClose }: { sub: Subscription | null; onClose: () => void }) {
+  const actions = useRecurringActions()
+  const toast = useToast()
+  const cancel = () =>
+    sub &&
+    actions.cancelSubscription.mutate(sub.id, {
+      onSuccess: () => {
+        toast.success('Assinatura cancelada. As mensalidades em aberto não serão cobradas.')
+        onClose()
+      },
+      onError: (e) => toast.error(e.message),
+    })
+  return (
+    <Sheet
+      open={!!sub}
+      onClose={onClose}
+      title="Cancelar assinatura?"
+      footer={
+        <div className="flex gap-2">
+          <Button size="lg" variant="secondary" className="flex-1" onClick={onClose}>
+            Voltar
+          </Button>
+          <Button size="lg" variant="danger" className="flex-1" loading={actions.cancelSubscription.isPending} onClick={cancel} icon={<Trash2 className="size-5" />}>
+            Cancelar assinatura
+          </Button>
+        </div>
+      }
+    >
+      {sub && (
+        <p className="text-[15px] text-slate-700">
+          {sub.plan_name}
+          {sub.vehicle_model ? ` · ${sub.vehicle_model}` : ''}. O cliente deixa de ter as lavagens da assinatura e as mensalidades em aberto não serão cobradas.
+        </p>
+      )}
+    </Sheet>
   )
 }
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, MessageCircle, RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { api, unwrap } from '@/api/client'
 import { firstName } from '@/lib/format'
 import { openWhatsApp } from '@/features/orders/api'
@@ -8,7 +9,7 @@ import { Card } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
 
 /** Link pessoal do cliente: copiar, mandar no WhatsApp ou trocar por um novo. */
-export function CustomerLinkCard({ customerId, name, whatsapp }: { customerId: string; name: string; whatsapp: string }) {
+export function CustomerLinkCard({ customerId, name, whatsapp, bare }: { customerId: string; name: string; whatsapp: string; bare?: boolean }) {
   const toast = useToast()
   const qc = useQueryClient()
   const key = ['customer-link', customerId]
@@ -35,7 +36,7 @@ export function CustomerLinkCard({ customerId, name, whatsapp }: { customerId: s
     openWhatsApp(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`)
   }
   return (
-    <Card className="p-4 sm:p-6">
+    <Wrap bare={bare}>
       <p className="text-muted">Histórico, fotos da inspeção e dados.</p>
       {/* Três linhas: o link com o copiar, gerar novo link e enviar no WhatsApp. */}
       <div className="mt-3 flex items-center gap-2">
@@ -57,6 +58,11 @@ export function CustomerLinkCard({ customerId, name, whatsapp }: { customerId: s
       <Button block className="mt-2" onClick={send} disabled={!url} icon={<MessageCircle className="size-5" />}>
         Enviar no WhatsApp
       </Button>
-    </Card>
+    </Wrap>
   )
+}
+
+/** Dentro de uma folha (bare) não precisa de cartão em volta. */
+function Wrap({ bare, children }: { bare?: boolean; children: ReactNode }) {
+  return bare ? <div>{children}</div> : <Card className="p-4 sm:p-6">{children}</Card>
 }

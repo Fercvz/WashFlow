@@ -11,6 +11,7 @@ import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { CheckList } from '@/shared/ui/CheckList'
+import { Collapsible } from '@/shared/ui/Collapsible'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
 import { CampaignsTab } from './CampaignsTab'
@@ -81,31 +82,43 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       {!!overdue.data?.length && (
-        <section>
-          <SectionTitle>Mensalidades vencidas</SectionTitle>
-          <div className="flex flex-col gap-3">
+        <Collapsible
+          id="clube.vencidas"
+          title={
+            <span className="flex min-w-0 items-center gap-2">
+              Mensalidades vencidas
+              <span className="tabular rounded-full bg-orange-100 px-2.5 py-0.5 text-sm tracking-normal text-orange-800 normal-case">
+                {overdue.data.length} · {money(overdue.data.reduce((t, o) => t + o.charge.amount_cents, 0))}
+              </span>
+            </span>
+          }
+        >
+          <Card className="divide-y divide-line overflow-hidden ring-orange-200">
             {overdue.data.map((o) => (
-              <Card key={o.charge.id} className="flex flex-col gap-3 p-4 ring-2 ring-orange-200">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-bold">{o.customer_name}</span>
-                  <span className="text-muted">{o.plan_name}</span>
-                  <Badge tone="receivable">{o.days_late} dias de atraso</Badge>
-                  <span className="tabular ml-auto text-lg font-extrabold">{money(o.charge.amount_cents)}</span>
+              <div key={o.charge.id} className="flex items-center gap-3 py-3 pr-2 pl-4">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate font-bold">{o.customer_name}</span>
+                    <span className="tabular shrink-0 font-extrabold">{money(o.charge.amount_cents)}</span>
+                  </p>
+                  <p className="flex items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate text-muted">{o.plan_name}</span>
+                    <span className="shrink-0 font-semibold text-orange-700">{o.days_late === 1 ? '1 dia de atraso' : `${o.days_late} dias de atraso`}</span>
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="warning" onClick={() => charge(o.charge.id)} icon={<MessageCircle className="size-5" />}>
-                    Cobrar no WhatsApp
-                  </Button>
-                  {MONEY_METHODS.map((m) => (
-                    <Button key={m.method} variant="secondary" onClick={() => pay(o.charge.id, m.method)}>
-                      Recebi no {m.label}
-                    </Button>
-                  ))}
-                </div>
-              </Card>
+                <button
+                  type="button"
+                  onClick={() => charge(o.charge.id)}
+                  aria-label={`Cobrar ${o.customer_name} no WhatsApp`}
+                  title="Cobrar no WhatsApp"
+                  className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-emerald-50 active:bg-emerald-100"
+                >
+                  <MessageCircle className="size-6 text-emerald-600" />
+                </button>
+              </div>
             ))}
-          </div>
-        </section>
+          </Card>
+        </Collapsible>
       )}
       {open.length > 0 && (
         <section>
@@ -290,9 +303,9 @@ function ValueRow({ label, prefix, ...rest }: { label: string; prefix?: string }
 }
 
 const STATUS_OPTIONS: { key: PlanStatus; label: string; icon: ReactNode; on: string; off: string }[] = [
-  { key: 'active', label: 'Ativa', icon: <CheckCircle2 className="size-7" />, on: 'bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500', off: 'text-emerald-700' },
-  { key: 'paused', label: 'Pausar', icon: <Pause className="size-7" />, on: 'bg-orange-50 text-orange-700 ring-2 ring-orange-500', off: 'text-orange-600' },
-  { key: 'delete', label: 'Excluir', icon: <Trash2 className="size-7" />, on: 'bg-red-50 text-red-600 ring-2 ring-red-500', off: 'text-red-600' },
+  { key: 'active', label: 'Ativa', icon: <CheckCircle2 className="size-5" />, on: 'bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500', off: 'text-emerald-700' },
+  { key: 'paused', label: 'Pausar', icon: <Pause className="size-5" />, on: 'bg-orange-50 text-orange-700 ring-2 ring-orange-500', off: 'text-orange-600' },
+  { key: 'delete', label: 'Excluir', icon: <Trash2 className="size-5" />, on: 'bg-red-50 text-red-600 ring-2 ring-red-500', off: 'text-red-600' },
 ]
 
 /** Ativa (à venda), Pausar (fora de venda, quem tem continua) e Excluir (some da lista). */
@@ -311,7 +324,7 @@ function StatusPicker({ title, value, onChange, canDelete, deleteNote }: { title
               aria-checked={value === o.key}
               onClick={() => onChange(o.key)}
               className={clsx(
-                'flex h-20 flex-col items-center justify-center gap-1 rounded-xl font-bold transition active:scale-[0.98]',
+                'flex h-12 items-center justify-center gap-1.5 rounded-xl font-bold transition active:scale-[0.98]',
                 value === o.key ? o.on : clsx('bg-white ring-1 ring-line', o.off),
               )}
             >

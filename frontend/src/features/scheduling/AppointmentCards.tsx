@@ -182,19 +182,25 @@ export function TodayCard({
 }
 
 /** Faixa de agendamentos no Início do tablet, com bipe quando chega pedido novo. */
-export function TabletAppointments() {
+/** Toca um aviso quando chega pedido de agendamento novo. Fica ligado em qualquer aba do pátio. */
+export function useAppointmentBeep() {
   const pending = usePendingAppointments()
-  const [rejecting, setRejecting] = useState<Appointment | null>(null)
   const last = useRef<number | null>(null)
   const count = pending.data?.requested ?? 0
   useEffect(() => {
     if (last.current !== null && count > last.current) beep()
     last.current = count
   }, [count])
+  return pending
+}
+
+export function TabletAppointments() {
+  const pending = usePendingAppointments()
+  const [rejecting, setRejecting] = useState<Appointment | null>(null)
 
   if (!pending.data || (pending.data.pending.length === 0 && pending.data.today.length === 0)) return null
   return (
-    <section className="mb-8 flex flex-col gap-4">
+    <section className="flex flex-col gap-4">
       {pending.data.pending.length > 0 && (
         <div className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-2xl font-extrabold">

@@ -1,194 +1,153 @@
 import clsx from 'clsx'
-import { ChevronDown, CircleCheckBig, HandCoins, Plus, Search, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Car, CircleCheck, Droplets, Flag, HandCoins, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
+import { useState, type ComponentType, type SVGProps } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
 import { useBoard } from '@/features/orders/api'
-import { OrderTile } from '@/features/orders/OrderTile'
 import { PaymentSheet } from '@/features/orders/PaymentSheet'
-import { TabletAppointments } from '@/features/scheduling/AppointmentCards'
+import { TabletAppointments, useAppointmentBeep } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
+import { money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { CarWashIcon } from '@/shared/ui/icons'
-import { PageLoader } from '@/shared/ui/primitives'
+import { PageLoader, PlateBadge } from '@/shared/ui/primitives'
 import { matchesSearch } from './search'
 
-type Lane = 'in_progress' | 'ready' | 'delivered'
+export type Lane = 'queue' | 'in_progress' | 'ready' | 'delivered'
 
-const COLLAPSED_KEY = 'washflow.patio.recolhido'
+const LANE_KEY = 'washflow.patio.aba'
 
-/** Colunas recolhidas: o aparelho lembra a escolha. */
-function useCollapsed() {
-  const [collapsed, setCollapsed] = useState<Lane[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]') as Lane[]
-    } catch {
-      return []
-    }
-  })
-  const toggle = (lane: Lane) =>
-    setCollapsed((c) => {
-      const next = c.includes(lane) ? c.filter((l) => l !== lane) : [...c, lane]
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next))
-      return next
-    })
-  return { collapsed, toggle }
+/** As quatro abas do pátio, com as cores fixas de cada situação. */
+const LANES: {
+  key: Lane
+  label: string
+  icon: LucideIcon | ComponentType<SVGProps<SVGSVGElement>>
+  on: string
+  iconTone: string
+  empty: [string, string]
+}[] = [
+  { key: 'queue', label: 'Na fila', icon: Car, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', empty: ['Nenhum carro na fila', 'Os agendados de hoje aparecem aqui.'] },
+  { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', empty: ['Nenhum carro sendo lavado', 'Toque em Nova entrada para começar.'] },
+  { key: 'ready', label: 'Pronto', icon: CircleCheck, on: 'bg-ready text-white', iconTone: 'text-ready', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
+  { key: 'delivered', label: 'Finalizado', icon: Flag, on: 'bg-done text-white', iconTone: 'text-done', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
+]
+
+function readLane(): Lane {
+  try {
+    const v = localStorage.getItem(LANE_KEY)
+    return v === 'queue' || v === 'ready' || v === 'delivered' ? v : 'in_progress'
+  } catch {
+    return 'in_progress'
+  }
 }
 
-function Column({
-  title,
-  count,
-  tone,
-  icon,
-  empty,
-  children,
-  collapsed,
-  onToggle,
-}: {
-  title: string
-  count: number
-  collapsed: boolean
-  onToggle: () => void
-  tone: string
-  icon: ReactNode
-  empty: string
-  children: ReactNode
-}) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-2xl p-1 md:gap-4 md:p-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={!collapsed}
-        className="flex min-h-12 items-center gap-2 rounded-xl px-1 text-left active:bg-slate-100"
-      >
-        <span className={clsx('shrink-0 [&>svg]:size-5', tone)}>{icon}</span>
-        <h2 className="text-lg font-bold sm:text-xl">{title}</h2>
-        {/* Contagem e Recolher juntos à direita, em letra pequena. */}
-        <span className="tabular ml-auto grid min-w-7 place-items-center rounded-full bg-slate-200/70 px-2 text-sm font-bold text-slate-600">{count}</span>
-        {/* Largura fixa: os números das três seções ficam alinhados. */}
-        <span className="flex w-[5.25rem] shrink-0 items-center justify-end gap-0.5 text-sm font-semibold text-slate-500">
-          {collapsed ? 'Mostrar' : 'Recolher'}
-          <ChevronDown className={clsx('size-4 transition', !collapsed && 'rotate-180')} />
-        </span>
-      </button>
-      {collapsed ? null : count === 0 ? (
-        <div className="flex h-12 items-center rounded-xl border border-dashed border-slate-300 px-3 text-base text-slate-500 md:h-28 md:justify-center">
-          {empty}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">{children}</div>
-      )}
-    </section>
-  )
-}
-
-/** Início do tablet: três colunas, cada carro com o botão da próxima ação. */
+/** Início do tablet: abas por situação e, em cada carro, o botão da próxima ação. */
 export function TabletHome() {
   const board = useBoard()
+  const pending = useAppointmentBeep()
   const navigate = useNavigate()
   const quick = useQuickActions()
   const [query, setQuery] = useState('')
-  const { collapsed, toggle } = useCollapsed()
+  const [lane, setLaneState] = useState<Lane>(readLane)
+  const setLane = (l: Lane) => {
+    setLaneState(l)
+    try {
+      localStorage.setItem(LANE_KEY, l)
+    } catch {
+      /* sem armazenamento: só não lembra */
+    }
+  }
 
   if (board.isLoading || !board.data) return <PageLoader />
   const pick = (list: OrderCard[]) => list.filter((o) => matchesSearch(o, query))
-  const in_progress = pick(board.data.in_progress)
-  const ready = pick(board.data.ready)
-  const delivered = pick(board.data.delivered)
+  const lists: Record<Exclude<Lane, 'queue'>, OrderCard[]> = {
+    in_progress: pick(board.data.in_progress),
+    ready: pick(board.data.ready),
+    delivered: pick(board.data.delivered),
+  }
+  const requests = pending.data?.pending.length ?? 0
+  const queueCount = requests + (pending.data?.today.length ?? 0)
+  const counts: Record<Lane, number> = { queue: queueCount, in_progress: lists.in_progress.length, ready: lists.ready.length, delivered: lists.delivered.length }
   const searching = query.trim().length > 0
-  const nothingFound = searching && in_progress.length + ready.length + delivered.length === 0
-  const tile = (o: OrderCard) => (
-    <OrderTile
-      key={o.id}
-      order={o}
-      to={`/patio/os/${o.id}`}
-      busy={quick.readyBusy || quick.payBusy}
-      onReady={() => quick.markReady(o)}
-      onPay={() => quick.openPay(o)}
-    />
-  )
+  const current = LANES.find((l) => l.key === lane) ?? LANES[1]!
+  const rows = lane === 'queue' ? [] : lists[lane]
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 pt-5 pb-32 sm:px-5 lg:px-8">
-      <div className="mb-3 flex flex-col gap-3 md:mb-5 md:flex-row md:items-center md:justify-between">
-        {/* Busca sempre à mostra, mesmo com o pátio livre (os retirados de hoje também contam). */}
-        <div className="relative md:w-96">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar placa, carro ou cliente"
-            aria-label="Buscar no pátio"
-            autoComplete="off"
-            className="h-12 w-full rounded-xl bg-white pr-12 pl-11 text-base shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {searching && (
+    <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-32 sm:px-5 lg:px-8">
+      <div className="mb-3 grid grid-cols-4 gap-2" role="tablist" aria-label="Situação dos carros">
+        {LANES.map((l) => {
+          const on = l.key === lane
+          const Icon = l.icon
+          return (
             <button
+              key={l.key}
               type="button"
-              onClick={() => setQuery('')}
-              className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-slate-500"
-              aria-label="Limpar busca"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setLane(l.key)}
+              className={clsx(
+                'relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition active:scale-[0.98] sm:flex-row sm:gap-2',
+                on ? clsx(l.on, 'shadow-sm') : 'bg-white text-ink shadow-sm ring-1 ring-line',
+              )}
             >
-              <X className="size-5" />
+              <span className="flex items-center gap-1.5">
+                <Icon className={clsx('size-5 shrink-0', !on && l.iconTone)} />
+                <span className={clsx('tabular grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-sm font-bold', on ? 'bg-white/25' : 'bg-slate-100 text-slate-700')}>
+                  {counts[l.key]}
+                </span>
+              </span>
+              <span className="w-full text-center text-xs leading-tight font-bold min-[400px]:text-sm sm:w-auto">{l.label}</span>
+              {l.key === 'queue' && requests > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" aria-label="Pedido de agendamento" />}
             </button>
-          )}
+          )
+        })}
+      </div>
+
+      <div className="relative mb-4 md:w-96">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar placa, carro ou cliente"
+          aria-label="Buscar no pátio"
+          autoComplete="off"
+          className="h-12 w-full rounded-xl bg-white pr-12 pl-11 text-base shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searching && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-slate-500"
+            aria-label="Limpar busca"
+          >
+            <X className="size-5" />
+          </button>
+        )}
+      </div>
+
+      {lane === 'queue' && queueCount > 0 ? (
+        <TabletAppointments />
+      ) : rows.length === 0 ? (
+        <Empty title={searching && lane !== 'queue' ? `Nada com “${query.trim()}” aqui` : current.empty[0]} text={searching && lane !== 'queue' ? 'Veja as outras abas.' : current.empty[1]} />
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
+          {rows.map((o) => (
+            <CarRow
+              key={o.id}
+              order={o}
+              onOpen={() => navigate(`/patio/os/${o.id}`)}
+              busy={quick.readyBusy || quick.payBusy}
+              onReady={() => quick.markReady(o)}
+              onPay={() => quick.openPay(o)}
+            />
+          ))}
         </div>
-      </div>
-
-      <TabletAppointments />
-
-      <div className="-mx-1 grid gap-2 md:-mx-2 md:grid-cols-3 md:gap-4">
-        <Column
-          title="Em andamento"
-          count={in_progress.length}
-          tone="text-brand-600"
-          icon={<CarWashIcon className="size-6" />}
-          empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro sendo lavado'}
-          collapsed={collapsed.includes('in_progress')}
-          onToggle={() => toggle('in_progress')}
-        >
-          {in_progress.map(tile)}
-        </Column>
-        <Column
-          title="Prontos"
-          count={ready.length}
-          tone="text-ready"
-          icon={<CircleCheckBig className="size-6" />}
-          empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro aguardando retirada'}
-          collapsed={collapsed.includes('ready')}
-          onToggle={() => toggle('ready')}
-        >
-          {ready.map(tile)}
-        </Column>
-        <Column
-          title="Retirados hoje"
-          count={delivered.length}
-          tone="text-slate-600"
-          icon={<HandCoins className="size-6" />}
-          empty={searching ? 'Nada encontrado aqui' : 'Nenhum carro retirado hoje'}
-          collapsed={collapsed.includes('delivered')}
-          onToggle={() => toggle('delivered')}
-        >
-          {delivered.map(tile)}
-        </Column>
-      </div>
-
-
-      {nothingFound && (
-        <p className="mt-6 text-center text-lg text-slate-500">Nenhum carro com “{query.trim()}” hoje.</p>
       )}
 
       {/* Botão no rodapé, na largura toda: fácil de alcançar com o polegar. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
-        <Button
-          size="xl"
-          block
-          className="mx-auto max-w-[1400px]"
-          onClick={() => navigate('/patio/entrada')}
-          icon={<Plus className="size-7" strokeWidth={3} />}
-        >
+        <Button size="xl" block className="mx-auto max-w-[1400px]" onClick={() => navigate('/patio/entrada')} icon={<Plus className="size-7" strokeWidth={3} />}>
           Nova entrada
         </Button>
       </div>
@@ -203,5 +162,91 @@ export function TabletHome() {
         orderId={quick.paying?.id}
       />
     </div>
+  )
+}
+
+function Empty({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-slate-200 px-6 py-14 text-center">
+      <CarWashIcon className="size-16 text-brand-200" />
+      <p className="mt-2 text-xl font-extrabold">{title}</p>
+      <p className="text-muted">{text}</p>
+    </div>
+  )
+}
+
+/** Um carro numa linha: placa, carro e cliente, valor e o botão da próxima ação. */
+function CarRow({ order: o, onOpen, onReady, onPay, busy }: { order: OrderCard; onOpen: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
+  const services = o.services.join(' + ')
+  return (
+    <div className="flex items-stretch gap-2 rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/[0.04]">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="hidden shrink-0 flex-col items-center gap-1 sm:flex">
+          <PlateBadge plate={o.plate} size="sm" />
+          <span className="tabular text-xs font-semibold text-muted">OS {o.number}</span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:border-l sm:border-line sm:pl-3">
+          {/* No celular a placa sobe para a primeira linha, com a OS e o valor: sobra espaço para os nomes. */}
+          <span className="mb-1 flex items-center gap-2 sm:hidden">
+            <PlateBadge plate={o.plate} size="sm" />
+            <span className="tabular text-sm font-semibold whitespace-nowrap text-muted">OS {o.number}</span>
+            <span className="tabular ml-auto text-base font-extrabold">{money(o.total_cents)}</span>
+          </span>
+          <span className="truncate font-bold">
+            {o.vehicle_model} {o.vehicle_color && <span className="font-medium text-muted">· {o.vehicle_color}</span>}
+          </span>
+          <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
+            <User className="size-4 shrink-0 text-brand-500" />
+            <span className="truncate">{o.customer_name}</span>
+          </span>
+          {services && (
+            <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
+              <Droplets className="size-4 shrink-0 text-brand-500" />
+              <span className="truncate">{services}</span>
+            </span>
+          )}
+          {o.extra_status === 'pending' && (
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
+              <Sparkles className="size-4 shrink-0" /> Extra aguardando o cliente
+            </span>
+          )}
+          {o.cancel_pending && (
+            <span className="flex items-center gap-1.5 text-sm font-semibold text-orange-700">
+              <TriangleAlert className="size-4 shrink-0" /> Cancelamento pedido
+            </span>
+          )}
+        </span>
+      </button>
+      <div className="flex shrink-0 flex-col items-end justify-center gap-2 sm:justify-between">
+        <span className="tabular hidden text-lg font-extrabold sm:block">{money(o.total_cents)}</span>
+        <NextAction order={o} onReady={onReady} onPay={onPay} busy={busy} />
+      </div>
+    </div>
+  )
+}
+
+/** O botão da próxima ação, com ícone e palavra: Pronto → Pago; depois só o resultado. */
+function NextAction({ order: o, onReady, onPay, busy }: { order: OrderCard; onReady: () => void; onPay: () => void; busy: boolean }) {
+  const base = 'flex h-14 w-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50'
+  if (o.status === 'in_progress')
+    return (
+      <button type="button" onClick={onReady} disabled={busy} className={clsx(base, 'bg-ready text-white shadow-sm')}>
+        <CircleCheck className="size-6" /> Pronto
+      </button>
+    )
+  if (o.status === 'ready')
+    return (
+      <button type="button" onClick={onPay} disabled={busy} className={clsx(base, 'bg-brand-600 text-white shadow-sm')}>
+        <HandCoins className="size-6" /> Pago
+      </button>
+    )
+  return o.payment_status === 'receivable' ? (
+    <span className={clsx(base, 'bg-orange-50 text-orange-700')}>
+      <Wallet className="size-6" /> Pendente
+    </span>
+  ) : (
+    <span className={clsx(base, 'bg-green-50 text-green-700')}>
+      <CircleCheck className="size-6" /> Pago
+    </span>
   )
 }

@@ -31,6 +31,9 @@ class SubscriptionPlan(IdMixin, TenantMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(80))
     washes_per_cycle: Mapped[int | None] = mapped_column(Integer)  # vazio = ilimitado
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Excluir não apaga: some das listas e guarda quem excluiu e quando.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_by: Mapped[str | None] = mapped_column(String(120))
 
 
 class SubscriptionPlanService(TenantMixin, Base):
@@ -129,6 +132,8 @@ class PackagePlan(IdMixin, TenantMixin, TimestampMixin, Base):
     price_cents: Mapped[int] = mapped_column(Integer)
     valid_days: Mapped[int | None] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_by: Mapped[str | None] = mapped_column(String(120))
 
 
 class CustomerPackage(IdMixin, TenantMixin, TimestampMixin, Base):

@@ -116,7 +116,7 @@ def save_plan(
         db.add(plan)
     else:
         found = db.get(SubscriptionPlan, plan_id)
-        if found is None:
+        if found is None or found.deleted_at is not None:
             raise NotFound("Plano")
         plan = found
     plan.name = data.name.strip()
@@ -415,13 +415,54 @@ def save_package_plan(
         db.add(plan)
     else:
         found = db.get(PackagePlan, plan_id)
-        if found is None:
+        if found is None or found.deleted_at is not None:
             raise NotFound("Pacote")
         plan = found
         for k, v in data.model_dump().items():
             setattr(plan, k, v)
     db.flush()
     return plan
+
+
+def delete_plan(db: Session, plan_id: uuid.UUID, actor: str, user_id: uuid.UUID) -> None:
+    """Excluir assinatura: sai das listas e da venda; o histórico de quem assinou fica."""
+    plan = db.get(SubscriptionPlan, plan_id)
+    if plan is None:
+        raise NotFound("Plano")
+    rules.check_can_delete_plan(plan.deleted_at, repo.active_subscriptions_of_plan(db, plan.id))
+    plan.active = False
+    plan.deleted_at = _now()
+    plan.deleted_by = actor
+    record(
+        db,
+        actor=actor,
+        action="delete",
+        entity="subscription_plan",
+        entity_id=plan.id,
+        user_id=user_id,
+        name=plan.name,
+    )
+    db.flush()
+
+
+def delete_package_plan(db: Session, plan_id: uuid.UUID, actor: str, user_id: uuid.UUID) -> None:
+    """Excluir pacote: para de vender. Quem já comprou continua com as lavagens que sobraram."""
+    plan = db.get(PackagePlan, plan_id)
+    if plan is None or plan.deleted_at is not None:
+        raise NotFound("Pacote")
+    plan.active = False
+    plan.deleted_at = _now()
+    plan.deleted_by = actor
+    record(
+        db,
+        actor=actor,
+        action="delete",
+        entity="package_plan",
+        entity_id=plan.id,
+        user_id=user_id,
+        name=plan.name,
+    )
+    db.flush()
 
 
 def sell_package(

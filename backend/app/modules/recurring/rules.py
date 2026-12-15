@@ -212,3 +212,19 @@ def offer_lines(items: list[tuple[str, str]]) -> str:
 
 def washes_text(n: int) -> str:
     return f"{n} lavagem" if n == 1 else f"{n} lavagens"
+
+
+def check_can_delete_plan(deleted_at: datetime | None, active_subscriptions: int) -> None:
+    """Assinatura só sai da lista quando ninguém mais paga por ela."""
+    if deleted_at is not None:
+        raise Conflict("already_deleted", "Esta assinatura já foi excluída.")
+    if active_subscriptions:
+        who = (
+            "1 cliente ainda assina"
+            if active_subscriptions == 1
+            else (f"{active_subscriptions} clientes ainda assinam")
+        )
+        raise Conflict(
+            "plan_in_use",
+            f"{who}. Cancele na ficha do cliente ou use Pausar para parar de vender.",
+        )

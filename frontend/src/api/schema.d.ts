@@ -1493,7 +1493,8 @@ export interface paths {
         /** Update Plan */
         put: operations["update_plan_api_subscription_plans__plan_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Plan */
+        delete: operations["delete_plan_api_subscription_plans__plan_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1651,7 +1652,8 @@ export interface paths {
         /** Update Package Plan */
         put: operations["update_package_plan_api_package_plans__plan_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Package Plan */
+        delete: operations["delete_package_plan_api_package_plans__plan_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7886,6 +7888,37 @@ export interface operations {
             };
         };
     };
+    delete_plan_api_subscription_plans__plan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_subscriptions_api_subscriptions_get: {
         parameters: {
             query?: never;
@@ -8193,6 +8226,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackagePlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_package_plan_api_package_plans__plan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

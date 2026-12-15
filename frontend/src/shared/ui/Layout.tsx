@@ -56,13 +56,14 @@ export function PageTitle({ title, subtitle, back, action }: { title: ReactNode;
 }
 
 export function Stat({
-  icon,
+  icon: Icon,
   tone = 'brand',
   label,
   value,
   note,
   warn,
   onClick,
+  centered,
 }: {
   icon: LucideIcon
   tone?: IconTone
@@ -71,25 +72,42 @@ export function Stat({
   note?: ReactNode
   warn?: boolean
   onClick?: () => void
+  /** Três lado a lado no celular: ícone em cima, tudo centralizado (como era na tela do cliente). */
+  centered?: boolean
 }) {
-  const body = (
-    <Card className={clsx('flex h-full min-w-0 flex-col gap-2 p-4 text-left', warn && 'ring-2 ring-orange-200', onClick && 'transition active:bg-slate-50')}>
-      <span className="flex items-center gap-2 text-sm leading-tight font-semibold text-slate-600">
-        <IconTile icon={icon} tone={warn ? 'money' : tone} size="sm" />
-        <span className="min-w-0">{label}</span>
+  const centeredBody = (
+    <Card className={clsx('flex h-full min-w-0 flex-col items-center gap-1 px-2 py-3 text-center sm:p-4', warn && 'ring-2 ring-orange-200', onClick && 'transition active:bg-slate-50')}>
+      <span className={clsx('grid size-8 shrink-0 place-items-center rounded-lg', ICON_TONES[warn ? 'money' : tone])}>
+        <Icon className="size-5" />
       </span>
-      <span className={clsx('tabular truncate text-2xl font-extrabold tracking-tight', warn && 'text-orange-700')} title={value}>
+      <span className="w-full truncate text-xs text-muted sm:text-sm">{label}</span>
+      <span className={clsx('tabular w-full truncate text-[15px] font-extrabold sm:text-xl', warn && 'text-orange-700')} title={value}>
+        {value}
+      </span>
+    </Card>
+  )
+  // Tamanho compacto (o mesmo dos cartões da tela Hoje): ícone pequeno junto do nome.
+  const body = (
+    <Card className={clsx('flex h-full min-w-0 flex-col gap-1 p-3.5 text-left sm:p-5', warn && 'ring-2 ring-orange-200', onClick && 'transition active:bg-slate-50')}>
+      <span className="flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-slate-500">
+        <span className={clsx('grid size-6 shrink-0 place-items-center rounded-lg', ICON_TONES[warn ? 'money' : tone])}>
+          <Icon className="size-3.5" />
+        </span>
+        <span className="min-w-0 truncate">{label}</span>
+      </span>
+      <span className={clsx('tabular truncate text-xl font-extrabold tracking-tight sm:text-2xl', warn && 'text-orange-700')} title={value}>
         {value}
       </span>
       {note && <span className="truncate text-sm text-muted">{note}</span>}
     </Card>
   )
+  const card = centered ? centeredBody : body
   return onClick ? (
     <button type="button" onClick={onClick} className="min-w-0 text-left">
-      {body}
+      {card}
     </button>
   ) : (
-    body
+    card
   )
 }
 

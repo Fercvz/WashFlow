@@ -240,12 +240,10 @@ export function CustomerPage() {
           )}
         </Card>
         {/* Três números lado a lado; lavagens no meio, em destaque. */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Stat icon={Car} label="Lavagens" value={String(stats.washes)} />
-          <Stat icon={Coins} tone="done" label="Gasto total" value={money(stats.total_spent_cents)} note="Toque para ver" onClick={() => setSpending(true)} />
-          <div className="col-span-2 sm:col-span-1">
-            <Stat icon={Banknote} tone="neutral" label={owed > 0 ? 'Devendo' : 'A receber'} value={money(owed)} warn={owed > 0} note={owed > 0 ? undefined : 'Em dia'} />
-          </div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <Stat centered icon={Coins} tone="done" label="Gasto total" value={money(stats.total_spent_cents)} onClick={() => setSpending(true)} />
+          <Stat centered icon={Car} label="Lavagens" value={String(stats.washes)} />
+          <Stat centered icon={Banknote} tone="neutral" label={owed > 0 ? 'Devendo' : 'A receber'} value={money(owed)} warn={owed > 0} />
         </div>
         <SpendingSheet open={spending} onClose={() => setSpending(false)} customerId={c.id} />
         {!bucket && <Collapsible

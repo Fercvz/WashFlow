@@ -65,7 +65,7 @@ export function ClubPeoplePage() {
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
       <PageTitle back={back} title={<span className="flex items-center gap-2.5"><ClubIcon kind={scopeKind ?? 'subscription'} className="size-9" />{title}</span>} />
       <div className={owner ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
-        <Stat icon={Users} label="Pessoas" value={String(all.length)} note={scope.kind === 'loyalty' ? 'na cartela' : 'no plano'} />
+        <Stat icon={Users} label="Pessoas" value={String(all.length)} />
         {owner && (
           <Stat
             icon={Wallet}
@@ -73,7 +73,6 @@ export function ClubPeoplePage() {
             label={debtors.length === 1 ? '1 devendo' : `${debtors.length} devendo`}
             value={money(owing)}
             warn={owing > 0}
-            note={owing > 0 ? 'Toque para ver quem' : 'Todos em dia'}
             onClick={() => setFilter({ ...filter, debt: 'yes', sort: 'debt' })}
           />
         )}

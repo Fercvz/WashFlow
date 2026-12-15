@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { CalendarPlus, Check, ChevronLeft, ChevronRight, Copy, MessageCircle, Plus, Trash2, XCircle } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { CalendarPlus, Car, Check, ChevronLeft, ChevronRight, Clock, Copy, Mail, MessageCircle, Plus, Sparkles, Tag, Trash2, User, XCircle } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { newKey } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { openWhatsApp, useCatalog } from '@/features/orders/api'
@@ -12,6 +12,7 @@ import { BottomBar } from '@/shared/ui/BottomBar'
 import { Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
+import { GROUPS, groupIcon, vehicleGroup, type VehicleGroup } from './BookingPage'
 import { CardIcon, RejectSheet, RequestCard, StatusDot, TodayCard } from './AppointmentCards'
 import {
   addMonths,
@@ -42,8 +43,9 @@ export function AgendaPage() {
   const [tab] = usePageTab(AGENDA_TABS)
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-      <PageHeader title="Agenda" tabs={AGENDA_TABS} current={tab} />
-      <div className="mt-6">{tab === 'agenda' ? <AgendaTab /> : <RulesTab canEdit={isOwner(me)} />}</div>
+      {/* Na lista de agendamentos o topo já diz "Agenda"; o título fica só nas regras. */}
+      {tab !== 'agenda' && <PageHeader title="Agenda" tabs={AGENDA_TABS} current={tab} />}
+      <div className={clsx(tab !== 'agenda' && 'mt-6')}>{tab === 'agenda' ? <AgendaTab /> : <RulesTab canEdit={isOwner(me)} />}</div>
     </div>
   )
 }
@@ -219,6 +221,35 @@ function AgendaTab() {
   )
 }
 
+const QUICK_SLOTS = 3
+
+const shortDay = (d: string) => {
+  const date = new Date(`${d}T12:00:00`)
+  const week = date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
+  return `${week.charAt(0).toUpperCase()}${week.slice(1)} ${dateBR(d).slice(0, 5)}`
+}
+
+/** Rótulo do campo: obrigatório com * vermelho, opcional com "(opcional)". */
+function Label({ htmlFor, children, optional }: { htmlFor?: string; children: ReactNode; optional?: boolean }) {
+  return (
+    <label htmlFor={htmlFor} className="text-base font-bold text-ink">
+      {children}
+      {optional ? <span className="font-normal text-slate-600"> (opcional)</span> : <span className="ml-1 text-red-500">*</span>}
+    </label>
+  )
+}
+
+const box = 'flex h-12 w-full items-center gap-3 rounded-xl bg-slate-50 px-4 ring-1 ring-line transition focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500'
+
+function IconInput({ id, icon, ...rest }: { id: string; icon: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className={box}>
+      <span className="shrink-0 text-slate-500">{icon}</span>
+      <input id={id} {...rest} className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400" />
+    </div>
+  )
+}
+
 /** Agendamento feito pelo atendente (telefone, balcão): entra já confirmado. */
 function NewAppointmentSheet({ open, day: initialDay, onClose }: { open: boolean; day: string; onClose: () => void }) {
   const catalog = useCatalog()
@@ -226,20 +257,46 @@ function NewAppointmentSheet({ open, day: initialDay, onClose }: { open: boolean
   const toast = useToast()
   const key = useRef(newKey())
   const [day, setDay] = useState(initialDay)
+  const [group, setGroup] = useState<VehicleGroup | null>(null)
   const [typeId, setTypeId] = useState('')
   const [services, setServices] = useState<string[]>([])
   const [slot, setSlot] = useState<string | null>(null)
+  const [pickingTime, setPickingTime] = useState(false)
+  const [pickingServices, setPickingServices] = useState(false)
   const [form, setForm] = useState({ name: '', whatsapp: '', email: '', plate: '', model: '' })
   useEffect(() => setDay(initialDay), [initialDay])
 
+  // Sem veículo e serviço o servidor usa um horário; com eles, a duração dos serviços.
+  const withServices = !!typeId && services.length > 0
   const slots = useQuery({
-    queryKey: ['staff-slots', day, typeId, services],
-    queryFn: () => unwrap(api.GET('/api/appointments/slots', { params: { query: { day, vehicle_type_id: typeId, service_ids: services } } })),
-    enabled: open && !!typeId && services.length > 0,
+    queryKey: ['staff-slots', day, withServices ? typeId : '', withServices ? services : []],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/appointments/slots', {
+          params: { query: withServices ? { day, vehicle_type_id: typeId, service_ids: services } : { day } },
+        }),
+      ),
+    enabled: open,
   })
   const types = catalog.data?.vehicle_types.filter((t) => t.active) ?? []
+  const groups = GROUPS.filter((g) => types.some((t) => vehicleGroup(t.name) === g.id))
+  const inGroup = types.filter((t) => group && vehicleGroup(t.name) === group)
   const offered = catalog.data?.services.filter((s) => s.active && typeId && s.prices[typeId] != null) ?? []
-  const ok = !!slot && form.name.trim().length >= 2 && form.whatsapp.replace(/\D/g, '').length >= 10
+  const chosen = offered.filter((x) => services.includes(x.id))
+  const free = slots.data?.slots ?? []
+  // O horário escolhido pode não caber depois de escolher serviços mais demorados.
+  const slotGone = !!slot && !!slots.data && !slots.isFetching && slots.data.day === day && !free.includes(slot)
+  const ok =
+    !!slot && !slotGone && withServices && form.name.trim().length >= 2 && form.whatsapp.replace(/\D/g, '').length >= 10
+
+  const pickType = (id: string) => {
+    setTypeId(id)
+    setServices([])
+  }
+  const pickGroup = (g: VehicleGroup) => {
+    setGroup(g)
+    pickType(types.find((t) => vehicleGroup(t.name) === g)?.id ?? '')
+  }
 
   const save = async () => {
     try {
@@ -266,76 +323,247 @@ function NewAppointmentSheet({ open, day: initialDay, onClose }: { open: boolean
     }
   }
 
+  const chip = (t: string) => (
+    <button
+      key={t}
+      type="button"
+      onClick={() => setSlot(t)}
+      aria-pressed={slot === t}
+      className={clsx(
+        'tabular h-11 min-w-20 rounded-full px-4 text-base font-semibold ring-1 transition active:scale-95',
+        slot === t ? 'bg-brand-600 text-white ring-brand-600' : 'bg-brand-50 text-brand-800 ring-brand-200',
+      )}
+    >
+      {clock(t)}
+    </button>
+  )
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title="Novo agendamento"
-      wide
+      subtitle="Cadastre um novo serviço"
+      icon={<CalendarPlus className="size-8" strokeWidth={1.75} />}
       footer={
-        <Button block size="lg" disabled={!ok} loading={actions.create.isPending} onClick={save} icon={<CalendarPlus className="size-5" />}>
+        <Button block size="lg" disabled={!ok} loading={actions.create.isPending} onClick={save} icon={<CalendarPlus className="size-6" />}>
           Agendar
         </Button>
       }
     >
-      <div className="flex flex-col gap-5">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nome do cliente" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Field label="WhatsApp" inputMode="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: maskPhone(e.target.value) })} />
-          <Field label="Placa (opcional)" value={formatPlate(form.plate)} onChange={(e) => setForm({ ...form, plate: cleanPlate(e.target.value) })} />
-          <Field label="Modelo (opcional)" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
-          <Field label="E-mail (opcional)" type="email" className="sm:col-span-2" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="ag-nome">Nome do cliente</Label>
+          <IconInput
+            id="ag-nome"
+            icon={<User className="size-6" />}
+            placeholder="Digite o nome do cliente"
+            autoComplete="name"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {types.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setTypeId(t.id)
-                setServices([])
-                setSlot(null)
-              }}
-              className={clsx('h-12 rounded-xl px-4 font-semibold', typeId === t.id ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-            >
-              {t.name}
-            </button>
-          ))}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="ag-whatsapp">WhatsApp</Label>
+          <IconInput
+            id="ag-whatsapp"
+            icon={<MessageCircle className="size-6" />}
+            placeholder="(00) 00000-0000"
+            inputMode="tel"
+            autoComplete="tel"
+            value={form.whatsapp}
+            onChange={(e) => setForm({ ...form, whatsapp: maskPhone(e.target.value) })}
+          />
         </div>
-        {typeId && (
-          <div className="flex flex-wrap gap-2">
-            {offered.map((s) => {
-              const on = services.includes(s.id)
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="ag-placa" optional>
+              Placa
+            </Label>
+            <IconInput
+              id="ag-placa"
+              icon={<Car className="size-6" />}
+              placeholder="ABC-1234"
+              autoCapitalize="characters"
+              value={formatPlate(form.plate)}
+              onChange={(e) => setForm({ ...form, plate: cleanPlate(e.target.value) })}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="ag-modelo" optional>
+              Modelo
+            </Label>
+            <IconInput
+              id="ag-modelo"
+              icon={<Tag className="size-6" />}
+              placeholder="Ex.: Corolla"
+              value={form.model}
+              onChange={(e) => setForm({ ...form, model: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="ag-email" optional>
+            E-mail
+          </Label>
+          <IconInput
+            id="ag-email"
+            icon={<Mail className="size-6" />}
+            type="email"
+            placeholder="cliente@email.com"
+            autoComplete="email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="ag-horario">Horário</Label>
+          <button id="ag-horario" type="button" onClick={() => setPickingTime(true)} className={clsx(box, 'text-left')}>
+            <Clock className="size-6 shrink-0 text-slate-500" />
+            <span className={clsx('min-w-0 flex-1 truncate text-base', slot ? 'font-semibold' : 'text-slate-400')}>
+              {slot ? `${shortDay(day)} às ${clock(slot)}` : 'Selecione um horário'}
+            </span>
+            <ChevronRight className="size-6 shrink-0 text-slate-500" />
+          </button>
+          {slotGone ? (
+            <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+              Os serviços escolhidos não cabem às {clock(slot ?? '')}. Escolha outro horário.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {free.slice(0, QUICK_SLOTS).map(chip)}
+              {slots.data && free.length === 0 && <p className="text-sm text-muted">Sem horários livres em {shortDay(day)}.</p>}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-1 border-t border-line pt-4">
+          <p className="mb-3 flex items-center gap-2 text-base font-bold text-ink">
+            <Car className="size-6 text-slate-500" /> Tipo de veículo
+          </p>
+          <div className={clsx('grid gap-2', groups.length > 4 ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-4')}>
+            {groups.map((g) => {
+              const Icon = groupIcon[g.id]
+              const on = g.id === group
               return (
                 <button
-                  key={s.id}
-                  onClick={() => {
-                    setServices(on ? services.filter((x) => x !== s.id) : [...services, s.id])
-                    setSlot(null)
-                  }}
-                  className={clsx('h-12 rounded-xl px-4 font-semibold', on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+                  key={g.id}
+                  type="button"
+                  onClick={() => pickGroup(g.id)}
+                  aria-pressed={on}
+                  className={clsx(
+                    'relative flex h-20 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-center transition active:scale-95',
+                    on ? 'bg-brand-50 text-brand-800 ring-2 ring-brand-600' : 'bg-slate-50 text-slate-700 ring-1 ring-line',
+                  )}
                 >
-                  {s.name} · {money(s.prices[typeId] ?? 0)}
+                  {on && (
+                    <span className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-brand-600 text-white ring-2 ring-white">
+                      <Check className="size-4" strokeWidth={3} />
+                    </span>
+                  )}
+                  <Icon className={clsx('size-8', on ? 'text-brand-600' : 'text-slate-500')} strokeWidth={1.75} />
+                  <span className="max-w-full text-[12px] leading-tight font-semibold tracking-tight min-[400px]:text-[13px] sm:text-sm">{g.label}</span>
                 </button>
               )
             })}
           </div>
-        )}
-        <Field label="Dia" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-        {services.length > 0 && (
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-            {(slots.data?.slots ?? []).map((t) => (
-              <button
-                key={t}
-                onClick={() => setSlot(t)}
-                className={clsx('tabular h-12 rounded-xl font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-              >
-                {clock(t)}
-              </button>
-            ))}
-            {slots.data && slots.data.slots.length === 0 && <p className="col-span-full text-muted">Sem horários livres neste dia.</p>}
+          {inGroup.length > 1 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {inGroup.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => pickType(t.id)}
+                  aria-pressed={typeId === t.id}
+                  className={clsx('h-12 rounded-xl px-4 font-semibold', typeId === t.id ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {typeId && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="ag-servicos">Serviços</Label>
+            {/* Abre a lista: com muitos serviços, a tela continua curta. */}
+            <button id="ag-servicos" type="button" onClick={() => setPickingServices(true)} className={clsx(box, 'text-left')}>
+              <Sparkles className="size-6 shrink-0 text-slate-500" />
+              <span className={clsx('min-w-0 flex-1 truncate text-base', chosen.length ? 'font-semibold' : 'text-slate-400')}>
+                {chosen.length ? chosen.map((x) => x.name).join(' + ') : 'Selecione os serviços'}
+              </span>
+              {chosen.length > 0 && (
+                <span className="tabular shrink-0 font-semibold text-slate-600">{money(chosen.reduce((t, x) => t + (x.prices[typeId] ?? 0), 0))}</span>
+              )}
+              <ChevronRight className="size-6 shrink-0 text-slate-500" />
+            </button>
           </div>
         )}
       </div>
+
+      <Sheet
+        open={pickingServices}
+        onClose={() => setPickingServices(false)}
+        title="Escolha os serviços"
+        footer={
+          <Button block size="lg" disabled={!services.length} onClick={() => setPickingServices(false)} icon={<Check className="size-6" />}>
+            Pronto
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          {offered.map((s) => {
+            const on = services.includes(s.id)
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setServices(on ? services.filter((x) => x !== s.id) : [...services, s.id])}
+                aria-pressed={on}
+                className={clsx(
+                  'flex min-h-14 items-center gap-3 rounded-xl px-4 text-left font-semibold transition',
+                  on ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-1 ring-line',
+                )}
+              >
+                <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+                  {on && <Check className="size-4" strokeWidth={3} />}
+                </span>
+                <span className="min-w-0 flex-1">{s.name}</span>
+                <span className="tabular shrink-0 text-slate-600">{money(s.prices[typeId] ?? 0)}</span>
+              </button>
+            )
+          })}
+        </div>
+      </Sheet>
+
+      <Sheet open={pickingTime} onClose={() => setPickingTime(false)} title="Escolha o horário">
+        <div className="flex flex-col gap-4">
+          <Field label="Dia" type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+          {slots.isLoading ? (
+            <PageLoader />
+          ) : free.length === 0 ? (
+            <p className="text-muted">Sem horários livres neste dia.</p>
+          ) : (
+            <div className="grid grid-cols-4 gap-2">
+              {free.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setSlot(t)
+                    setPickingTime(false)
+                  }}
+                  className={clsx('tabular h-12 rounded-xl font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
+                >
+                  {clock(t)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </Sheet>
     </Sheet>
   )
 }

@@ -167,6 +167,22 @@ def test_customer_sees_times_before_choosing_services(shop: Shop) -> None:
     assert public.get(f"/api/public/{shop.slug}/slots", params=params).status_code == 200
 
 
+def test_staff_sees_times_before_choosing_vehicle_and_services(shop: Shop) -> None:
+    _setup(shop)
+    staff = login(shop.attendant_email)
+    res = staff.get("/api/appointments/slots", params={"day": _day().isoformat()})
+    assert res.status_code == 200, res.text
+    assert res.json()["duration_minutes"] == 30
+    local = {datetime.fromisoformat(s).astimezone(SP).isoformat() for s in res.json()["slots"]}
+    assert _at(_day(), 10) in local
+    assert (
+        TestClient(app)
+        .get("/api/appointments/slots", params={"day": _day().isoformat()})
+        .status_code
+        == 401
+    )
+
+
 def test_customer_books_without_email_plate_or_model(shop: Shop) -> None:
     _setup(shop)
     body = _booking(shop, _at(_day(), 10))

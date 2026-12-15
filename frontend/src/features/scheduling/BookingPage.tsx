@@ -9,6 +9,7 @@ import { clock, money } from '@/lib/format'
 import { cleanPlate, formatPlate, isValidPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
 import { Card, EmptyState, PageLoader } from '@/shared/ui/primitives'
+import { MotorcycleIcon } from '@/shared/ui/icons'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { addDays, isoDay } from './api'
@@ -19,11 +20,12 @@ const dayParts = (day: string) => {
   return { week: week.charAt(0).toUpperCase() + week.slice(1), num: d.getDate(), weekday: (d.getDay() + 6) % 7 }
 }
 
-export type VehicleGroup = 'moto' | 'carro' | 'caminhonete' | 'outro'
+export type VehicleGroup = 'moto' | 'carro' | 'caminhonete' | 'bicicleta' | 'outro'
 
-/** Grupo do tipo de veículo pelo nome: a página mostra só Moto, Carro, Caminhonete e Outro. */
+/** Grupo do tipo de veículo pelo nome: a página mostra só Moto, Carro, Caminhonete, Bicicleta e Outro. */
 export function vehicleGroup(name: string): VehicleGroup {
   const n = name.toLowerCase()
+  if (/bicicleta|bike|bici/.test(n)) return 'bicicleta'
   if (/moto/.test(n)) return 'moto'
   if (/van|ônibus|onibus|extra|caminhão|caminhao/.test(n)) return 'outro'
   if (/caminhonete|pick|suv|grande/.test(n)) return 'caminhonete'
@@ -35,10 +37,11 @@ export const GROUPS: { id: VehicleGroup; label: string }[] = [
   { id: 'moto', label: 'Moto' },
   { id: 'carro', label: 'Carro' },
   { id: 'caminhonete', label: 'Caminhonete' },
+  { id: 'bicicleta', label: 'Bicicleta' },
   { id: 'outro', label: 'Outro' },
 ]
 
-const groupIcon = { moto: Bike, carro: Car, caminhonete: Truck, outro: Plus }
+export const groupIcon = { moto: MotorcycleIcon, carro: Car, caminhonete: Truck, bicicleta: Bike, outro: Plus }
 
 function Title({ children }: { children: ReactNode }) {
   return <h2 className="mt-4 mb-2 px-1 text-base font-bold text-ink first:mt-0">{children}</h2>

@@ -197,12 +197,33 @@ export function FilterBar({
   })
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <Button variant={chips.length ? 'primary' : 'secondary'} onClick={onOpen} icon={<SlidersHorizontal className="size-5" />}>
-          Filtros{chips.length ? ` (${chips.length})` : ''}
-        </Button>
-        {children}
-      </div>
+      {children ? (
+        <div className="flex items-center gap-2">
+          {children}
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={chips.length ? `Filtros (${chips.length})` : 'Filtros'}
+            className={clsx(
+              'relative grid size-12 shrink-0 place-items-center rounded-xl ring-1 transition active:scale-[0.97]',
+              chips.length ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-brand-600 ring-line',
+            )}
+          >
+            <SlidersHorizontal className="size-6" />
+            {chips.length > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-white text-xs font-bold text-brand-700 ring-1 ring-brand-200">
+                {chips.length}
+              </span>
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <Button variant={chips.length ? 'primary' : 'secondary'} onClick={onOpen} icon={<SlidersHorizontal className="size-5" />}>
+            Filtros{chips.length ? ` (${chips.length})` : ''}
+          </Button>
+        </div>
+      )}
       {chips.length > 0 && (
         <div className="flex flex-col gap-2 rounded-2xl bg-brand-50 p-3 ring-1 ring-brand-200" role="status">
           <div className="flex items-center justify-between gap-2">

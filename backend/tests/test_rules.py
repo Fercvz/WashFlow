@@ -151,17 +151,16 @@ def test_extra_message_drops_empty_note_line() -> None:
 
 
 def test_extra_rules() -> None:
-    from app.core.errors import Conflict
     from app.modules.service_orders.models import ExtraStatus
 
     o.check_extra_pending(ExtraStatus.PENDING)
     for status in (ExtraStatus.APPROVED, ExtraStatus.DECLINED, ExtraStatus.WITHDRAWN):
-        with pytest.raises(Conflict):
+        with pytest.raises(DomainError):
             o.check_extra_pending(status)
     o.check_extra_order_open(OrderStatus.IN_PROGRESS)
     o.check_extra_order_open(OrderStatus.READY)
     for status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
-        with pytest.raises(Conflict):
+        with pytest.raises(DomainError):
             o.check_extra_order_open(status)
     with pytest.raises(DomainError):
         o.check_extra_service_new(True)
@@ -628,3 +627,17 @@ def test_owner_deletes_order_only_once() -> None:
     with pytest.raises(DomainError) as err:
         o.check_can_delete(datetime.now(UTC))
     assert err.value.code == "already_deleted"
+
+
+def test_plan_can_be_deleted_only_when_nobody_pays_for_it() -> None:
+    from app.modules.recurring.rules import check_can_delete_plan
+
+    check_can_delete_plan(None, 0)
+    with pytest.raises(DomainError) as one:
+        check_can_delete_plan(None, 1)
+    assert "1 cliente ainda assina" in one.value.message
+    with pytest.raises(DomainError) as many:
+        check_can_delete_plan(None, 3)
+    assert "3 clientes ainda assinam" in many.value.message
+    with pytest.raises(DomainError):
+        check_can_delete_plan(datetime.now(UTC), 0)

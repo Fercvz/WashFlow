@@ -30,14 +30,16 @@ export function CheckList({
   return (
     <div className="overflow-hidden rounded-2xl ring-1 ring-line">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 bg-slate-50 px-4 text-left">
-        <span className="flex-1 text-sm font-semibold text-slate-700">
+        <span className="flex-1 text-[15px] font-bold text-ink">
           {title}
           {!open && chosen.length > 0 && (
             <span className="block truncate text-xs font-normal text-muted">{chosen.map((c) => c.label).join(', ')}</span>
           )}
         </span>
         {chosen.length > 0 && !single && (
-          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-bold text-white">{chosen.length}</span>
+          <span className="grid h-7 place-items-center rounded-full bg-brand-600 px-3 text-xs font-bold whitespace-nowrap text-white">
+            {chosen.length === 1 ? '1 selecionado' : `${chosen.length} selecionados`}
+          </span>
         )}
         <ChevronDown className={clsx('size-5 shrink-0 text-slate-500 transition', open && 'rotate-180')} />
       </button>

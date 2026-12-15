@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends
 
 from app.core.errors import NotFound
-from app.core.schemas import Schema
+from app.core.schemas import Ok, Schema
 from app.modules.auth.deps import Ctx, require
 from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES, Role
 from app.modules.customers import repository as customers_repo
@@ -67,6 +67,12 @@ def update_plan(
     plan_id: uuid.UUID, body: SubscriptionPlanIn, ctx: Ctx = Depends(owner)
 ) -> SubscriptionPlanOut:
     return service.plan_out(ctx.db, service.save_plan(ctx.db, body, plan_id))
+
+
+@router.delete("/subscription-plans/{plan_id}", response_model=Ok)
+def delete_plan(plan_id: uuid.UUID, ctx: Ctx = Depends(owner)) -> Ok:
+    service.delete_plan(ctx.db, plan_id, ctx.me.name, ctx.me.user_id)
+    return Ok()
 
 
 @router.get("/subscriptions", response_model=list[SubscriptionOut])
@@ -139,6 +145,12 @@ def update_package_plan(
     plan_id: uuid.UUID, body: PackagePlanIn, ctx: Ctx = Depends(owner)
 ) -> PackagePlan:
     return service.save_package_plan(ctx.db, body, plan_id)
+
+
+@router.delete("/package-plans/{plan_id}", response_model=Ok)
+def delete_package_plan(plan_id: uuid.UUID, ctx: Ctx = Depends(owner)) -> Ok:
+    service.delete_package_plan(ctx.db, plan_id, ctx.me.name, ctx.me.user_id)
+    return Ok()
 
 
 @router.post("/customer-packages", response_model=CustomerPackageOut, status_code=201)

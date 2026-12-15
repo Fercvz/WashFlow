@@ -28,7 +28,26 @@ from app.modules.service_orders.models import Payment
 
 
 def plans(db: Session) -> list[SubscriptionPlan]:
-    return list(db.scalars(select(SubscriptionPlan).order_by(SubscriptionPlan.name)))
+    return list(
+        db.scalars(
+            select(SubscriptionPlan)
+            .where(SubscriptionPlan.deleted_at.is_(None))
+            .order_by(SubscriptionPlan.name)
+        )
+    )
+
+
+def active_subscriptions_of_plan(db: Session, plan_id: uuid.UUID) -> int:
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Subscription)
+            .where(
+                Subscription.plan_id == plan_id, Subscription.status == SubscriptionStatus.ACTIVE
+            )
+        )
+        or 0
+    )
 
 
 def plan_services(db: Session, plan_id: uuid.UUID) -> list[uuid.UUID]:
@@ -149,7 +168,11 @@ def subscription_uses(
 
 
 def package_plans(db: Session) -> list[PackagePlan]:
-    return list(db.scalars(select(PackagePlan).order_by(PackagePlan.name)))
+    return list(
+        db.scalars(
+            select(PackagePlan).where(PackagePlan.deleted_at.is_(None)).order_by(PackagePlan.name)
+        )
+    )
 
 
 def packages_of(db: Session, customer_id: uuid.UUID) -> list[CustomerPackage]:

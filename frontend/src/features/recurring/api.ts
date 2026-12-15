@@ -71,6 +71,7 @@ export function useRecurringActions() {
         ? unwrap(api.PUT('/api/subscription-plans/{plan_id}', { params: { path: { plan_id: id } }, body }))
         : unwrap(api.POST('/api/subscription-plans', { body })),
     ),
+    deletePlan: useAction((id: string) => unwrap(api.DELETE('/api/subscription-plans/{plan_id}', { params: { path: { plan_id: id } } }))),
     subscribe: useAction((body: S['ClubSubscriptionIn']) => unwrap(api.POST('/api/subscriptions', { body }))),
     cancelSubscription: useAction((id: string) =>
       unwrap(api.POST('/api/subscriptions/{subscription_id}/cancel', { params: { path: { subscription_id: id } } })),
@@ -88,6 +89,7 @@ export function useRecurringActions() {
         ? unwrap(api.PUT('/api/package-plans/{plan_id}', { params: { path: { plan_id: id } }, body }))
         : unwrap(api.POST('/api/package-plans', { body })),
     ),
+    deletePackagePlan: useAction((id: string) => unwrap(api.DELETE('/api/package-plans/{plan_id}', { params: { path: { plan_id: id } } }))),
     sellPackage: useAction((body: S['PackageSaleIn']) => unwrap(api.POST('/api/customer-packages', { body }))),
     saveLoyalty: useAction((body: S['LoyaltySettingsIO']) => unwrap(api.PUT('/api/loyalty/settings', { body }))),
     savePromotion: useAction(({ id, body }: { id?: string; body: S['PromotionIn'] }) =>

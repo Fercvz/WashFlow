@@ -215,3 +215,60 @@ def test_club_endpoints_permissions_and_isolation(shop: Shop, other_shop: Shop) 
     assert other.get(f"/api/customers/{cid}/club-messages").status_code == 404
     leaked = other.post("/api/campaigns/preview", json={"customer_ids": [cid]}).json()
     assert leaked["count"] == 0
+
+
+def test_delete_plan_and_package(shop: Shop, other_shop: Shop) -> None:
+    owner, tablet = login(shop.owner_email), login(shop.tablet_email)
+    attendant = login(shop.attendant_email)
+    other = login(other_shop.owner_email)
+    first = _order(tablet, shop)
+    plan = _plan(owner, shop)
+    sub = _subscribe(owner, plan, first["vehicle_id"], _today())
+
+    # Só o dono exclui, e nunca de outro lava-rápido.
+    assert attendant.delete(f"/api/subscription-plans/{plan['id']}").status_code == 403
+    assert other.delete(f"/api/subscription-plans/{plan['id']}").status_code == 404
+
+    # Com alguém assinando não dá: cancela antes ou pausa.
+    blocked = owner.delete(f"/api/subscription-plans/{plan['id']}")
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "plan_in_use"
+    owner.post(f"/api/subscriptions/{sub['id']}/cancel")
+    assert owner.delete(f"/api/subscription-plans/{plan['id']}").status_code == 200
+    assert all(p["id"] != plan["id"] for p in owner.get("/api/subscription-plans").json())
+    assert owner.delete(f"/api/subscription-plans/{plan['id']}").status_code == 409
+    # A assinatura cancelada continua no histórico.
+    assert owner.get(f"/api/subscriptions/{sub['id']}").status_code == 200
+
+    # Pacote: sai da venda, quem comprou continua com as lavagens.
+    pkg = _package(owner, shop)
+    bought = _sell(owner, pkg, first["customer_id"])
+    assert attendant.delete(f"/api/package-plans/{pkg['id']}").status_code == 403
+    assert other.delete(f"/api/package-plans/{pkg['id']}").status_code == 404
+    assert owner.delete(f"/api/package-plans/{pkg['id']}").status_code == 200
+    assert all(p["id"] != pkg["id"] for p in owner.get("/api/package-plans").json())
+    holders = owner.get("/api/customer-packages").json()
+    assert any(h["id"] == bought["id"] and h["balance"] == 3 for h in holders)
+    again = owner.post(
+        "/api/customer-packages",
+        json={
+            "idempotency_key": uuid.uuid4().hex,
+            "package_plan_id": pkg["id"],
+            "customer_id": first["customer_id"],
+            "method": "pix",
+        },
+    )
+    assert again.status_code == 400
+    assert (
+        owner.put(
+            f"/api/package-plans/{pkg['id']}",
+            json={
+                "name": "Combo novo",
+                "service_id": pkg["service_id"],
+                "vehicle_type_id": pkg["vehicle_type_id"],
+                "quantity": 3,
+                "price_cents": 12000,
+            },
+        ).status_code
+        == 404
+    )

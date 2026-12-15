@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { MessageCircle, Pencil, Plus, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { CheckCircle2, ChevronRight, MessageCircle, Pause, Plus, Trash2, Users } from 'lucide-react'
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
@@ -11,6 +11,7 @@ import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, Field, PageLoader, SectionTitle } from '@/shared/ui/primitives'
 import { CheckList } from '@/shared/ui/CheckList'
+import { Collapsible } from '@/shared/ui/Collapsible'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
 import { CampaignsTab } from './CampaignsTab'
@@ -81,31 +82,43 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       {!!overdue.data?.length && (
-        <section>
-          <SectionTitle>Mensalidades vencidas</SectionTitle>
-          <div className="flex flex-col gap-3">
+        <Collapsible
+          id="clube.vencidas"
+          title={
+            <span className="flex min-w-0 items-center gap-2">
+              Mensalidades vencidas
+              <span className="tabular rounded-full bg-orange-100 px-2.5 py-0.5 text-sm tracking-normal text-orange-800 normal-case">
+                {overdue.data.length} · {money(overdue.data.reduce((t, o) => t + o.charge.amount_cents, 0))}
+              </span>
+            </span>
+          }
+        >
+          <Card className="divide-y divide-line overflow-hidden ring-orange-200">
             {overdue.data.map((o) => (
-              <Card key={o.charge.id} className="flex flex-col gap-3 p-4 ring-2 ring-orange-200">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-bold">{o.customer_name}</span>
-                  <span className="text-muted">{o.plan_name}</span>
-                  <Badge tone="receivable">{o.days_late} dias de atraso</Badge>
-                  <span className="tabular ml-auto text-lg font-extrabold">{money(o.charge.amount_cents)}</span>
+              <div key={o.charge.id} className="flex items-center gap-3 py-3 pr-2 pl-4">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate font-bold">{o.customer_name}</span>
+                    <span className="tabular shrink-0 font-extrabold">{money(o.charge.amount_cents)}</span>
+                  </p>
+                  <p className="flex items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate text-muted">{o.plan_name}</span>
+                    <span className="shrink-0 font-semibold text-orange-700">{o.days_late === 1 ? '1 dia de atraso' : `${o.days_late} dias de atraso`}</span>
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="warning" onClick={() => charge(o.charge.id)} icon={<MessageCircle className="size-5" />}>
-                    Cobrar no WhatsApp
-                  </Button>
-                  {MONEY_METHODS.map((m) => (
-                    <Button key={m.method} variant="secondary" onClick={() => pay(o.charge.id, m.method)}>
-                      Recebi no {m.label}
-                    </Button>
-                  ))}
-                </div>
-              </Card>
+                <button
+                  type="button"
+                  onClick={() => charge(o.charge.id)}
+                  aria-label={`Cobrar ${o.customer_name} no WhatsApp`}
+                  title="Cobrar no WhatsApp"
+                  className="grid size-12 shrink-0 place-items-center rounded-xl hover:bg-emerald-50 active:bg-emerald-100"
+                >
+                  <MessageCircle className="size-6 text-emerald-600" />
+                </button>
+              </div>
             ))}
-          </div>
-        </section>
+          </Card>
+        </Collapsible>
       )}
       {open.length > 0 && (
         <section>
@@ -136,8 +149,8 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
           <Group
             key={p.id}
             title={p.name}
-            muted={!p.active}
-            detail={`${p.washes_per_cycle ? `${p.washes_per_cycle} lavagens por mês` : 'Lavagens à vontade'}${p.active ? '' : ' · fora de venda'}`}
+            paused={p.active ? undefined : 'Pausada'}
+            detail={planPrice(p.prices.map((x) => x.price_cents))}
             count={people.length}
             onEdit={canEdit ? () => setPlan(p) : undefined}
             to={clubPeopleHref('assinatura', p.id)}
@@ -156,44 +169,70 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
 
 // ---- Grupo com as pessoas dentro (assinatura, pacote, fidelidade) -----------------------
 
+/** Preço da assinatura: um valor só ou "desde" o menor, quando muda pelo tipo de veículo. */
+const planPrice = (cents: number[]) =>
+  !cents.length ? 'Sem preço' : Math.min(...cents) === Math.max(...cents) ? `${money(cents[0]!)}/mês` : `desde ${money(Math.min(...cents))}/mês`
+
 function Group({
   title,
   detail,
   count,
-  muted,
+  paused,
   onEdit,
   to,
 }: {
   title: string
   detail: string
   count: number
-  muted?: boolean
+  /** Rótulo quando está fora de venda. */
+  paused?: string
+  /** Dono: tocar no cartão abre a edição. A equipe só vê as pessoas. */
   onEdit?: () => void
   /** Tela inteira com as pessoas, filtros e mensagens. */
   to: string
 }) {
+  const body = (
+    <div className="min-w-0 flex-1">
+      <p className="flex flex-wrap items-center gap-x-2 text-base leading-snug font-bold sm:text-lg">
+        <span className="min-w-0 break-words">{title}</span>
+        {paused && <Badge tone="receivable">{paused}</Badge>}
+      </p>
+      <p className="text-sm text-muted sm:text-base">{detail}</p>
+    </div>
+  )
   return (
-    <Card className={clsx('flex items-center gap-3 px-4 py-3', muted && 'opacity-60')}>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-lg font-bold">{title}</p>
-        <p className="text-sm text-muted">{detail}</p>
-      </div>
+    <Card className={clsx('flex items-center gap-2 py-3 pr-1 pl-4', paused && 'bg-slate-50')}>
+      {onEdit ? (
+        <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} className="flex min-w-0 flex-1 text-left">
+          {body}
+        </button>
+      ) : (
+        <Link to={to} className="flex min-w-0 flex-1">
+          {body}
+        </Link>
+      )}
+      {/* Largura fixa: "1 cliente" e "23 clientes" ocupam o mesmo espaço. */}
       <Link
         to={to}
         aria-label={`Ver quem está em ${title}: ${count}`}
-        title="Ver as pessoas"
         className={clsx(
-          'flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-base font-bold active:scale-95',
+          'tabular flex h-10 w-[7.5rem] shrink-0 items-center justify-center gap-1.5 rounded-full text-sm font-bold whitespace-nowrap active:scale-95',
           count > 0 ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500',
         )}
       >
-        <Users className="size-5" /> {count}
+        <Users className="size-[18px] shrink-0" /> {count === 1 ? '1 cliente' : `${count} clientes`}
       </Link>
-      {onEdit && (
-        <button type="button" onClick={onEdit} aria-label={`Editar ${title}`} title="Editar" className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50">
-          <Pencil className="size-5" />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={!onEdit}
+        aria-hidden={!onEdit}
+        tabIndex={onEdit ? 0 : -1}
+        aria-label={`Editar ${title}`}
+        className={clsx('grid h-10 w-8 shrink-0 place-items-center rounded-xl text-slate-400', !onEdit && 'invisible')}
+      >
+        <ChevronRight className="size-6" />
+      </button>
     </Card>
   )
 }
@@ -220,8 +259,8 @@ function PackagesTab({ canEdit }: { canEdit: boolean }) {
           <Group
             key={p.id}
             title={p.name}
-            muted={!p.active}
-            detail={`${p.quantity} lavagens · ${typeName(p.vehicle_type_id)} · ${money(p.price_cents)}${p.active ? '' : ' · fora de venda'}`}
+            paused={p.active ? undefined : 'Pausado'}
+            detail={`${money(p.price_cents)} · ${p.quantity} lavagens · ${typeName(p.vehicle_type_id)}`}
             count={people.length}
             onEdit={canEdit ? () => setPkg(p) : undefined}
             to={clubPeopleHref('pacote', p.id)}
@@ -238,6 +277,69 @@ function PackagesTab({ canEdit }: { canEdit: boolean }) {
   )
 }
 
+type PlanStatus = 'active' | 'paused' | 'delete'
+
+/** Caixa com título, como na edição: serviços, valores e status. */
+function Box({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-2xl ring-1 ring-line">
+      <h3 className="flex min-h-12 items-center bg-slate-50 px-4 text-[15px] font-bold">{title}</h3>
+      <div className="divide-y divide-line bg-white px-4">{children}</div>
+    </section>
+  )
+}
+
+/** Linha com rótulo à esquerda e campo à direita (valor, quantidade, prazo). */
+function ValueRow({ label, prefix, ...rest }: { label: string; prefix?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="flex min-h-14 items-center gap-3 py-1.5">
+      <span className="min-w-0 flex-1 font-semibold text-slate-700">{label}</span>
+      <span className="flex h-11 w-36 shrink-0 items-center rounded-xl bg-white px-3 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500">
+        {prefix && <span className="mr-1 text-slate-500">{prefix}</span>}
+        <input {...rest} className="w-full min-w-0 bg-transparent text-right text-base outline-none placeholder:text-slate-400" />
+      </span>
+    </label>
+  )
+}
+
+const STATUS_OPTIONS: { key: PlanStatus; label: string; icon: ReactNode; on: string; off: string }[] = [
+  { key: 'active', label: 'Ativa', icon: <CheckCircle2 className="size-5" />, on: 'bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500', off: 'text-emerald-700' },
+  { key: 'paused', label: 'Pausar', icon: <Pause className="size-5" />, on: 'bg-orange-50 text-orange-700 ring-2 ring-orange-500', off: 'text-orange-600' },
+  { key: 'delete', label: 'Excluir', icon: <Trash2 className="size-5" />, on: 'bg-red-50 text-red-600 ring-2 ring-red-500', off: 'text-red-600' },
+]
+
+/** Ativa (à venda), Pausar (fora de venda, quem tem continua) e Excluir (some da lista). */
+function StatusPicker({ title, value, onChange, canDelete, deleteNote }: { title: string; value: PlanStatus; onChange: (s: PlanStatus) => void; canDelete: boolean; deleteNote: string }) {
+  const options = canDelete ? STATUS_OPTIONS : STATUS_OPTIONS.filter((o) => o.key !== 'delete')
+  return (
+    <section className="overflow-hidden rounded-2xl ring-1 ring-line">
+      <h3 className="flex min-h-12 items-center bg-slate-50 px-4 text-[15px] font-bold">{title}</h3>
+      <div className="bg-white p-3">
+        <div role="radiogroup" aria-label={title} className={clsx('grid gap-2', options.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+          {options.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              role="radio"
+              aria-checked={value === o.key}
+              onClick={() => onChange(o.key)}
+              className={clsx(
+                'flex h-12 items-center justify-center gap-1.5 rounded-xl font-bold transition active:scale-[0.98]',
+                value === o.key ? o.on : clsx('bg-white ring-1 ring-line', o.off),
+              )}
+            >
+              {o.icon}
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {value === 'paused' && <p className="mt-3 text-sm text-slate-600">Sai da venda. Quem já tem continua usando normalmente.</p>}
+        {value === 'delete' && <p className="mt-3 text-sm font-semibold text-red-700">{deleteNote}</p>}
+      </div>
+    </section>
+  )
+}
+
 function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
   const catalog = useCatalog()
   const actions = useRecurringActions()
@@ -248,8 +350,11 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
   const [prices, setPrices] = useState<Record<string, string>>(
     Object.fromEntries((plan?.prices ?? []).map((p) => [p.vehicle_type_id, centsToInput(p.price_cents)])),
   )
-  const [active, setActive] = useState(plan?.active ?? true)
-  const save = () =>
+  const [status, setStatus] = useState<PlanStatus>(plan && !plan.active ? 'paused' : 'active')
+  const done = (msg: string) => (toast.success(msg), onClose())
+  const fail = (e: Error) => toast.error(e.message)
+  const save = () => {
+    if (plan && status === 'delete') return actions.deletePlan.mutate(plan.id, { onSuccess: () => done('Assinatura excluída.'), onError: fail })
     actions.savePlan.mutate(
       {
         id: plan?.id,
@@ -260,13 +365,24 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
           prices: Object.entries(prices)
             .map(([vehicle_type_id, v]) => ({ vehicle_type_id, price_cents: parseMoney(v) ?? 0 }))
             .filter((p) => p.price_cents > 0),
-          active,
+          active: status === 'active',
         },
       },
-      { onSuccess: () => (toast.success('Assinatura salva.'), onClose()), onError: (e) => toast.error(e.message) },
+      { onSuccess: () => done('Assinatura salva.'), onError: fail },
     )
+  }
   return (
-    <Sheet open onClose={onClose} title={plan ? 'Editar assinatura' : 'Nova assinatura'} wide footer={<Button block size="lg" loading={actions.savePlan.isPending} onClick={save}>Salvar</Button>}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={plan ? 'Editar assinatura' : 'Nova assinatura'}
+      wide
+      footer={
+        <Button block size="lg" variant={status === 'delete' ? 'danger' : 'primary'} loading={actions.savePlan.isPending || actions.deletePlan.isPending} onClick={save}>
+          {status === 'delete' ? 'Excluir assinatura' : 'Salvar'}
+        </Button>
+      }
+    >
       <div className="flex flex-col gap-4">
         <Field label="Nome" placeholder="Ex.: Lavagem ilimitada" value={name} onChange={(e) => setName(e.target.value)} />
         <Field inline label="Lavagens por mês" placeholder="Ilimitado" type="number" min={1} value={limit} onChange={(e) => setLimit(e.target.value)} />
@@ -276,17 +392,18 @@ function PlanSheet({ plan, onClose }: { plan: Plan | null; onClose: () => void }
           selected={serviceIds}
           onToggle={(id) => setServiceIds(serviceIds.includes(id) ? serviceIds.filter((x) => x !== id) : [...serviceIds, id])}
         />
-        <p className="text-sm font-semibold">
-          Mensalidade por tipo de veículo
-        </p>
-        <div className="flex flex-col gap-2">
+        <Box title="Mensalidade por tipo de veículo">
           {catalog.data?.vehicle_types.filter((t) => t.active).map((t) => (
-            <Field inline key={t.id} label={t.name} inputMode="decimal" placeholder="Não oferecido" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
+            <ValueRow key={t.id} label={t.name} prefix="R$" inputMode="decimal" placeholder="—" value={prices[t.id] ?? ''} onChange={(e) => setPrices({ ...prices, [t.id]: e.target.value })} />
           ))}
-        </div>
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={active} onChange={(e) => setActive(e.target.checked)} /> Assinatura à venda
-        </label>
+        </Box>
+        <StatusPicker
+          title="Status da assinatura"
+          value={status}
+          onChange={setStatus}
+          canDelete={!!plan}
+          deleteNote="Ao tocar em Excluir assinatura, ela sai da lista. Só dá para excluir quando ninguém mais assina."
+        />
       </div>
     </Sheet>
   )
@@ -303,9 +420,12 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
     quantity: String(plan?.quantity ?? 5),
     price: plan ? centsToInput(plan.price_cents) : '',
     valid_days: plan?.valid_days ? String(plan.valid_days) : '',
-    active: plan?.active ?? true,
   })
-  const save = () =>
+  const [status, setStatus] = useState<PlanStatus>(plan && !plan.active ? 'paused' : 'active')
+  const done = (msg: string) => (toast.success(msg), onClose())
+  const fail = (e: Error) => toast.error(e.message)
+  const save = () => {
+    if (plan && status === 'delete') return actions.deletePackagePlan.mutate(plan.id, { onSuccess: () => done('Pacote excluído.'), onError: fail })
     actions.savePackagePlan.mutate(
       {
         id: plan?.id,
@@ -316,14 +436,25 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
           quantity: Number(form.quantity),
           price_cents: parseMoney(form.price) ?? 0,
           valid_days: form.valid_days ? Number(form.valid_days) : null,
-          active: form.active,
+          active: status === 'active',
         },
       },
-      { onSuccess: () => (toast.success('Pacote salvo.'), onClose()), onError: (e) => toast.error(e.message) },
+      { onSuccess: () => done('Pacote salvo.'), onError: fail },
     )
+  }
   return (
-    <Sheet open onClose={onClose} title={plan ? 'Editar pacote' : 'Novo pacote'} footer={<Button block size="lg" loading={actions.savePackagePlan.isPending} onClick={save}>Salvar</Button>}>
-      <div className="flex flex-col gap-3">
+    <Sheet
+      open
+      onClose={onClose}
+      title={plan ? 'Editar pacote' : 'Novo pacote'}
+      wide
+      footer={
+        <Button block size="lg" variant={status === 'delete' ? 'danger' : 'primary'} loading={actions.savePackagePlan.isPending || actions.deletePackagePlan.isPending} onClick={save}>
+          {status === 'delete' ? 'Excluir pacote' : 'Salvar'}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
         <Field label="Nome" placeholder="Ex.: 5 lavagens completas" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <CheckList
           single
@@ -331,6 +462,7 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
           items={(catalog.data?.services ?? []).filter((s) => s.active).map((s) => ({ id: s.id, label: s.name }))}
           selected={[form.service_id]}
           onToggle={(id) => setForm({ ...form, service_id: id })}
+          defaultOpen={!plan}
         />
         <CheckList
           single
@@ -338,13 +470,20 @@ function PackageSheet({ plan, onClose }: { plan: PackagePlan | null; onClose: ()
           items={(catalog.data?.vehicle_types ?? []).filter((t) => t.active).map((t) => ({ id: t.id, label: t.name }))}
           selected={[form.vehicle_type_id]}
           onToggle={(id) => setForm({ ...form, vehicle_type_id: id })}
+          defaultOpen={!plan}
         />
-        <Field inline label="Lavagens" type="number" min={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
-        <Field inline label="Preço" inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-        <Field inline label="Validade (dias)" placeholder="Sem prazo" type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: e.target.value })} />
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Pacote à venda
-        </label>
+        <Box title="Valores do pacote">
+          <ValueRow label="Lavagens" type="number" min={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
+          <ValueRow label="Preço" prefix="R$" inputMode="decimal" placeholder="0,00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+          <ValueRow label="Validade (dias)" type="number" min={1} placeholder="Sem prazo" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: e.target.value })} />
+        </Box>
+        <StatusPicker
+          title="Status do pacote"
+          value={status}
+          onChange={setStatus}
+          canDelete={!!plan}
+          deleteNote="Ao tocar em Excluir pacote, ele sai da lista e da venda. Quem já comprou continua com as lavagens que sobraram."
+        />
       </div>
     </Sheet>
   )

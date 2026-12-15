@@ -755,6 +755,13 @@ function ReferralForm({
           />
         </label>
         {!enabled && value && <p className="text-sm text-muted">Desligado: o valor fica guardado para quando você ligar de novo.</p>}
+        <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
+          <Info className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Cada cliente ganha um código próprio, que aparece no link dele para mandar aos amigos. O amigo fala o código na primeira visita e o
+            atendente digita na entrada do carro.
+          </span>
+        </p>
       </div>
     </Card>
   )

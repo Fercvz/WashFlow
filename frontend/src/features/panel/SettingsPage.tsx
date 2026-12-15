@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Check, ChevronDown, MessageCircle, Plus, RotateCcw } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { CarFront, Check, ChevronDown, MessageCircle, Plus, RotateCcw, ShoppingBag, UserRound } from 'lucide-react'
+import { IconTile, List, ListRow } from '@/shared/ui/Layout'
+import { useState } from 'react'
 import { api, unwrap, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { keys, useCatalog, useEmployees } from '@/features/orders/api'
@@ -43,14 +44,6 @@ function useRemove(fn: () => Promise<unknown>, invalidate: unknown[], done: () =
     },
     onError: (e) => toast.error(e.message),
   })
-}
-
-function Row({ children, onClick, muted }: { children: ReactNode; onClick?: () => void; muted?: boolean }) {
-  return (
-    <button onClick={onClick} className={clsx('flex w-full flex-wrap items-center gap-4 px-5 py-4 text-left hover:bg-slate-50', muted && 'opacity-55')}>
-      {children}
-    </button>
-  )
 }
 
 export function SettingsPage() {
@@ -203,15 +196,20 @@ function ProductsTab() {
       <BottomBar>
         <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo produto</Button>
       </BottomBar>
-      <Card className="divide-y divide-line">
+      <List>
         {catalog.data.products.length === 0 && <p className="p-5 text-muted">Nenhum produto. Cadastre itens vendidos no balcão, como aromatizante.</p>}
         {catalog.data.products.map((p) => (
-          <Row key={p.id} onClick={() => setEditing(p)} muted={!p.active}>
-            <span className="flex-1 font-bold">{p.name}</span>
-            <span className="tabular font-semibold">{money(p.price_cents)}</span>
-          </Row>
+          <ListRow
+            key={p.id}
+            onClick={() => setEditing(p)}
+            muted={!p.active}
+            leading={<IconTile icon={ShoppingBag} size="sm" />}
+            title={p.name}
+            subtitle={p.active ? 'Vendido no balcão' : 'Inativo'}
+            trailing={<span className="tabular font-bold">{money(p.price_cents)}</span>}
+          />
         ))}
-      </Card>
+      </List>
       {editing && <SimpleSheet
         title={editing === 'new' ? 'Novo produto' : 'Editar produto'}
         initial={{ name: editing === 'new' ? '' : editing.name, price: editing === 'new' ? '' : centsToInput(editing.price_cents), active: editing === 'new' ? true : editing.active }}
@@ -241,10 +239,14 @@ function TypesTab() {
       </BottomBar>
       <Card className="divide-y divide-line">
         {catalog.data.vehicle_types.map((t) => (
-          <Row key={t.id} onClick={() => setEditing(t)} muted={!t.active}>
-            <span className="flex-1 font-bold">{t.name}</span>
-            {!t.active && <Badge>inativo</Badge>}
-          </Row>
+          <ListRow
+            key={t.id}
+            onClick={() => setEditing(t)}
+            muted={!t.active}
+            leading={<IconTile icon={CarFront} size="sm" />}
+            title={t.name}
+            trailing={!t.active && <Badge>Inativo</Badge>}
+          />
         ))}
       </Card>
       {editing && <SimpleSheet
@@ -274,11 +276,14 @@ function EmployeesTab() {
       </BottomBar>
       <Card className="divide-y divide-line">
         {employees.data?.map((e) => (
-          <Row key={e.id} onClick={() => setEditing(e)} muted={!e.active}>
-            <span className="grid size-10 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{e.name.slice(0, 1)}</span>
-            <span className="flex-1 font-bold">{e.name}</span>
-            <Badge tone={e.active ? 'done' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>
-          </Row>
+          <ListRow
+            key={e.id}
+            onClick={() => setEditing(e)}
+            muted={!e.active}
+            leading={<IconTile icon={UserRound} size="sm" />}
+            title={e.name}
+            trailing={<Badge tone={e.active ? 'done' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>}
+          />
         ))}
       </Card>
       {editing && <SimpleSheet

@@ -1,6 +1,7 @@
-import { ArrowLeft, ChevronRight, MessageCircle, Users } from 'lucide-react'
+import { ChevronRight, MessageCircle, Users, Wallet } from 'lucide-react'
+import { PageTitle, Stat } from '@/shared/ui/Layout'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -39,7 +40,6 @@ export const awayText = (iso: string | null | undefined) => {
  *  deve e mandar cobrança ou lembrete. */
 export function ClubPeoplePage() {
   const { kind = '', id = '' } = useParams()
-  const navigate = useNavigate()
   const scopeKind = KINDS[kind as keyof typeof KINDS]
   const scope = useMemo<ClubScope>(() => (scopeKind === 'loyalty' ? { kind: 'loyalty' } : { kind: scopeKind ?? 'subscription', id }), [scopeKind, id])
   const customers = useClubCustomers()
@@ -63,24 +63,20 @@ export function ClubPeoplePage() {
   const owner = isOwner(me)
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
-      <button onClick={() => navigate(back)} className="mb-3 flex h-11 items-center gap-2 font-semibold text-slate-500">
-        <ArrowLeft className="size-5" /> Clube
-      </button>
-      <div className="flex items-center gap-3">
-        <ClubIcon kind={scopeKind ?? 'subscription'} className="size-10" />
-        <h1 className="min-w-0 truncate text-2xl font-extrabold tracking-tight">{title}</h1>
-      </div>
-      <div className={owner ? 'mt-4 grid grid-cols-2 gap-3' : 'mt-4 grid gap-3'}>
-        <Card className="p-4">
-          <p className="text-sm text-muted">Pessoas</p>
-          <p className="tabular text-2xl font-extrabold">{all.length}</p>
-        </Card>
-        {owner && <button type="button" onClick={() => setFilter({ ...filter, debt: 'yes', sort: 'debt' })} className="text-left">
-          <Card className={owing ? 'p-4 ring-2 ring-orange-200' : 'p-4'}>
-            <p className="text-sm text-muted">{debtors.length === 1 ? '1 devendo' : `${debtors.length} devendo`}</p>
-            <p className={owing ? 'tabular text-2xl font-extrabold text-orange-700' : 'tabular text-2xl font-extrabold'}>{money(owing)}</p>
-          </Card>
-        </button>}
+      <PageTitle back={back} title={<span className="flex items-center gap-2.5"><ClubIcon kind={scopeKind ?? 'subscription'} className="size-9" />{title}</span>} />
+      <div className={owner ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
+        <Stat icon={Users} label="Pessoas" value={String(all.length)} note={scope.kind === 'loyalty' ? 'na cartela' : 'no plano'} />
+        {owner && (
+          <Stat
+            icon={Wallet}
+            tone="neutral"
+            label={debtors.length === 1 ? '1 devendo' : `${debtors.length} devendo`}
+            value={money(owing)}
+            warn={owing > 0}
+            note={owing > 0 ? 'Toque para ver quem' : 'Todos em dia'}
+            onClick={() => setFilter({ ...filter, debt: 'yes', sort: 'debt' })}
+          />
+        )}
       </div>
       <div className="mt-5">
         <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names}>

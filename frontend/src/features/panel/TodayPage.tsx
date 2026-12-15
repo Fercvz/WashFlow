@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Stat } from '@/shared/ui/Layout'
 import { Ban, Calendar, Car, ChevronDown, ChevronUp, CircleCheckBig, Clock3, HandCoins, Receipt, Sparkles, Wallet } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, unwrap } from '@/api/client'
 import { useMe } from '@/features/auth/useMe'
@@ -11,19 +12,6 @@ import { money, timeAgo } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Card, PageLoader, PlateBadge, SectionTitle } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
-
-function Tile({ label, value, sub, icon, tone }: { label: string; value: string; sub: string; icon: ReactNode; tone: string }) {
-  return (
-    <Card className="flex min-w-0 flex-col gap-1 p-3.5 sm:p-5">
-      <p className="flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap text-slate-500">
-        <span className={clsx('grid size-6 shrink-0 place-items-center rounded-lg', tone)}>{icon}</span>
-        {label}
-      </p>
-      <p className="tabular truncate text-xl font-extrabold tracking-tight sm:text-2xl">{value}</p>
-      <p className="truncate text-sm text-muted">{sub}</p>
-    </Card>
-  )
-}
 
 /** Valor curto para as barras: 170, 1,2 mil. */
 function short(cents: number) {
@@ -110,10 +98,10 @@ export function TodayPage() {
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-[1.3fr_1fr]">
         <RevenueHero today={d.revenue_today_cents} days={d.last_7_days} />
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <Tile label="Lavagens" value={String(d.washes_today)} sub={yard ? `${yard} no pátio` : 'pátio vazio'} icon={<Sparkles className="size-3.5" />} tone="bg-brand-50 text-brand-600" />
-          <Tile label="Ticket médio" value={money(d.average_ticket_cents)} sub="por carro" icon={<Receipt className="size-3.5" />} tone="bg-violet-50 text-violet-600" />
-          <Tile label="A receber" value={money(d.receivable_cents)} sub={d.receivable_count === 1 ? '1 OS' : `${d.receivable_count} OS`} icon={<Wallet className="size-3.5" />} tone="bg-orange-50 text-receivable" />
-          <Tile label="No mês" value={money(d.revenue_month_cents)} sub="faturamento" icon={<Calendar className="size-3.5" />} tone="bg-green-50 text-done" />
+          <Stat label="Lavagens" value={String(d.washes_today)} note={yard ? `${yard} no pátio` : 'pátio vazio'} icon={Sparkles} />
+          <Stat label="Ticket médio" value={money(d.average_ticket_cents)} note="por carro" icon={Receipt} tone="subscription" />
+          <Stat label="A receber" value={money(d.receivable_cents)} note={d.receivable_count === 1 ? '1 OS' : `${d.receivable_count} OS`} icon={Wallet} tone="money" />
+          <Stat label="No mês" value={money(d.revenue_month_cents)} note="faturamento" icon={Calendar} tone="done" />
         </div>
       </div>
 

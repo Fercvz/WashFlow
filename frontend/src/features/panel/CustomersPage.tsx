@@ -1,7 +1,6 @@
-import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Banknote, CalendarDays, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { Banknote, CalendarDays, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
 import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
@@ -18,6 +17,7 @@ import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR } from '@/lib/format'
 import { SearchField } from '@/shared/ui/Filters'
+import { PageTitle, Stat } from '@/shared/ui/Layout'
 import { Button } from '@/shared/ui/Button'
 import { GenderPicker, genderLabel, genderOf } from '@/shared/ui/ChoicePills'
 import { BottomBar } from '@/shared/ui/BottomBar'
@@ -184,7 +184,6 @@ const SCOPE_ALL = { kind: 'all' } as const
 
 export function CustomerPage() {
   const { id = '' } = useParams()
-  const navigate = useNavigate()
   const detail = useQuery({
     queryKey: ['customer', id],
     queryFn: () => unwrap(api.GET('/api/customers/{customer_id}', { params: { path: { customer_id: id } } })),
@@ -202,28 +201,27 @@ export function CustomerPage() {
   const owed = stats.receivable_cents + (owner ? (stats.overdue_cents ?? 0) : 0)
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
-      <button onClick={() => navigate('/painel/clientes')} className="mb-4 flex h-11 items-center gap-2 font-semibold text-slate-500">
-        <ArrowLeft className="size-5" /> Detalhes do cliente
-      </button>
+      <PageTitle
+        back="/painel/clientes"
+        title={c.name}
+        subtitle={bucket ? 'Histórico anônimo dos clientes excluídos' : `Cliente desde ${dateBR(c.created_at)}`}
+        action={
+          !editing &&
+          !bucket && (
+            <button
+              onClick={() => setEditing(true)}
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-600 shadow-sm ring-1 ring-line"
+              aria-label="Editar dados"
+              title="Editar dados"
+            >
+              <Pencil className="size-5" />
+            </button>
+          )
+        }
+      />
       {/* Uma coluna só, na ordem do dia a dia: dados e números, carros, histórico, link e LGPD. */}
       <div className="flex flex-col gap-5">
         <Card className="p-4 sm:p-6">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-extrabold break-words">{c.name}</h1>
-              <p className="text-muted">{bucket ? 'Histórico anônimo dos clientes excluídos' : `Cliente desde ${dateBR(c.created_at)}`}</p>
-            </div>
-            {!editing && !bucket && (
-              <button
-                onClick={() => setEditing(true)}
-                className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-50 active:bg-slate-100"
-                aria-label="Editar dados"
-                title="Editar dados"
-              >
-                <Pencil className="size-5" />
-              </button>
-            )}
-          </div>
           {bucket ? (
             <p className="mt-3 text-[15px] text-slate-600">
               Quem é excluído some da lista. As lavagens e os valores ficam aqui, sem nome, para o faturamento e os números não mudarem.
@@ -232,7 +230,7 @@ export function CustomerPage() {
             <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />
           ) : (
             <>
-              <ul className="mt-3 flex flex-col gap-1 text-[15px]">
+              <ul className="flex flex-col gap-1.5 text-[15px]">
                 <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
                 <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email}</span></li>
                 <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}{genderLabel(c.gender) ? ` · ${genderLabel(c.gender)}` : ''}</li>
@@ -242,12 +240,12 @@ export function CustomerPage() {
           )}
         </Card>
         {/* Três números lado a lado; lavagens no meio, em destaque. */}
-        <div className="grid grid-cols-[1.15fr_0.85fr_1fr] gap-2 sm:gap-3">
-          <button type="button" onClick={() => setSpending(true)} className="min-w-0 text-left" aria-label="Ver em que o cliente gastou">
-            <StatTile icon={<Coins className="size-6" />} label="Gasto total" value={money(stats.total_spent_cents)} more />
-          </button>
-          <StatTile icon={<Car className="size-6" />} label="Lavagens" value={String(stats.washes)} highlight />
-          <StatTile icon={<Banknote className="size-6" />} label={owed > 0 ? 'Devendo' : 'A receber'} value={money(owed)} warn={owed > 0} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Stat icon={Car} label="Lavagens" value={String(stats.washes)} />
+          <Stat icon={Coins} tone="done" label="Gasto total" value={money(stats.total_spent_cents)} note="Toque para ver" onClick={() => setSpending(true)} />
+          <div className="col-span-2 sm:col-span-1">
+            <Stat icon={Banknote} tone="neutral" label={owed > 0 ? 'Devendo' : 'A receber'} value={money(owed)} warn={owed > 0} note={owed > 0 ? undefined : 'Em dia'} />
+          </div>
         </div>
         <SpendingSheet open={spending} onClose={() => setSpending(false)} customerId={c.id} />
         {!bucket && <Collapsible
@@ -325,25 +323,6 @@ export function CustomerPage() {
 }
 
 /** Número da ficha: ícone, rótulo e valor. No celular o ícone fica em cima para caber três lado a lado. */
-function StatTile({ icon, label, value, highlight, warn, more }: { icon: ReactNode; label: string; value: string; highlight?: boolean; warn?: boolean; more?: boolean }) {
-  return (
-    <Card
-      className={clsx(
-        'flex h-full min-w-0 flex-col items-center gap-1 px-2 py-3 text-center transition sm:flex-row sm:gap-3 sm:p-4 sm:text-left',
-        highlight && 'bg-brand-50 ring-brand-200',
-        warn && 'ring-2 ring-orange-200',
-        more && 'hover:ring-brand-200 active:bg-slate-50',
-      )}
-    >
-      <span className={clsx('shrink-0', highlight ? 'text-brand-600' : warn ? 'text-orange-600' : 'text-slate-500')}>{icon}</span>
-      <span className={clsx('flex min-w-0 flex-col', highlight && 'sm:items-center sm:flex-1')}>
-        <span className="text-xs text-muted sm:text-sm">{label}</span>
-        <span className={clsx('tabular font-extrabold', highlight ? 'text-2xl' : 'text-[15px] sm:text-xl', warn && 'text-orange-700')}>{value}</span>
-      </span>
-    </Card>
-  )
-}
-
 function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () => void }) {
   const c = detail.customer
   const qc = useQueryClient()

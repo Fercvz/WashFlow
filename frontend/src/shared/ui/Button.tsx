@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { Loader2 } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'warning'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'ready' | 'warning'
 type Size = 'md' | 'lg' | 'xl'
 
 const VARIANTS: Record<Variant, string> = {
@@ -10,7 +10,9 @@ const VARIANTS: Record<Variant, string> = {
   secondary: 'bg-white text-ink ring-1 ring-line hover:bg-slate-50 active:bg-slate-100',
   ghost: 'text-brand-700 hover:bg-brand-50 active:bg-brand-100',
   danger: 'bg-white text-red-600 ring-1 ring-red-200 hover:bg-red-50 active:bg-red-100',
-  success: 'bg-ready text-white shadow-[0_6px_16px_-6px_rgb(5_150_105/0.6)] hover:brightness-110 active:brightness-95',
+  success: 'bg-done text-white shadow-[0_6px_16px_-6px_rgb(22_163_74/0.6)] hover:brightness-110 active:brightness-95',
+  /** Botão "Pronto": a cor do status pronto. */
+  ready: 'bg-ready text-white shadow-[0_6px_16px_-6px_rgb(13_148_136/0.6)] hover:brightness-110 active:brightness-95',
   warning: 'bg-receivable text-white hover:brightness-110 active:brightness-95',
 }
 

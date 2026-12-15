@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { delta, HEAT_STEPS, heatStep, presetRange } from './api'
+import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange } from './api'
 
 describe('indicadores', () => {
   it('monta os períodos rápidos', () => {
@@ -21,5 +21,15 @@ describe('indicadores', () => {
     expect(heatStep(0, 10)).toBe(0)
     expect(heatStep(1, 10)).toBe(1)
     expect(heatStep(10, 10)).toBe(HEAT_STEPS.length - 1)
+  })
+})
+
+describe('busiestSlot', () => {
+  it('mostra o dia e a hora com mais carros', () => {
+    const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0))
+    expect(busiestSlot(grid)).toBeNull()
+    grid[0]![6] = 3
+    grid[5]![9] = 2
+    expect(busiestSlot(grid)).toBe('Segunda · 6h')
   })
 })

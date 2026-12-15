@@ -5,29 +5,30 @@ import { useNavigate } from 'react-router-dom'
 import { openWhatsApp } from '@/features/orders/api'
 import { clock, dateTime, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, Field, PlateBadge } from '@/shared/ui/primitives'
+import { Card, Field, PlateBadge } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
+import { StatusPill } from '@/shared/ui/StatusPill'
 import { beep, isoDay, STATUS_LABEL, useAppointmentActions, usePendingAppointments, type Appointment } from './api'
 
-const TONE = {
-  requested: 'progress',
-  confirmed: 'ready',
-  arrived: 'neutral',
-  rejected: 'danger',
-  expired: 'danger',
-  cancelled: 'neutral',
+const KIND = {
+  requested: 'waiting',
+  confirmed: 'progress',
+  arrived: 'done',
+  rejected: 'cancelled',
+  expired: 'cancelled',
+  cancelled: 'cancelled',
   no_show: 'receivable',
 } as const
 
 export function StatusBadge({ status }: { status: Appointment['status'] }) {
-  return <Badge tone={TONE[status]}>{STATUS_LABEL[status]}</Badge>
+  return <StatusPill kind={KIND[status]}>{STATUS_LABEL[status]}</StatusPill>
 }
 
 const DOT = {
   requested: 'bg-brand-500',
   confirmed: 'bg-brand-500',
-  arrived: 'bg-emerald-500',
+  arrived: 'bg-done',
   rejected: 'bg-red-500',
   expired: 'bg-red-500',
   cancelled: 'bg-red-500',
@@ -211,7 +212,7 @@ export function TabletAppointments() {
       {pending.data.today.length > 0 && (
         <div className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-2xl font-extrabold">
-            <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-ready">
+            <span className="grid size-10 place-items-center rounded-xl bg-green-50 text-done">
               <CalendarCheck className="size-6" />
             </span>
             Agendados para hoje

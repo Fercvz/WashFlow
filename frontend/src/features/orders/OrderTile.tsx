@@ -69,7 +69,7 @@ export function OrderTile({
     <div
       className={clsx(
         'group flex flex-col overflow-hidden rounded-3xl bg-white shadow-card ring-1 transition animate-pop',
-        ready ? 'ring-emerald-200' : 'ring-slate-900/[0.05]',
+        ready ? 'ring-teal-200' : 'ring-slate-900/[0.05]',
       )}
     >
       {/* Placa, carro e cliente; embaixo o tempo e o número da OS; depois a conta. */}
@@ -118,7 +118,7 @@ export function OrderTile({
           <p
             className={clsx(
               'flex h-12 items-center justify-center gap-2 rounded-xl text-base font-bold',
-              order.payment_status === 'receivable' ? 'bg-orange-50 text-receivable' : 'bg-emerald-50 text-emerald-700',
+              order.payment_status === 'receivable' ? 'bg-orange-50 text-receivable' : 'bg-green-50 text-done',
             )}
           >
             {order.payment_status === 'receivable' ? (
@@ -136,7 +136,7 @@ export function OrderTile({
             Pago e retirado
           </Button>
         ) : (
-          <Button size="lg" variant="success" block onClick={onReady} disabled={busy} icon={<CircleCheckBig className="size-6" />}>
+          <Button size="lg" variant="ready" block onClick={onReady} disabled={busy} icon={<CircleCheckBig className="size-6" />}>
             Pronto
           </Button>
         )}

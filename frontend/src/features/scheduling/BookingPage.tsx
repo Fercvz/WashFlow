@@ -196,7 +196,7 @@ export function BookingPage() {
             <CalendarCheck className="size-10 text-brand-600" />
             <p className="text-lg font-semibold">O agendamento online não está disponível agora.</p>
             {whatsLink && (
-              <a href={whatsLink} className="inline-flex h-14 items-center gap-2 rounded-2xl bg-ready px-6 text-lg font-bold text-white">
+              <a href={whatsLink} className="inline-flex h-14 items-center gap-2 rounded-2xl bg-done px-6 text-lg font-bold text-white">
                 <MessageCircle className="size-6" /> Chamar no WhatsApp
               </a>
             )}

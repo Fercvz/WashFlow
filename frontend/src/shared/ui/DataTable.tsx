@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FilterX, SlidersHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, FilterX, Search, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   applyFilters,
@@ -93,6 +93,7 @@ export function DataTable<T>({
   initialSort = null,
   mobileCard,
   hideFilters,
+  mobileSearch,
 }: {
   rows: T[]
   columns: Column<T>[]
@@ -107,6 +108,8 @@ export function DataTable<T>({
   mobileCard?: (row: T) => ReactNode
   /** A página tem a própria tela de filtros: a tabela só ordena e mostra. */
   hideFilters?: boolean
+  /** No celular: busca e botão de filtro em cima da lista, a contagem logo abaixo, e cartões soltos. */
+  mobileSearch?: { value: string; onChange: (v: string) => void; placeholder: string; count: (n: number) => string }
 }) {
   const [sort, setSort] = useState<Sort>(initialSort)
   const [showFilters, setShowFilters] = useState(false)
@@ -114,13 +117,54 @@ export function DataTable<T>({
   const anyFilter = !hideFilters && columns.some((c) => isActive(filters[c.key]))
   const align = (c: Column<T>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')
 
+  const toolbar = mobileSearch && mobileCard && (
+    <div className="flex flex-col gap-3 md:hidden">
+      <div className="flex items-center gap-2">
+        <label className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-400" />
+          <input
+            value={mobileSearch.value}
+            onChange={(e) => mobileSearch.onChange(e.target.value)}
+            placeholder={mobileSearch.placeholder}
+            aria-label="Buscar"
+            className="h-12 w-full rounded-xl bg-white pr-3 pl-10 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500 focus:outline-none"
+          />
+        </label>
+        {!hideFilters && (
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            aria-label="Filtrar e ordenar"
+            className={clsx(
+              'grid size-12 shrink-0 place-items-center rounded-xl ring-1 transition active:scale-[0.97]',
+              anyFilter ? 'bg-brand-600 text-white ring-brand-600' : showFilters ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-brand-600 ring-line',
+            )}
+          >
+            <SlidersHorizontal className="size-6" />
+          </button>
+        )}
+      </div>
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <p className="text-muted">{mobileSearch.count(visible.length)}</p>
+        {anyFilter && (
+          <button onClick={() => onFiltersChange({})} className="flex h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-brand-700">
+            <FilterX className="size-4" /> Limpar filtros
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
+    <div className="flex flex-col gap-3">
+    {toolbar}
     <div className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/[0.05]">
-      {!hideFilters && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm">
+      {!hideFilters && <div className={clsx('flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 text-sm', mobileSearch ? 'hidden md:flex' : 'flex')}>
         <span className="font-semibold text-muted">
           {visible.length === rows.length ? `${rows.length} na lista` : `${visible.length} de ${rows.length} na lista`}
         </span>
-        {mobileCard && (
+        {mobileCard && !mobileSearch && (
           <button
             onClick={() => setShowFilters((v) => !v)}
             aria-expanded={showFilters}
@@ -176,9 +220,9 @@ export function DataTable<T>({
           {visible.map((row) => (
             <li key={rowKey(row)}>
               {onRowClick ? (
-                <button onClick={() => onRowClick(row)} className="flex w-full items-center gap-2 px-4 py-3 text-left active:bg-slate-50">
+                <button onClick={() => onRowClick(row)} className={clsx('flex w-full items-center gap-2 text-left active:bg-slate-50', mobileSearch ? 'p-4' : 'px-4 py-3')}>
                   <div className="min-w-0 flex-1">{mobileCard(row)}</div>
-                  <ChevronRight className="size-5 shrink-0 text-slate-300" />
+                  {!mobileSearch && <ChevronRight className="size-5 shrink-0 text-slate-300" />}
                 </button>
               ) : (
                 <div className="px-4 py-3">{mobileCard(row)}</div>
@@ -234,6 +278,7 @@ export function DataTable<T>({
       </div>
       {!visible.length && <div className="p-4">{empty}</div>}
       {footer && <div className="border-t border-line px-4 py-3 text-sm text-muted">{footer}</div>}
+    </div>
     </div>
   )
 }

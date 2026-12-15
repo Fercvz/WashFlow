@@ -7,7 +7,8 @@ import { api, unwrap, type Portal, type PortalExtra, type PortalOrder } from '@/
 import { CarDiagram } from '@/features/orders/CarDiagram'
 import { dateBR, firstName, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
+import { Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
+import { StatusPill } from '@/shared/ui/StatusPill'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 
@@ -204,10 +205,10 @@ function ExtraOffer({
 }
 
 function statusOf(o: PortalOrder) {
-  if (o.status === 'in_progress') return <Badge tone="progress">Em andamento</Badge>
-  if (o.status === 'ready') return <Badge tone="ready">Pronto para retirar</Badge>
-  if (o.payment_status === 'receivable') return <Badge tone="receivable">A pagar</Badge>
-  return <Badge tone="neutral">Concluída</Badge>
+  if (o.status === 'in_progress') return <StatusPill kind="progress">Em andamento</StatusPill>
+  if (o.status === 'ready') return <StatusPill kind="ready">Pronto para retirar</StatusPill>
+  if (o.payment_status === 'receivable') return <StatusPill kind="receivable">Pagamento pendente</StatusPill>
+  return <StatusPill kind="done">Finalizada</StatusPill>
 }
 
 function OrderRow({ order: o, media, showCar }: { order: PortalOrder; media: (id: string) => string; showCar: boolean }) {

@@ -122,7 +122,7 @@ export function AppointmentPage() {
           )}
         </Card>
         {whats && (
-          <a href={whats} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-ready text-lg font-bold text-white">
+          <a href={whats} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-done text-lg font-bold text-white">
             <MessageCircle className="size-6" /> Falar com o lava-rápido
           </a>
         )}

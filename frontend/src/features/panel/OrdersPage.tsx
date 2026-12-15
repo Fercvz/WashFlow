@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardList } from 'lucide-react'
+import { CalendarDays, ChevronRight, ClipboardList } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, unwrap, type OrderCard } from '@/api/client'
@@ -62,7 +62,7 @@ const columns: Column<OrderCard>[] = [
       options: [
         { value: 'in_progress', label: 'Em andamento' },
         { value: 'ready', label: 'Pronta' },
-        { value: 'receivable', label: 'A receber' },
+        { value: 'receivable', label: 'Pagamento pendente' },
         { value: 'done', label: 'Finalizada' },
         { value: 'cancelled', label: 'Cancelada' },
       ],
@@ -81,35 +81,51 @@ const columns: Column<OrderCard>[] = [
   },
 ]
 
-/** OS no celular: placa, carro, cliente, situação e total num cartão. */
+/** OS no celular: placa, número e total; carro e situação; cliente; data e serviços. */
 function OrderCardRow({ o }: { o: OrderCard }) {
+  const d = new Date(o.created_at)
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
         <PlateBadge plate={o.plate} size="sm" />
-        <span className="tabular shrink-0 font-extrabold">{money(o.total_cents)}</span>
+        <span className="text-muted">OS {o.number}</span>
+        <span className="tabular ml-auto shrink-0 text-lg font-extrabold">{money(o.total_cents)}</span>
+        <ChevronRight className="-mr-1 size-5 shrink-0 text-slate-400" />
       </div>
-      {/* O carro fica sozinho na linha para o nome não ser cortado. */}
-      <p className="font-bold">
-        {o.vehicle_model} {o.vehicle_color && <span className="font-medium text-muted">· {o.vehicle_color}</span>}
-      </p>
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="min-w-0 truncate text-slate-600">
-          OS {o.number} · {o.customer_name}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate font-bold">
+          {o.vehicle_model} {o.vehicle_color && <span className="font-medium text-muted">· {o.vehicle_color}</span>}
+        </p>
         <StatusBadge order={o} />
       </div>
-      <p className="truncate text-sm text-muted">
-        {dateTime(o.created_at)}
-        {o.services.length > 0 && ` · ${o.services.join(' + ')}`}
-      </p>
+      <p className="truncate text-slate-600">{o.customer_name}</p>
+      <div className="flex items-center justify-between gap-3 text-sm text-slate-600">
+        <span className="tabular flex shrink-0 items-center gap-1.5">
+          <CalendarDays className="size-4 text-slate-400" />
+          {d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+        </span>
+        <span className="min-w-0 truncate">{o.services.join(' + ')}</span>
+      </div>
     </div>
+  )
+}
+
+/** Busca rápida do celular: placa, cliente ou número da OS. */
+export function matchesOrderSearch(o: Pick<OrderCard, 'plate' | 'customer_name' | 'number'>, text: string): boolean {
+  const q = text.trim().toLowerCase()
+  if (!q) return true
+  const plain = q.replace(/[^a-z0-9]/g, '')
+  return (
+    (plain.length > 0 && (o.plate ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(plain)) ||
+    o.customer_name.toLowerCase().includes(q) ||
+    String(o.number) === q.replace(/^os\s*#?/, '')
   )
 }
 
 export function OrdersPage() {
   const navigate = useNavigate()
   const [filters, setFilters] = useState<Filters>({})
+  const [search, setSearch] = useState('')
   const dates = (filters.created_at as Range | undefined) ?? {}
   const query = useQuery({
     queryKey: ['orders', 'table', dates.from ?? '', dates.to ?? ''],
@@ -135,7 +151,13 @@ export function OrdersPage() {
           <PageLoader />
         ) : (
           <DataTable
-            rows={query.data ?? []}
+            rows={(query.data ?? []).filter((o) => matchesOrderSearch(o, search))}
+            mobileSearch={{
+              value: search,
+              onChange: setSearch,
+              placeholder: 'Placa, cliente ou OS',
+              count: (n) => (n === 1 ? '1 ordem de serviço' : `${n} ordens de serviço`),
+            }}
             columns={columns}
             rowKey={(o) => o.id}
             filters={filters}

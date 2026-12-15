@@ -113,7 +113,7 @@ export function TodayPage() {
           <Tile label="Lavagens" value={String(d.washes_today)} sub={yard ? `${yard} no pátio` : 'pátio vazio'} icon={<Sparkles className="size-3.5" />} tone="bg-brand-50 text-brand-600" />
           <Tile label="Ticket médio" value={money(d.average_ticket_cents)} sub="por carro" icon={<Receipt className="size-3.5" />} tone="bg-violet-50 text-violet-600" />
           <Tile label="A receber" value={money(d.receivable_cents)} sub={d.receivable_count === 1 ? '1 OS' : `${d.receivable_count} OS`} icon={<Wallet className="size-3.5" />} tone="bg-orange-50 text-receivable" />
-          <Tile label="No mês" value={money(d.revenue_month_cents)} sub="faturamento" icon={<Calendar className="size-3.5" />} tone="bg-emerald-50 text-ready" />
+          <Tile label="No mês" value={money(d.revenue_month_cents)} sub="faturamento" icon={<Calendar className="size-3.5" />} tone="bg-green-50 text-done" />
         </div>
       </div>
 
@@ -143,7 +143,7 @@ export function TodayPage() {
             <div id="acoes-do-dia" className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
               {actionsCount === 0 && (
                 <Card className="flex items-center gap-4 p-5">
-                  <CircleCheckBig className="size-8 text-ready" />
+                  <CircleCheckBig className="size-8 text-done" />
                   <p className="font-semibold">Tudo em dia por aqui.</p>
                 </Card>
               )}
@@ -192,7 +192,7 @@ export function TodayPage() {
               {ready.map((o) => (
                 <Link key={o.id} to={`/painel/os/${o.id}`} className="block min-w-0">
                   <Card className="flex items-center gap-4 p-4">
-                    <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-ready">
+                    <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-ready">
                       <Car className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">

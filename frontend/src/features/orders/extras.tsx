@@ -19,7 +19,7 @@ export function ExtraStatusBadge({ status }: { status: Extra['status'] }) {
     )
   if (status === 'approved')
     return (
-      <Badge tone="ready">
+      <Badge tone="done">
         <Check className="size-3.5" /> Aprovado
       </Badge>
     )

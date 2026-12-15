@@ -86,9 +86,9 @@ export function PaymentSheet({
               onClick={() => onPick(c.method, c.id)}
               className="flex min-h-[72px] items-center gap-4 rounded-2xl bg-emerald-50 px-4 py-3 text-left ring-1 ring-emerald-200 active:scale-[0.99] disabled:opacity-50"
             >
-              <span className="text-ready">{c.icon}</span>
+              <span className="text-done">{c.icon}</span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-ready">{c.kind} · sem cobrança</span>
+                <span className="block text-sm font-bold text-done">{c.kind} · sem cobrança</span>
                 <span className="block text-lg leading-snug font-bold break-words">{c.label}</span>
                 <span className="block text-sm text-slate-600">{c.off ?? c.detail}</span>
               </span>

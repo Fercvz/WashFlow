@@ -20,9 +20,12 @@
   --color-aqua-500: #06b6d4;
 
   /* Cores com significado fixo em todo o app */
+  --color-waiting: #64748b; /* aguardando */
   --color-progress: #1b59ed; /* em andamento */
-  --color-ready: #059669; /* pronto */
-  --color-receivable: #ea580c; /* a receber */
+  --color-ready: #0d9488; /* pronto (verde-azulado) */
+  --color-done: #16a34a; /* finalizado / tudo certo (verde) */
+  --color-receivable: #ea580c; /* pagamento pendente / a receber */
+  --color-cancelled: #dc2626; /* cancelado */
 
   --color-surface: #f4f7fb;
   --color-ink: #0f172a;

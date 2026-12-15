@@ -58,7 +58,7 @@ export function StepServices({
         <div className="flex flex-col gap-2 rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-200" aria-label="Clube do cliente">
           {sub && (
             <p className="flex items-center gap-2.5 text-lg font-bold text-emerald-900">
-              <Repeat className="size-6 shrink-0 text-ready" />
+              <Repeat className="size-6 shrink-0 text-done" />
               <span className="min-w-0 flex-1">
                 Assinante · {sub.plan_name}
                 <span className="block text-sm font-semibold text-emerald-800">
@@ -73,7 +73,7 @@ export function StepServices({
           )}
           {packs.map((p) => (
             <p key={p.id} className="flex items-center gap-2.5 text-lg font-bold text-emerald-900">
-              <Package className="size-6 shrink-0 text-ready" />
+              <Package className="size-6 shrink-0 text-done" />
               <span className="min-w-0 flex-1">
                 Pacote · {p.name}
                 <span className="block text-sm font-semibold text-emerald-800">Restam {p.balance} de {p.quantity}</span>
@@ -82,7 +82,7 @@ export function StepServices({
           ))}
           {freeWash && (
             <p className="flex items-center gap-2.5 text-lg font-bold text-emerald-900">
-              <Gift className="size-6 shrink-0 text-ready" /> Tem lavagem grátis{freeWash.reward_name ? ` · ${freeWash.reward_name}` : ''}
+              <Gift className="size-6 shrink-0 text-done" /> Tem lavagem grátis{freeWash.reward_name ? ` · ${freeWash.reward_name}` : ''}
             </p>
           )}
         </div>
@@ -135,7 +135,7 @@ export function StepServices({
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] leading-tight font-bold">{s.name}</span>
                       {club && (
-                        <span className={clsx('text-xs font-bold', on ? 'text-emerald-200' : 'text-ready')}>{club}</span>
+                        <span className={clsx('text-xs font-bold', on ? 'text-emerald-200' : 'text-done')}>{club}</span>
                       )}
                       {days != null && (
                         <span className={clsx('flex items-center gap-1 text-xs font-semibold', on ? 'text-amber-200' : 'text-amber-700')}>

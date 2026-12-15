@@ -90,7 +90,7 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
             <LastLine message={pick('reward_ready', 'loyalty_progress')}>
               <p className="flex flex-wrap items-center gap-2">
                 Cartela: {b.loyalty.stamps} de {b.loyalty.required}
-                {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+                {b.loyalty.rewards_available > 0 && <Badge tone="done">Lavagem grátis disponível</Badge>}
               </p>
             </LastLine>
           </ClubLine>

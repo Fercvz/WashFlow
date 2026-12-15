@@ -134,13 +134,13 @@ export function EntryWizard() {
                 <span
                   className={clsx(
                     'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold transition',
-                    i < step ? 'bg-ready text-white' : i === step ? 'bg-brand-600 text-white ring-[3px] ring-brand-100' : 'bg-slate-200 text-slate-500',
+                    i < step ? 'bg-done text-white' : i === step ? 'bg-brand-600 text-white ring-[3px] ring-brand-100' : 'bg-slate-200 text-slate-500',
                   )}
                 >
                   {i < step ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                 </span>
                 <span className={clsx('hidden font-semibold md:block', i === step ? 'text-ink' : 'text-slate-400')}>{label}</span>
-                {i < STEPS.length - 1 && <span className={clsx('h-0.5 flex-1 rounded', i < step ? 'bg-ready' : 'bg-slate-200')} />}
+                {i < STEPS.length - 1 && <span className={clsx('h-0.5 flex-1 rounded', i < step ? 'bg-done' : 'bg-slate-200')} />}
               </li>
             ))}
           </ol>

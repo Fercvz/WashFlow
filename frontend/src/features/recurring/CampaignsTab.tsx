@@ -48,7 +48,7 @@ export function CampaignsTab({ inactiveDays }: { inactiveDays: number | null }) 
               <Badge tone="progress">
                 {c.sent} de {c.recipients} enviadas
               </Badge>
-              <Badge tone="ready">{c.returned} voltaram</Badge>
+              <Badge tone="done">{c.returned} voltaram</Badge>
             </div>
           </Card>
         </button>
@@ -412,7 +412,7 @@ export function CampaignSheet({ id, onClose }: { id: string | null; onClose: () 
                   <p className="text-sm text-muted">{p.sent_at ? `Enviada ${dateTime(p.sent_at)}${p.sent_by ? ` · ${p.sent_by}` : ''}` : 'Ainda não enviada'}</p>
                 </div>
                 {p.returned && (
-                  <Badge tone="ready">
+                  <Badge tone="done">
                     <CheckCircle2 className="size-3.5" /> Voltou
                   </Badge>
                 )}

@@ -112,8 +112,8 @@ function PersonRow({ r, scope, required, showDebt }: { r: ClubRow; scope: ClubSc
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="min-w-0 font-bold break-words">{r.name}</span>
           {debt > 0 && <Badge tone="receivable">deve {money(debt)}</Badge>}
-          {sub && sub.state === 'ok' && !debt && <Badge tone="ready">Em dia</Badge>}
-          {r.club?.rewards_available ? <Badge tone="ready">Grátis liberada</Badge> : null}
+          {sub && sub.state === 'ok' && !debt && <Badge tone="done">Em dia</Badge>}
+          {r.club?.rewards_available ? <Badge tone="done">Grátis liberada</Badge> : null}
         </div>
         <p className="text-sm text-slate-600">
           {sub && (sub.washes_per_cycle ? `Usou ${sub.used_in_cycle} de ${sub.washes_per_cycle} no mês` : `Usou ${sub.used_in_cycle} no mês`)}

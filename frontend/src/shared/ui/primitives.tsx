@@ -6,10 +6,11 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return <div className={clsx('rounded-2xl bg-white shadow-card ring-1 ring-slate-900/[0.04]', className)} {...rest} />
 }
 
-type Tone = 'progress' | 'ready' | 'receivable' | 'neutral' | 'danger' | 'brand'
+type Tone = 'progress' | 'ready' | 'done' | 'receivable' | 'neutral' | 'danger' | 'brand'
 const TONES: Record<Tone, string> = {
   progress: 'bg-brand-50 text-brand-700 ring-brand-200',
-  ready: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  ready: 'bg-teal-50 text-teal-700 ring-teal-200',
+  done: 'bg-green-50 text-green-700 ring-green-200',
   receivable: 'bg-orange-50 text-orange-700 ring-orange-200',
   neutral: 'bg-slate-100 text-slate-600 ring-slate-200',
   danger: 'bg-red-50 text-red-700 ring-red-200',

@@ -40,46 +40,59 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
-        <Button size="lg" className="px-2 text-[15px] sm:px-6 sm:text-base" onClick={() => setSheet('subscribe')} disabled={free.length === 0} icon={<Repeat className="size-5" />}>
+        <SellButton kind="subscription" onClick={() => setSheet('subscribe')} disabled={free.length === 0}>
           Vender assinatura
-        </Button>
-        <Button size="lg" variant="secondary" className="px-2 text-[15px] sm:px-6 sm:text-base" onClick={() => setSheet('package')} icon={<Package className="size-5" />}>
+        </SellButton>
+        <SellButton kind="package" onClick={() => setSheet('package')}>
           Vender pacote
-        </Button>
+        </SellButton>
       </div>
       {vehicles.length === 0 && <p className="text-sm text-muted">Para vender assinatura, inclua o carro do cliente em Veículos.</p>}
 
       <Card className="divide-y divide-line">
-        <ClubLine kind="subscription" label="Assinatura" message={subs.length ? pick('subscription_use') : pick('offer_subscriptions')}>
-          {subs.length === 0 && <p className="text-muted">Nenhuma assinatura.</p>}
-          {subs.map((s) => (
+        <ClubLine kind="subscription" label="Assinatura">
+          {subs.length === 0 && (
+            <LastLine message={pick('offer_subscriptions')}>
+              <p className="text-muted">Nenhuma assinatura.</p>
+            </LastLine>
+          )}
+          {subs.map((s, i) => (
             <SubscriptionRow
               key={s.id}
               s={s}
+              message={i === subs.length - 1 ? pick('subscription_use') : undefined}
               manyCars={subs.length > 1}
               onReceive={(chargeId, amount) => setReceiving({ sub: s, chargeId, amount })}
               onCancel={() => setCancelling(s)}
             />
           ))}
         </ClubLine>
-        <ClubLine kind="package" label="Pacotes" message={b.packages.length ? pick('package_use') : pick('offer_packages')}>
-          {b.packages.length === 0 && <p className="text-muted">Nenhum pacote.</p>}
-          {b.packages.map((p) => (
+        <ClubLine kind="package" label="Pacotes">
+          {b.packages.length === 0 && (
+            <LastLine message={pick('offer_packages')}>
+              <p className="text-muted">Nenhum pacote.</p>
+            </LastLine>
+          )}
+          {b.packages.map((p, i) => (
             <div key={p.id}>
               <p className="font-semibold">{p.name}</p>
-              <p className="text-sm text-muted">
-                restam {p.balance} de {p.quantity}
-                {p.expires_on ? ` · vale até ${dateBR(p.expires_on)}` : ''}
-              </p>
+              <LastLine message={i === b.packages.length - 1 ? pick('package_use') : undefined}>
+                <p className="text-sm text-muted">
+                  restam {p.balance} de {p.quantity}
+                  {p.expires_on ? ` · vale até ${dateBR(p.expires_on)}` : ''}
+                </p>
+              </LastLine>
             </div>
           ))}
         </ClubLine>
         {b.loyalty.enabled && (
-          <ClubLine kind="loyalty" label="Fidelidade" message={pick('reward_ready', 'loyalty_progress')}>
-            <p>
-              Cartela: {b.loyalty.stamps} de {b.loyalty.required}
-            </p>
-            {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+          <ClubLine kind="loyalty" label="Fidelidade">
+            <LastLine message={pick('reward_ready', 'loyalty_progress')}>
+              <p className="flex flex-wrap items-center gap-2">
+                Cartela: {b.loyalty.stamps} de {b.loyalty.required}
+                {b.loyalty.rewards_available > 0 && <Badge tone="ready">Lavagem grátis disponível</Badge>}
+              </p>
+            </LastLine>
           </ClubLine>
         )}
         {debt && (
@@ -88,7 +101,9 @@ export function CustomerBenefits({ customerId, vehicles, canMessage = true }: { 
               <MessageCircle className="size-4" strokeWidth={2.5} />
             </span>
             <span className="min-w-0 flex-1">{debt.label}</span>
-            <WhatsAppMark />
+            <span className="-my-2 -mr-2 grid size-12 shrink-0 place-items-center">
+              <WhatsAppMark />
+            </span>
           </button>
         )}
       </Card>
@@ -104,38 +119,72 @@ function WhatsAppMark() {
   return <MessageCircle className="size-6 shrink-0 text-emerald-600" />
 }
 
-/** Uma linha do clube: ícone e nome à esquerda, o que o cliente tem no meio e o WhatsApp à direita. */
-function ClubLine({ kind, label, message, children }: { kind: 'subscription' | 'package' | 'loyalty'; label: string; message?: ReadyMessage; children: ReactNode }) {
+const SELL_TONES = {
+  subscription: 'bg-violet-100 text-violet-800 ring-violet-200 hover:bg-violet-200/70',
+  package: 'bg-cyan-100 text-cyan-900 ring-cyan-200 hover:bg-cyan-200/70',
+} as const
+
+/** Vender: cada botão na cor do seu ícone (roxo assinatura, ciano pacote). */
+function SellButton({ kind, onClick, disabled, children }: { kind: keyof typeof SELL_TONES; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  const Icon = kind === 'subscription' ? Repeat : Package
   return (
-    // No celular o nome fica em cima e o detalhe embaixo (três colunas não cabem); do tablet em diante, lado a lado.
-    <section className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 px-4 py-3 sm:grid-cols-[9rem_1fr_auto] sm:gap-x-3">
-      <div className="flex items-center gap-2 sm:self-stretch sm:border-r sm:border-line">
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={clsx(
+        'flex h-14 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1 text-[15px] font-bold whitespace-nowrap max-[380px]:text-sm ring-1 transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 sm:text-base',
+        SELL_TONES[kind],
+      )}
+    >
+      <Icon className="size-5 shrink-0" strokeWidth={2.5} />
+      <span className="min-w-0">{children}</span>
+    </button>
+  )
+}
+
+/** Uma parte do clube: ícone e nome em cima, o que o cliente tem embaixo. */
+function ClubLine({ kind, label, children }: { kind: 'subscription' | 'package' | 'loyalty'; label: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1.5 px-4 py-3">
+      <div className="flex items-center gap-2">
         <ClubIcon kind={kind} />
         <span className="font-bold">{label}</span>
       </div>
-      <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-2 sm:col-start-2 sm:row-start-1">{children}</div>
+      <div className="flex min-w-0 flex-col gap-2">{children}</div>
+    </section>
+  )
+}
+
+/** Última linha de informação, com o WhatsApp (só o dono) alinhado à direita. */
+function LastLine({ message, children }: { message?: ReadyMessage; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
       {message && (
         <button
           type="button"
           onClick={() => openWhatsApp(message.whatsapp_url)}
-          className="col-start-2 row-span-2 row-start-1 grid size-12 place-items-center rounded-xl hover:bg-emerald-50 active:bg-emerald-100 sm:col-start-3 sm:row-span-1"
+          className="-my-2 -mr-2 grid size-12 shrink-0 place-items-center rounded-xl hover:bg-emerald-50 active:bg-emerald-100"
           aria-label={`${message.label} no WhatsApp`}
           title={message.label}
         >
           <WhatsAppMark />
         </button>
       )}
-    </section>
+    </div>
   )
 }
 
 function SubscriptionRow({
   s,
+  message,
   manyCars,
   onReceive,
   onCancel,
 }: {
   s: Subscription
+  message?: ReadyMessage
   manyCars: boolean
   onReceive: (chargeId: string, amount: number) => void
   onCancel: () => void
@@ -161,19 +210,24 @@ function SubscriptionRow({
         <button
           type="button"
           onClick={onCancel}
-          className="-mt-2 -mr-1 grid size-10 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-600"
+          className="-my-2 -mr-2 grid size-12 shrink-0 place-items-center rounded-xl text-red-500 hover:bg-red-50 active:bg-red-100"
           aria-label={`Cancelar assinatura ${s.plan_name}`}
           title="Cancelar assinatura"
         >
-          <Trash2 className="size-5" />
+          <Trash2 className="size-6" />
         </button>
       </div>
       <p className="text-sm text-slate-600">
         {money(s.price_cents)} por mês{manyCars ? ` · ${s.vehicle_model}` : ''}
       </p>
-      <p className="text-sm text-slate-600">
-        {s.washes_per_cycle ? `Usou ${s.used_in_cycle} de ${s.washes_per_cycle} lavagens neste mês` : `Usou ${s.used_in_cycle} lavagens neste mês`}
-      </p>
+      {(() => {
+        const usage = (
+          <p className="text-sm text-slate-600">
+            {s.washes_per_cycle ? `Usou ${s.used_in_cycle} de ${s.washes_per_cycle} lavagens neste mês` : `Usou ${s.used_in_cycle} lavagens neste mês`}
+          </p>
+        )
+        return due ? <LastLine message={message}>{usage}</LastLine> : usage
+      })()}
       {due ? (
         <div className="mt-1 flex flex-col gap-2 rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
           <p className="font-semibold text-orange-900">
@@ -191,7 +245,9 @@ function SubscriptionRow({
           </div>
         </div>
       ) : (
-        <p className="text-sm font-semibold text-emerald-700">Próxima em {dateBR(s.cycle_end)}</p>
+        <LastLine message={message}>
+          <p className="text-sm font-semibold text-emerald-700">Próxima em {dateBR(s.cycle_end)}</p>
+        </LastLine>
       )}
     </div>
   )
@@ -216,14 +272,9 @@ function CancelSubscriptionSheet({ sub, onClose }: { sub: Subscription | null; o
       onClose={onClose}
       title="Cancelar assinatura?"
       footer={
-        <div className="flex gap-2">
-          <Button size="lg" variant="secondary" className="flex-1" onClick={onClose}>
-            Voltar
-          </Button>
-          <Button size="lg" variant="danger" className="flex-1" loading={actions.cancelSubscription.isPending} onClick={cancel} icon={<Trash2 className="size-5" />}>
-            Cancelar assinatura
-          </Button>
-        </div>
+        <Button size="lg" variant="danger" block loading={actions.cancelSubscription.isPending} onClick={cancel} icon={<Trash2 className="size-5" />}>
+          Cancelar assinatura
+        </Button>
       }
     >
       {sub && (

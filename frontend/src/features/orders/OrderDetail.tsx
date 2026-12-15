@@ -9,12 +9,12 @@ import {
   Car,
   ChevronDown,
   CircleCheck,
-  CircleCheckBig,
   ClipboardList,
   Clock,
   Download,
   FileText,
   ShieldAlert,
+  Sparkles,
   UserCog,
   type LucideIcon,
   HandCoins,
@@ -186,7 +186,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
       {o.status === 'in_progress' && (
         // Pronto no rodapé, na largura toda: fácil de alcançar com o polegar.
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
-          <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<CircleCheckBig className="size-6" />}>
+          <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<Sparkles className="size-6" />}>
             Pronto
           </Button>
         </div>

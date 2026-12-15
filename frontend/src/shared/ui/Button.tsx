@@ -12,7 +12,7 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'bg-white text-red-600 ring-1 ring-red-200 hover:bg-red-50 active:bg-red-100',
   success: 'bg-done text-white shadow-[0_6px_16px_-6px_rgb(22_163_74/0.6)] hover:brightness-110 active:brightness-95',
   /** Botão "Pronto": a cor do status pronto. */
-  ready: 'bg-ready text-white shadow-[0_6px_16px_-6px_rgb(13_148_136/0.6)] hover:brightness-110 active:brightness-95',
+  ready: 'bg-ready text-white shadow-[0_6px_16px_-6px_rgb(8_145_178/0.6)] hover:brightness-110 active:brightness-95',
   warning: 'bg-receivable text-white hover:brightness-110 active:brightness-95',
 }
 

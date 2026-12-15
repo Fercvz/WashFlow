@@ -1,13 +1,13 @@
 import clsx from 'clsx'
-import { Car, CircleCheck, CircleX, Clock, Loader, Wallet, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleX, Hourglass, Loader, Sparkles, Wallet, type LucideIcon } from 'lucide-react'
 
 /** As seis situações, com a mesma cor e o mesmo ícone em todas as telas. */
 export type StatusKind = 'waiting' | 'progress' | 'ready' | 'done' | 'receivable' | 'cancelled'
 
 export const STATUS_STYLE: Record<StatusKind, { className: string; icon: LucideIcon }> = {
-  waiting: { className: 'bg-slate-100 text-slate-600', icon: Clock },
+  waiting: { className: 'bg-slate-100 text-slate-600', icon: Hourglass },
   progress: { className: 'bg-brand-50 text-brand-700', icon: Loader },
-  ready: { className: 'bg-teal-50 text-teal-700', icon: Car },
+  ready: { className: 'bg-cyan-50 text-cyan-700', icon: Sparkles },
   done: { className: 'bg-green-50 text-green-700', icon: CircleCheck },
   receivable: { className: 'bg-orange-50 text-orange-700', icon: Wallet },
   cancelled: { className: 'bg-red-50 text-red-700', icon: CircleX },

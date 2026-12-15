@@ -192,7 +192,7 @@ export function TodayPage() {
               {ready.map((o) => (
                 <Link key={o.id} to={`/painel/os/${o.id}`} className="block min-w-0">
                   <Card className="flex items-center gap-4 p-4">
-                    <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-ready">
+                    <span className="grid size-10 place-items-center rounded-xl bg-cyan-50 text-ready">
                       <Car className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">

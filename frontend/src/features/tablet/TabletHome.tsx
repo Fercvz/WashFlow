@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Car, CircleCheck, Droplets, Flag, HandCoins, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useState, type ComponentType, type SVGProps } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
@@ -26,10 +26,10 @@ const LANES: {
   iconTone: string
   empty: [string, string]
 }[] = [
-  { key: 'queue', label: 'Na fila', icon: Car, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', empty: ['Nenhum carro na fila', 'Os agendados de hoje aparecem aqui.'] },
+  { key: 'queue', label: 'Na fila', icon: Hourglass, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', empty: ['Nenhum carro na fila', 'Os agendados de hoje aparecem aqui.'] },
   { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', empty: ['Nenhum carro sendo lavado', 'Toque em Nova entrada para começar.'] },
-  { key: 'ready', label: 'Pronto', icon: CircleCheck, on: 'bg-ready text-white', iconTone: 'text-ready', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
-  { key: 'delivered', label: 'Finalizado', icon: Flag, on: 'bg-done text-white', iconTone: 'text-done', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
+  { key: 'ready', label: 'Pronto', icon: Sparkles, on: 'bg-ready text-white', iconTone: 'text-ready', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
+  { key: 'delivered', label: 'Finalizado', icon: CircleCheckBig, on: 'bg-done text-white', iconTone: 'text-done', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
 ]
 
 function readLane(): Lane {
@@ -91,7 +91,7 @@ export function TabletHome() {
               )}
             >
               <span className="flex items-center gap-1.5">
-                <Icon className={clsx('size-5 shrink-0', !on && l.iconTone)} />
+                <Icon className={clsx('size-6 shrink-0', !on && l.iconTone)} />
                 <span className={clsx('tabular grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-sm font-bold', on ? 'bg-white/25' : 'bg-slate-100 text-slate-700')}>
                   {counts[l.key]}
                 </span>
@@ -231,7 +231,7 @@ function NextAction({ order: o, onReady, onPay, busy }: { order: OrderCard; onRe
   if (o.status === 'in_progress')
     return (
       <button type="button" onClick={onReady} disabled={busy} className={clsx(base, 'bg-ready text-white shadow-sm')}>
-        <CircleCheck className="size-6" /> Pronto
+        <Sparkles className="size-6" /> Pronto
       </button>
     )
   if (o.status === 'ready')

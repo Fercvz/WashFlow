@@ -20,6 +20,7 @@ from app.modules.service_orders.models import (
     ServiceOrder,
     ServiceOrderItem,
 )
+from app.modules.service_orders.rules import OPEN_STATUSES
 
 
 def next_number(db: Session) -> int:
@@ -116,7 +117,7 @@ def open_orders(db: Session) -> list[ServiceOrder]:
     return list(
         db.scalars(
             select(ServiceOrder)
-            .where(ServiceOrder.status.in_([OrderStatus.IN_PROGRESS, OrderStatus.READY]))
+            .where(ServiceOrder.status.in_(OPEN_STATUSES))
             .order_by(ServiceOrder.created_at)
         )
     )
@@ -212,7 +213,7 @@ def pending_extras_of_customer(
         .where(
             ServiceOrder.customer_id == customer_id,
             OrderExtra.status == ExtraStatus.PENDING,
-            ServiceOrder.status.in_((OrderStatus.IN_PROGRESS, OrderStatus.READY)),
+            ServiceOrder.status.in_(OPEN_STATUSES),
         )
         .order_by(OrderExtra.created_at)
     )

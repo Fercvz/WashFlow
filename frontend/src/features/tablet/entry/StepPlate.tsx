@@ -18,7 +18,7 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
       onClick={onSelect}
       disabled={open}
       className={clsx(
-        'flex w-full min-w-0 flex-col gap-3 rounded-2xl bg-white p-4 text-left ring-2 ring-inset transition animate-pop',
+        'flex w-full min-w-0 flex-col gap-2 rounded-2xl bg-white p-3 text-left sm:gap-3 sm:p-4 ring-2 ring-inset transition animate-pop',
         // O contorno azul já mostra que o carro foi escolhido.
         selected ? 'bg-brand-50/40 ring-brand-500 shadow-card' : 'ring-transparent shadow-sm',
         open && 'opacity-70',
@@ -86,13 +86,13 @@ export function StepPlate({
   const setCustomer = (p: Partial<Draft['customer']>) => set((d) => ({ ...d, customer: { ...d.customer, ...p } }))
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8">
-      <div className="flex min-w-0 flex-col gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
         {/* Campo no formato da placa Mercosul: dá para ver na hora o que foi digitado. */}
         <label className="relative block overflow-hidden rounded-2xl bg-white shadow-card ring-2 ring-slate-800 focus-within:ring-[3px] focus-within:ring-brand-500">
-          <span className="flex h-7 items-center justify-center bg-[#1E40AF] text-xs font-bold tracking-[0.35em] text-white">BRASIL</span>
+          <span className="flex h-5 items-center justify-center bg-[#1E40AF] text-[10px] font-bold tracking-[0.35em] sm:h-7 sm:text-xs text-white">BRASIL</span>
           {draft.noPlate ? (
-            <span className="flex h-20 items-center justify-center font-mono text-3xl font-bold tracking-[0.12em] sm:h-24 sm:text-4xl">SEM PLACA</span>
+            <span className="flex h-16 items-center justify-center font-mono text-2xl font-bold tracking-[0.12em] sm:h-24 sm:text-4xl">SEM PLACA</span>
           ) : (
             <input
               autoFocus
@@ -106,14 +106,14 @@ export function StepPlate({
               spellCheck={false}
               enterKeyHint="next"
               maxLength={8}
-              className="tabular block h-20 w-full min-w-0 bg-transparent px-14 text-center font-mono text-4xl font-bold tracking-[0.12em] uppercase placeholder:text-slate-300 sm:h-24 sm:text-5xl sm:tracking-[0.18em]"
+              className="tabular block h-16 w-full min-w-0 bg-transparent px-12 text-center font-mono text-3xl font-bold tracking-[0.12em] uppercase placeholder:text-slate-300 sm:h-24 sm:text-5xl sm:tracking-[0.18em]"
             />
           )}
           {(plate || draft.noPlate) && (
             <button
               type="button"
               onClick={() => set((d) => ({ ...d, plate: '', noPlate: false, card: null }))}
-              className="absolute right-3 bottom-4 grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500 sm:bottom-6"
+              className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-slate-100 text-slate-500 sm:bottom-6 sm:size-12"
               aria-label="Limpar placa"
             >
               <X className="size-6" />
@@ -124,6 +124,8 @@ export function StepPlate({
           onClick={() => set((d) => ({ ...d, noPlate: !d.noPlate, plate: '', card: null }))}
           className={clsx(
             'flex h-14 items-center justify-center gap-2 rounded-xl text-base font-semibold transition active:scale-[0.98]',
+            // No celular, com a placa já digitada, o botão sai para os carros encontrados caberem acima do teclado.
+            plate && 'max-sm:hidden',
             draft.noPlate ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-300' : 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-300',
           )}
         >
@@ -131,7 +133,7 @@ export function StepPlate({
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
         {!draft.noPlate &&
           plate.length >= 3 &&
           matches.map((m) => (

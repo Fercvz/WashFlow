@@ -94,7 +94,7 @@ export function TodayPage() {
   if (!dash.data) return <PageLoader />
   const d = dash.data
   const ready = board.data?.ready ?? []
-  const yard = d.in_progress + d.ready
+  const yard = d.queued + d.in_progress + d.ready
   const topService = Math.max(1, ...d.services_today.map((x) => x.amount_cents))
   const actionsCount = (cancels.data?.length ?? 0) + (receivables.data?.length ?? 0) + ready.length + extraActions
 

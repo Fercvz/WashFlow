@@ -21,6 +21,7 @@ from app.modules.service_orders.models import (
     PaymentStatus,
     ServiceOrder,
 )
+from app.modules.service_orders.rules import OPEN_STATUSES
 from app.modules.tenants.models import Tenant
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -57,6 +58,7 @@ class DashboardOut(Schema):
     average_ticket_cents: int
     receivable_cents: int
     receivable_count: int
+    queued: int
     in_progress: int
     ready: int
     pending_cancel_requests: int
@@ -132,7 +134,7 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
     open_counts = dict(
         db.execute(
             select(ServiceOrder.status, func.count(ServiceOrder.id))
-            .where(ServiceOrder.status.in_([OrderStatus.IN_PROGRESS, OrderStatus.READY]))
+            .where(ServiceOrder.status.in_(OPEN_STATUSES))
             .group_by(ServiceOrder.status)
         ).all()
     )
@@ -159,6 +161,7 @@ def dashboard(ctx: Ctx = Depends(require(*STAFF_ROLES))) -> DashboardOut:
         average_ticket_cents=washes_revenue_today // paid_count if paid_count else 0,
         receivable_cents=int(receivable[0]),
         receivable_count=int(receivable[1]),
+        queued=int(open_counts.get(OrderStatus.QUEUED, 0)),
         in_progress=int(open_counts.get(OrderStatus.IN_PROGRESS, 0)),
         ready=int(open_counts.get(OrderStatus.READY, 0)),
         pending_cancel_requests=int(

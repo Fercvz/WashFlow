@@ -525,6 +525,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_orders__order_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/start/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo Start */
+        post: operations["undo_start_api_orders__order_id__start_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/ready": {
         parameters: {
             query?: never;
@@ -2271,6 +2305,8 @@ export interface components {
         };
         /** BoardOut */
         BoardOut: {
+            /** Queued */
+            queued: components["schemas"]["OrderCard"][];
             /** In Progress */
             in_progress: components["schemas"]["OrderCard"][];
             /** Ready */
@@ -2865,6 +2901,8 @@ export interface components {
             receivable_cents: number;
             /** Receivable Count */
             receivable_count: number;
+            /** Queued */
+            queued: number;
             /** In Progress */
             in_progress: number;
             /** Ready */
@@ -3392,6 +3430,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Started At */
+            started_at: string | null;
             /** Ready At */
             ready_at: string | null;
             /** Delivered At */
@@ -3467,6 +3507,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Started At */
+            started_at: string | null;
             /** Ready At */
             ready_at: string | null;
             /** Delivered At */
@@ -3525,7 +3567,7 @@ export interface components {
          * OrderStatus
          * @enum {string}
          */
-        OrderStatus: "in_progress" | "ready" | "delivered" | "cancelled";
+        OrderStatus: "queued" | "in_progress" | "ready" | "delivered" | "cancelled";
         /** OrderSummary */
         OrderSummary: {
             /**
@@ -6018,6 +6060,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DetailsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_orders__order_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Versioned"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_start_api_orders__order_id__start_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Versioned"];
             };
         };
         responses: {

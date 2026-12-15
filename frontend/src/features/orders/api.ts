@@ -76,6 +76,12 @@ export function useOrderActions() {
         qc.invalidateQueries({ queryKey: keys.board })
       },
     }),
+    start: useOrderMutation(({ id, version }: { id: string; version: number }) =>
+      unwrap(api.POST('/api/orders/{order_id}/start', { ...path(id), body: { version } })),
+    ),
+    undoStart: useOrderMutation(({ id, version }: { id: string; version: number }) =>
+      unwrap(api.POST('/api/orders/{order_id}/start/undo', { ...path(id), body: { version } })),
+    ),
     undoReady: useOrderMutation(({ id, version }: { id: string; version: number }) =>
       unwrap(api.POST('/api/orders/{order_id}/ready/undo', { ...path(id), body: { version } })),
     ),

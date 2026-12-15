@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Play, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useState, type ComponentType, type SVGProps } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
 import { useBoard } from '@/features/orders/api'
 import { PaymentSheet } from '@/features/orders/PaymentSheet'
@@ -26,13 +26,21 @@ const LANES: {
   iconTone: string
   empty: [string, string]
 }[] = [
-  { key: 'queue', label: 'Na fila', icon: Hourglass, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', empty: ['Nenhum carro na fila', 'Os agendados de hoje aparecem aqui.'] },
-  { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', empty: ['Nenhum carro sendo lavado', 'Toque em Nova entrada para começar.'] },
+  { key: 'queue', label: 'Na fila', icon: Hourglass, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', empty: ['Nenhum carro na fila', 'Os carros que entram e os agendados de hoje aparecem aqui.'] },
+  { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', empty: ['Nenhum carro sendo lavado', 'Toque em Iniciar num carro da fila.'] },
   { key: 'ready', label: 'Pronto', icon: Sparkles, on: 'bg-ready text-white', iconTone: 'text-ready', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
   { key: 'delivered', label: 'Finalizado', icon: CircleCheckBig, on: 'bg-done text-white', iconTone: 'text-done', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
 ]
 
-function readLane(): Lane {
+function readLane(asked?: unknown): Lane {
+  if (asked === 'queue' || asked === 'in_progress' || asked === 'ready' || asked === 'delivered') {
+    try {
+      localStorage.setItem(LANE_KEY, asked)
+    } catch {
+      /* sem armazenamento */
+    }
+    return asked
+  }
   try {
     const v = localStorage.getItem(LANE_KEY)
     return v === 'queue' || v === 'ready' || v === 'delivered' ? v : 'in_progress'
@@ -46,9 +54,10 @@ export function TabletHome() {
   const board = useBoard()
   const pending = useAppointmentBeep()
   const navigate = useNavigate()
+  const location = useLocation()
   const quick = useQuickActions()
   const [query, setQuery] = useState('')
-  const [lane, setLaneState] = useState<Lane>(readLane)
+  const [lane, setLaneState] = useState<Lane>(() => readLane((location.state as { lane?: unknown } | null)?.lane))
   const setLane = (l: Lane) => {
     setLaneState(l)
     try {
@@ -60,17 +69,19 @@ export function TabletHome() {
 
   if (board.isLoading || !board.data) return <PageLoader />
   const pick = (list: OrderCard[]) => list.filter((o) => matchesSearch(o, query))
-  const lists: Record<Exclude<Lane, 'queue'>, OrderCard[]> = {
+  const lists: Record<Lane, OrderCard[]> = {
+    queue: pick(board.data.queued),
     in_progress: pick(board.data.in_progress),
     ready: pick(board.data.ready),
     delivered: pick(board.data.delivered),
   }
   const requests = pending.data?.pending.length ?? 0
-  const queueCount = requests + (pending.data?.today.length ?? 0)
-  const counts: Record<Lane, number> = { queue: queueCount, in_progress: lists.in_progress.length, ready: lists.ready.length, delivered: lists.delivered.length }
+  const appointments = requests + (pending.data?.today.length ?? 0)
+  const counts: Record<Lane, number> = { queue: lists.queue.length + appointments, in_progress: lists.in_progress.length, ready: lists.ready.length, delivered: lists.delivered.length }
   const searching = query.trim().length > 0
   const current = LANES.find((l) => l.key === lane) ?? LANES[1]!
-  const rows = lane === 'queue' ? [] : lists[lane]
+  const rows = lists[lane]
+  const showAppointments = lane === 'queue' && appointments > 0
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-32 sm:px-5 lg:px-8">
@@ -126,22 +137,27 @@ export function TabletHome() {
         )}
       </div>
 
-      {lane === 'queue' && queueCount > 0 ? (
-        <TabletAppointments />
-      ) : rows.length === 0 ? (
-        <Empty title={searching && lane !== 'queue' ? `Nada com “${query.trim()}” aqui` : current.empty[0]} text={searching && lane !== 'queue' ? 'Veja as outras abas.' : current.empty[1]} />
-      ) : (
+      {rows.length === 0 && !showAppointments ? (
+        <Empty title={searching ? `Nada com “${query.trim()}” aqui` : current.empty[0]} text={searching ? 'Veja as outras abas.' : current.empty[1]} />
+      ) : rows.length > 0 && (
         <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
           {rows.map((o) => (
             <CarRow
               key={o.id}
               order={o}
               onOpen={() => navigate(`/patio/os/${o.id}`)}
-              busy={quick.readyBusy || quick.payBusy}
+              busy={quick.startBusy || quick.readyBusy || quick.payBusy}
+              onStart={() => quick.start(o)}
               onReady={() => quick.markReady(o)}
               onPay={() => quick.openPay(o)}
             />
           ))}
+        </div>
+      )}
+      {/* Na fila: primeiro os carros que já entraram, depois os agendamentos. */}
+      {showAppointments && (
+        <div className={clsx(rows.length > 0 && 'mt-6')}>
+          <TabletAppointments />
         </div>
       )}
 
@@ -176,7 +192,7 @@ function Empty({ title, text }: { title: string; text: string }) {
 }
 
 /** Um carro numa linha: placa, carro e cliente, valor e o botão da próxima ação. */
-function CarRow({ order: o, onOpen, onReady, onPay, busy }: { order: OrderCard; onOpen: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
+function CarRow({ order: o, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
   const services = o.services.join(' + ')
   return (
     <div className="flex items-stretch gap-2 rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/[0.04]">
@@ -219,15 +235,21 @@ function CarRow({ order: o, onOpen, onReady, onPay, busy }: { order: OrderCard; 
       </button>
       <div className="flex shrink-0 flex-col items-end justify-center gap-2 sm:justify-between">
         <span className="tabular hidden text-lg font-extrabold sm:block">{money(o.total_cents)}</span>
-        <NextAction order={o} onReady={onReady} onPay={onPay} busy={busy} />
+        <NextAction order={o} onStart={onStart} onReady={onReady} onPay={onPay} busy={busy} />
       </div>
     </div>
   )
 }
 
-/** O botão da próxima ação, com ícone e palavra: Pronto → Pago; depois só o resultado. */
-function NextAction({ order: o, onReady, onPay, busy }: { order: OrderCard; onReady: () => void; onPay: () => void; busy: boolean }) {
+/** O botão da próxima ação, com ícone e palavra: Iniciar → Pronto → Pago; depois só o resultado. */
+function NextAction({ order: o, onStart, onReady, onPay, busy }: { order: OrderCard; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
   const base = 'flex h-14 w-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50'
+  if (o.status === 'queued')
+    return (
+      <button type="button" onClick={onStart} disabled={busy} className={clsx(base, 'bg-progress text-white shadow-sm')}>
+        <Play className="size-6" /> Iniciar
+      </button>
+    )
   if (o.status === 'in_progress')
     return (
       <button type="button" onClick={onReady} disabled={busy} className={clsx(base, 'bg-ready text-white shadow-sm')}>

@@ -205,6 +205,7 @@ function ExtraOffer({
 }
 
 function statusOf(o: PortalOrder) {
+  if (o.status === 'queued') return <StatusPill kind="waiting">Na fila</StatusPill>
   if (o.status === 'in_progress') return <StatusPill kind="progress">Em andamento</StatusPill>
   if (o.status === 'ready') return <StatusPill kind="ready">Pronto para retirar</StatusPill>
   if (o.payment_status === 'receivable') return <StatusPill kind="receivable">Pagamento pendente</StatusPill>

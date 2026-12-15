@@ -111,7 +111,8 @@ export function EntryWizard() {
         await actions.addDamage.mutateAsync({ id: order.id, x: d.x, y: d.y, description: d.description, acting_employee_id: employeeId })
       }
       toast.success(`OS ${order.number} aberta: ${order.plate} · ${order.vehicle_model}.`)
-      navigate('/patio', { replace: true })
+      // O carro que acabou de entrar fica na fila: abre o pátio nessa aba.
+      navigate('/patio', { replace: true, state: { lane: 'queue' } })
     } catch (e) {
       toast.error((e as Error).message)
     }

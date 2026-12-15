@@ -13,6 +13,7 @@ describe('lista de ordens', () => {
     expect(matchesOrderSearch(os, '')).toBe(true)
   })
   it('cada situação tem uma cor só', () => {
+    expect(orderStatusKind({ status: 'queued', payment_status: 'pending' })).toEqual(['waiting', 'Na fila'])
     expect(orderStatusKind({ status: 'in_progress', payment_status: 'pending' })).toEqual(['progress', 'Em andamento'])
     expect(orderStatusKind({ status: 'ready', payment_status: 'pending' })).toEqual(['ready', 'Pronta'])
     expect(orderStatusKind({ status: 'delivered', payment_status: 'receivable' })).toEqual(['receivable', 'Pagamento pendente'])

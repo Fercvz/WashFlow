@@ -221,8 +221,9 @@ def _seed_demo() -> None:
                 total_cents=total,
                 created_by_user_id=uuid.uuid4(),
                 created_at=when,
+                started_at=when if status != OrderStatus.QUEUED else None,
                 ready_at=when + timedelta(minutes=50)
-                if status != OrderStatus.IN_PROGRESS
+                if status not in (OrderStatus.QUEUED, OrderStatus.IN_PROGRESS)
                 else None,
                 delivered_at=when + timedelta(minutes=70)
                 if status == OrderStatus.DELIVERED
@@ -273,6 +274,7 @@ def _seed_demo() -> None:
         order(*vehicles[2], now - timedelta(minutes=80), OrderStatus.READY, None)
         order(*vehicles[4], now - timedelta(minutes=40), OrderStatus.IN_PROGRESS, None)
         order(*vehicles[6], now - timedelta(minutes=15), OrderStatus.IN_PROGRESS, None)
+        order(*vehicles[5], now - timedelta(minutes=5), OrderStatus.QUEUED, None)
         print("Demonstração criada. Senha de todos: " + DEMO_PASSWORD)
         print("  dono@demo.com · atendente@demo.com · tablet@demo.com")
 

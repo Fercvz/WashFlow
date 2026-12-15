@@ -80,7 +80,8 @@ function AgendaTab() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    // Espaço no fim para o botão fixo "Novo agendamento" não cobrir nada.
+    <div className="flex flex-col gap-6 pb-24">
       {!!pending.data?.pending.length && (
         <section className="flex flex-col gap-3">
           <SectionTitle>Esperando resposta</SectionTitle>
@@ -89,6 +90,52 @@ function AgendaTab() {
           ))}
         </section>
       )}
+
+      {/* Calendário primeiro: o mês inteiro cabe na tela; tocar num dia desce para a lista. */}
+      <section>
+        <div className="mb-3 flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setMonth(addMonths(month, -1))} icon={<ChevronLeft className="size-5" />} aria-label="Mês anterior" />
+          <p className="flex-1 text-center text-lg font-bold">
+            {monthLabel(month)}
+          </p>
+          <Button variant="secondary" onClick={() => setMonth(addMonths(month, 1))} icon={<ChevronRight className="size-5" />} aria-label="Próximo mês" />
+        </div>
+        <Card className="p-2 sm:p-4">
+          <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-400 uppercase">
+            {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((w) => (
+              <span key={w} className="py-1">{w}</span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {monthGrid(month).map((d, i) => {
+              if (!d) return <span key={`v${i}`} />
+              const n = counts.get(d) ?? 0
+              return (
+                <button
+                  key={d}
+                  onClick={() => pick(d)}
+                  aria-label={`${dateBR(d)}: ${n} agendamentos`}
+                  className={clsx(
+                    'flex h-12 flex-col items-center justify-center rounded-xl text-sm font-semibold sm:h-14 transition active:scale-95',
+                    d === day ? 'bg-brand-600 text-white' : d === today ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'hover:bg-slate-50',
+                    d < today && d !== day && 'text-slate-400',
+                  )}
+                >
+                  <span>{Number(d.slice(8))}</span>
+                  <span
+                    className={clsx(
+                      'tabular mt-0.5 min-w-5 rounded-full px-1 text-xs leading-4 font-bold sm:leading-5',
+                      n === 0 ? 'opacity-0' : d === day ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
+                    )}
+                  >
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </Card>
+      </section>
 
       <section ref={listTop} className="scroll-mt-20">
         {upcoming.isLoading ? (
@@ -161,51 +208,6 @@ function AgendaTab() {
             })}
           </div>
         )}
-      </section>
-
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <Button variant="secondary" onClick={() => setMonth(addMonths(month, -1))} icon={<ChevronLeft className="size-5" />} aria-label="Mês anterior" />
-          <p className="flex-1 text-center text-lg font-bold">
-            {monthLabel(month)}
-          </p>
-          <Button variant="secondary" onClick={() => setMonth(addMonths(month, 1))} icon={<ChevronRight className="size-5" />} aria-label="Próximo mês" />
-        </div>
-        <Card className="p-2 sm:p-4">
-          <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-400 uppercase">
-            {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((w) => (
-              <span key={w} className="py-1">{w}</span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {monthGrid(month).map((d, i) => {
-              if (!d) return <span key={`v${i}`} />
-              const n = counts.get(d) ?? 0
-              return (
-                <button
-                  key={d}
-                  onClick={() => pick(d)}
-                  aria-label={`${dateBR(d)}: ${n} agendamentos`}
-                  className={clsx(
-                    'flex h-14 flex-col items-center justify-center rounded-xl text-sm font-semibold transition active:scale-95',
-                    d === day ? 'bg-brand-600 text-white' : d === today ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'hover:bg-slate-50',
-                    d < today && d !== day && 'text-slate-400',
-                  )}
-                >
-                  <span>{Number(d.slice(8))}</span>
-                  <span
-                    className={clsx(
-                      'tabular mt-0.5 min-w-5 rounded-full px-1 text-xs leading-5 font-bold',
-                      n === 0 ? 'opacity-0' : d === day ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
-                    )}
-                  >
-                    {n}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </Card>
       </section>
 
       <BottomBar>

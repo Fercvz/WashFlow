@@ -107,6 +107,16 @@ def update_details(order_id: uuid.UUID, body: DetailsUpdate, ctx: Ctx = Depends(
     return service.to_out(ctx.db, order)
 
 
+@router.post("/orders/{order_id}/start", response_model=OrderOut)
+def start(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(op)) -> OrderOut:
+    return service.to_out(ctx.db, service.start(ctx, order_id, body.version))
+
+
+@router.post("/orders/{order_id}/start/undo", response_model=OrderOut)
+def undo_start(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(op)) -> OrderOut:
+    return service.to_out(ctx.db, service.undo_start(ctx, order_id, body.version))
+
+
 @router.post("/orders/{order_id}/ready", response_model=ReadyOut)
 def mark_ready(order_id: uuid.UUID, body: Versioned, ctx: Ctx = Depends(op)) -> ReadyOut:
     return service.mark_ready(ctx, order_id, body.version)

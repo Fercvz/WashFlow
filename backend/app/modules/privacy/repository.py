@@ -28,6 +28,7 @@ from app.modules.service_orders.models import (
     ServiceOrder,
     ServiceOrderItem,
 )
+from app.modules.service_orders.rules import OPEN_STATUSES
 
 
 def customer_for_update(db: Session, customer_id: uuid.UUID) -> Customer | None:
@@ -128,7 +129,7 @@ def blockers(db: Session, customer_id: uuid.UUID) -> tuple[int, int, int]:
     open_orders = db.scalar(
         select(func.count(ServiceOrder.id)).where(
             ServiceOrder.customer_id == customer_id,
-            ServiceOrder.status.in_([OrderStatus.IN_PROGRESS, OrderStatus.READY]),
+            ServiceOrder.status.in_(OPEN_STATUSES),
         )
     )
     receivable = db.scalar(

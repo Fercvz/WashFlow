@@ -15,11 +15,15 @@ def test_api_never_crosses_tenants(shop: Shop, other_shop: Shop) -> None:
     assert other.get("/api/customers").json() == []
     assert other.get("/api/vehicles/lookup", params={"plate": "ABC1234"}).json() == []
     assert other.get("/api/orders/board").json() == {
+        "queued": [],
         "in_progress": [],
         "ready": [],
         "delivered": [],
     }
     assert other.post(f"/api/orders/{order['id']}/ready", json={"version": 1}).status_code == 404
+    assert other.post(f"/api/orders/{order['id']}/start", json={"version": 1}).status_code == 404
+    undo = other.post(f"/api/orders/{order['id']}/start/undo", json={"version": 1})
+    assert undo.status_code == 404
     # Usar um funcionário ou serviço do outro lava-rápido também falha.
     foreign = new_order_payload(other_shop, plate="QWE4R56")
     foreign["employee_id"] = str(shop.employee_id)

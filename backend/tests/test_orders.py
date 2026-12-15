@@ -15,7 +15,7 @@ def test_entry_ready_paid(shop: Shop) -> None:
     tablet = login(shop.tablet_email)
     order = _create(tablet, shop)
     assert order["number"] == 1
-    assert order["status"] == "in_progress"
+    assert order["status"] == "queued"  # entrou: fica na fila até alguém iniciar
     assert order["total_cents"] == 7000
     assert order["plate"] == "ABC-1234"
 
@@ -242,7 +242,7 @@ def test_tablet_requests_cancel_and_owner_approves(shop: Shop) -> None:
     )
     assert req.status_code == 201
     board = tablet.get("/api/orders/board").json()
-    assert board["in_progress"][0]["cancel_pending"] is True
+    assert board["queued"][0]["cancel_pending"] is True
 
     owner = login(shop.owner_email)
     pending = owner.get("/api/cancel-requests").json()
@@ -256,3 +256,44 @@ def test_tablet_requests_cancel_and_owner_approves(shop: Shop) -> None:
     final = owner.get(f"/api/orders/{order['id']}").json()
     assert final["status"] == "cancelled" and "Entrada duplicada" in final["cancel_reason"]
     assert owner.get("/api/dashboard").json()["washes_today"] == 0
+
+
+def test_new_car_waits_in_queue_until_started(shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    order = _create(tablet, shop)
+    board = tablet.get("/api/orders/board").json()
+    assert [c["id"] for c in board["queued"]] == [order["id"]]
+    assert board["in_progress"] == []
+
+    started = tablet.post(f"/api/orders/{order['id']}/start", json={"version": order["version"]})
+    assert started.status_code == 200, started.text
+    assert started.json()["status"] == "in_progress"
+    assert started.json()["started_at"] is not None
+    board = tablet.get("/api/orders/board").json()
+    assert board["queued"] == [] and [c["id"] for c in board["in_progress"]] == [order["id"]]
+
+    # Iniciar duas vezes não passa; Desfazer volta para a fila.
+    again = tablet.post(
+        f"/api/orders/{order['id']}/start", json={"version": started.json()["version"]}
+    )
+    assert again.status_code == 409
+    undo = tablet.post(
+        f"/api/orders/{order['id']}/start/undo", json={"version": started.json()["version"]}
+    )
+    assert undo.status_code == 200, undo.text
+    assert undo.json()["status"] == "queued" and undo.json()["started_at"] is None
+
+
+def test_start_permissions_by_role(shop: Shop) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    emails = (shop.owner_email, shop.attendant_email, shop.tablet_email)
+    for email, plate in zip(emails, ("QZA1B23", "QZB1C23", "QZC1D23"), strict=True):
+        client = login(email)
+        order = _create(client, shop, plate=plate)
+        res = client.post(f"/api/orders/{order['id']}/start", json={"version": order["version"]})
+        assert res.status_code == 200, (email, res.text)
+    anon = TestClient(app).post(f"/api/orders/{order['id']}/start", json={"version": 1})
+    assert anon.status_code == 401

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromFriendly, renderPreview, toFriendly } from '@/shared/ui/MessageEditor'
-import { applyClub, clearChip, EMPTY_FILTER, filterChips, matchesFilter, type ClubRow } from './club'
+import { applyClub, clearChip, EMPTY_FILTER, filterChips, matchesFilter, weekdaysText, type ClubRow } from './club'
 
 const row = (name: string, extra: Partial<ClubRow> = {}, club: Partial<NonNullable<ClubRow['club']>> = {}): ClubRow => ({
   id: name,
@@ -59,5 +59,16 @@ describe('mensagem sem chaves', () => {
   })
   it('a prévia tira a linha sem valor', () => {
     expect(renderPreview('Oi, {nome}!\nRestam {restam}.', { nome: 'Ana' })).toBe('Oi, Ana!')
+  })
+})
+
+describe('weekdaysText', () => {
+  it('resume os dias da promoção', () => {
+    expect(weekdaysText([0, 1, 2, 3, 4])).toBe('Seg a sex')
+    expect(weekdaysText([5])).toBe('Sábado')
+    expect(weekdaysText([3, 1])).toBe('Ter e qui')
+    expect(weekdaysText([0, 2, 4])).toBe('Seg, qua e sex')
+    expect(weekdaysText([0, 1, 2, 3, 4, 5, 6])).toBe('Todos os dias')
+    expect(weekdaysText([5, 6])).toBe('Sáb e dom')
   })
 })

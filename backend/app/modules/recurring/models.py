@@ -181,7 +181,9 @@ class LoyaltySettings(TenantMixin, Base):
     washes_required: Mapped[int] = mapped_column(Integer, default=10)
     reward_service_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     valid_days: Mapped[int | None] = mapped_column(Integer)  # carimbo vence depois de N dias
-    referral_discount_cents: Mapped[int] = mapped_column(Integer, default=0)  # 0 = desligado
+    referral_discount_cents: Mapped[int] = mapped_column(Integer, default=0)
+    # Liga/desliga separado do valor: desligar não apaga o valor configurado.
+    referral_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class LoyaltyService(TenantMixin, Base):

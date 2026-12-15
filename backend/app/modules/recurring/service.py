@@ -546,6 +546,7 @@ def loyalty_settings_out(db: Session) -> LoyaltySettingsIO:
         reward_service_id=s.reward_service_id,
         valid_days=s.valid_days,
         referral_discount_cents=s.referral_discount_cents,
+        referral_enabled=s.referral_enabled,
         counted_service_ids=repo.loyalty_services(db),
     )
 
@@ -567,6 +568,11 @@ def update_loyalty(db: Session, data: LoyaltySettingsIO, actor: str, user_id: uu
     s.reward_service_id = data.reward_service_id
     s.valid_days = data.valid_days
     s.referral_discount_cents = data.referral_discount_cents
+    s.referral_enabled = (
+        data.referral_enabled
+        if data.referral_enabled is not None
+        else data.referral_discount_cents > 0
+    )
     repo.replace_loyalty_services(db, data.counted_service_ids)
     record(
         db,
@@ -697,7 +703,8 @@ def referral_code(db: Session, customer_id: uuid.UUID) -> str:
 def apply_referral(db: Session, new_customer_id: uuid.UUID, code: str, order_id: uuid.UUID) -> None:
     """Cliente novo informou o código na primeira visita: os dois ganham o desconto."""
     s = loyalty_of(db)
-    if s.referral_discount_cents <= 0:
+    discount = rules.referral_value(s.referral_enabled, s.referral_discount_cents)
+    if discount <= 0:
         raise DomainError("referral_off", "A indicação está desligada.")
     referrer = repo.customer_by_code(db, rules.normalize_referral_code(code))
     if referrer is None or referrer == new_customer_id:
@@ -709,7 +716,7 @@ def apply_referral(db: Session, new_customer_id: uuid.UUID, code: str, order_id:
             ReferralReward(
                 customer_id=who,
                 referred_customer_id=new_customer_id,
-                amount_cents=s.referral_discount_cents,
+                amount_cents=discount,
                 source_order_id=order_id,
             )
         )
@@ -760,7 +767,11 @@ def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) 
         ],
         packages=[p for p in packages_out(db, repo.packages_of(db, customer_id)) if p.balance > 0],
         loyalty=loyalty_card(db, customer_id),
-        referral_code=referral_code(db, customer_id) if s.referral_discount_cents > 0 else None,
+        referral_code=(
+            referral_code(db, customer_id)
+            if rules.referral_value(s.referral_enabled, s.referral_discount_cents)
+            else None
+        ),
         referral_rewards=[
             ReferralRewardOut.model_validate(r) for r in repo.open_rewards(db, customer_id)
         ],

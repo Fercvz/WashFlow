@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Award, Car, Check, CheckCircle2, ChevronDown, ChevronRight, Gift, Info, MessageCircle, Minus, Pause, Plus, Trash2, Users } from 'lucide-react'
+import { Award, CalendarDays, Car, Check, CheckCircle2, ChevronDown, ChevronRight, Gift, Info, MessageCircle, Minus, Pause, Plus, Ticket, Trash2, Users } from 'lucide-react'
 import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { S } from '@/api/client'
@@ -16,6 +16,7 @@ import { Collapsible } from '@/shared/ui/Collapsible'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
 import { CampaignsTab } from './CampaignsTab'
+import { weekdaysText } from './club'
 import { clubPeopleHref } from './ClubPeoplePage'
 import { Sheet } from '@/shared/ui/Sheet'
 import { Switch } from '@/shared/ui/Switch'
@@ -516,11 +517,13 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
       { ...form, enabled: false, washes_required: 10, reward_service_id: null, counted_service_ids: [], referral_discount_cents: parseMoney(referral) ?? 0 },
       { onSuccess: () => (toast.success('Fidelidade excluída.'), setResetting(false)), onError: (e) => toast.error(e.message) },
     )
-  const save = () =>
+  const save = () => {
+    if (part === 'referral' && form.referral_enabled && !parseMoney(referral)) return toast.error('Coloque o valor do cupom.')
     actions.saveLoyalty.mutate(
-      { ...form, referral_discount_cents: parseMoney(referral) ?? 0 },
+      { ...form, referral_enabled: form.referral_enabled ?? form.referral_discount_cents > 0, referral_discount_cents: parseMoney(referral) ?? 0 },
       { onSuccess: () => toast.success(part === 'loyalty' ? 'Fidelidade salva.' : 'Indicação salva.'), onError: (e) => toast.error(e.message) },
     )
+  }
   return (
     <div className="flex flex-col gap-5">
       {part === 'loyalty' && form.enabled && <LoyaltyMembers required={form.washes_required} />}
@@ -528,14 +531,20 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
         <LoyaltyForm form={form} setForm={setForm} services={services} canEdit={canEdit} />
       )}
       {part === 'referral' && (
-      <Card className="flex flex-col gap-3 p-5">
-        <Field label="Cupom de indicação (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
-      </Card>
+        <ReferralForm
+          enabled={form.referral_enabled ?? form.referral_discount_cents > 0}
+          onToggle={(referral_enabled) => setForm({ ...form, referral_enabled })}
+          value={referral}
+          onValue={setReferral}
+          canEdit={canEdit}
+        />
       )}
       {canEdit && part === 'referral' && (
-        <Button size="lg" className="self-start" loading={actions.saveLoyalty.isPending} onClick={save}>
-          Salvar
-        </Button>
+        <BottomBar>
+          <Button size="lg" block loading={actions.saveLoyalty.isPending} onClick={save} icon={<Check className="size-5" strokeWidth={3} />}>
+            Salvar
+          </Button>
+        </BottomBar>
       )}
       {canEdit && part === 'loyalty' && (
         <BottomBar>
@@ -697,6 +706,60 @@ function LoyaltyForm({
   )
 }
 
+/** Indicação: ligar e desligar fica separado do valor, para pausar sem perder o cupom. */
+function ReferralForm({
+  enabled,
+  onToggle,
+  value,
+  onValue,
+  canEdit,
+}: {
+  enabled: boolean
+  onToggle: (on: boolean) => void
+  value: string
+  onValue: (v: string) => void
+  canEdit: boolean
+}) {
+  return (
+    <Card className="divide-y divide-line">
+      <div className="flex items-center gap-3 p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+          <Users className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="leading-tight font-bold sm:text-lg">Programa de indicação</p>
+          <p className={clsx('text-sm font-semibold', enabled ? 'text-emerald-700' : 'text-muted')}>{enabled ? 'Ativado' : 'Desativado'}</p>
+        </div>
+        <Switch checked={enabled} disabled={!canEdit} onChange={onToggle} label="Programa de indicação" />
+      </div>
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-start gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+            <Ticket className="size-6" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">Valor do cupom</p>
+            <p className="text-sm text-muted">Quem indica e quem foi indicado ganham este desconto na próxima lavagem.</p>
+          </div>
+        </div>
+        <label className="flex h-14 items-center gap-2 rounded-xl px-4 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500">
+          <span className="text-lg font-bold text-slate-500">R$</span>
+          <input
+            aria-label="Valor do cupom"
+            inputMode="decimal"
+            placeholder="0,00"
+            disabled={!canEdit}
+            value={value}
+            onChange={(e) => onValue(e.target.value)}
+            className="tabular h-full min-w-0 flex-1 bg-transparent text-xl font-bold outline-none"
+          />
+        </label>
+        {!enabled && value && <p className="text-sm text-muted">Desligado: o valor fica guardado para quando você ligar de novo.</p>}
+      </div>
+    </Card>
+  )
+}
+
 /** Quem está na cartela: abre a tela inteira com as pessoas. */
 function LoyaltyMembers({ required }: { required: number }) {
   const members = useLoyaltyMembers()
@@ -717,24 +780,45 @@ function PromotionsTab({ canEdit }: { canEdit: boolean }) {
           <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Nova promoção</Button>
         </BottomBar>
       )}
-      <SectionTitle>
-        Descontos por dia e horário
-      </SectionTitle>
-      <Card className="divide-y divide-line">
-        {promos.data?.length === 0 && <p className="p-5 text-muted">Nenhuma promoção. Ex.: 15% de terça a quinta, das 8h às 11h.</p>}
+      <SectionTitle>Descontos por dia e horário</SectionTitle>
+      <div className="flex flex-col gap-3">
+        {promos.data?.length === 0 && (
+          <Card>
+            <p className="p-5 text-muted">Nenhuma promoção. Ex.: 15% de terça a quinta, das 8h às 11h.</p>
+          </Card>
+        )}
         {promos.data?.map((p) => (
-          <button key={p.id} disabled={!canEdit} onClick={() => setEditing(p)} className={clsx('flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
-            <span className="font-semibold">{p.name}</span>
-            <Badge tone="brand">{p.percent}%</Badge>
-            <span className="text-sm text-muted">
-              {p.weekdays.map((d) => WEEKDAYS[d]?.slice(0, 3)).join(', ')} · {p.starts.slice(0, 5)} às {p.ends.slice(0, 5)}
-            </span>
-            <span className="w-full text-sm font-semibold text-brand-700">
-              {audienceText(p.gender, p.vehicle_type_ids, typeName) || 'Para todos'}
-            </span>
-          </button>
+          <Card key={p.id}>
+            <button
+              disabled={!canEdit}
+              onClick={() => setEditing(p)}
+              className="flex w-full items-center gap-3 p-3 text-left active:bg-slate-50 disabled:cursor-default"
+            >
+              <span className={clsx('grid size-16 shrink-0 place-content-center rounded-2xl text-center min-[380px]:size-[4.5rem]', p.active ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-500')}>
+                <span className="tabular text-xl leading-none font-extrabold min-[380px]:text-2xl">{p.percent}%</span>
+                <span className="mt-1 text-xs font-bold tracking-wide">OFF</span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 font-bold leading-tight">{p.name}</span>
+                  {!p.active && <Badge tone="receivable">Pausada</Badge>}
+                </span>
+                <span className="flex items-start gap-1.5 text-sm text-slate-600">
+                  <CalendarDays className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                  <span className="min-w-0">
+                    {weekdaysText(p.weekdays)} · <span className="whitespace-nowrap">{p.starts.slice(0, 5)} às {p.ends.slice(0, 5)}</span>
+                  </span>
+                </span>
+                <span className="flex items-start gap-1.5 text-sm text-slate-600">
+                  <Users className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                  <span className="min-w-0">{audienceText(p.gender, p.vehicle_type_ids, typeName) || 'Para todos'}</span>
+                </span>
+              </span>
+              {canEdit && <ChevronRight className="size-5 shrink-0 text-slate-400" />}
+            </button>
+          </Card>
         ))}
-      </Card>
+      </div>
       {editing && <PromotionSheet promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
   )

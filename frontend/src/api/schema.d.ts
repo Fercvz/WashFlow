@@ -3239,6 +3239,8 @@ export interface components {
              * @default 0
              */
             referral_discount_cents: number;
+            /** Referral Enabled */
+            referral_enabled?: boolean | null;
             /** Counted Service Ids */
             counted_service_ids?: string[];
         };

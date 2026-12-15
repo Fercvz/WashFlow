@@ -9,7 +9,7 @@ export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
 type Tone = 'progress' | 'ready' | 'done' | 'receivable' | 'neutral' | 'danger' | 'brand'
 const TONES: Record<Tone, string> = {
   progress: 'bg-brand-50 text-brand-700 ring-brand-200',
-  ready: 'bg-teal-50 text-teal-700 ring-teal-200',
+  ready: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
   done: 'bg-green-50 text-green-700 ring-green-200',
   receivable: 'bg-orange-50 text-orange-700 ring-orange-200',
   neutral: 'bg-slate-100 text-slate-600 ring-slate-200',

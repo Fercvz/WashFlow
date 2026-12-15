@@ -64,7 +64,7 @@ Nada entra no `main` sem todos esses comandos passando.
 - Tablet: botões de no mínimo 56 px de altura, texto grande, ícone + palavra, nada escondido em
   menus. Pronto/pago **sem "Tem certeza?"**: ação imediata + "Desfazer" no aviso.
 - Cores com significado fixo (`shared/ui/StatusPill.tsx`): cinza = aguardando, azul = em andamento,
-  verde-azulado = pronto, verde = finalizado, laranja = pagamento pendente, vermelho = cancelado.
+  ciano = pronto, verde = finalizado, laranja = pagamento pendente, vermelho = cancelado.
 - Textos em português do Brasil, curtos, sem jargão técnico.
 - A página do cliente (`features/portal/`) é pensada para celular e não exige login.
 

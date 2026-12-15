@@ -22,7 +22,7 @@
   /* Cores com significado fixo em todo o app */
   --color-waiting: #64748b; /* aguardando */
   --color-progress: #1b59ed; /* em andamento */
-  --color-ready: #0d9488; /* pronto (verde-azulado) */
+  --color-ready: #0891b2; /* pronto (ciano) */
   --color-done: #16a34a; /* finalizado / tudo certo (verde) */
   --color-receivable: #ea580c; /* pagamento pendente / a receber */
   --color-cancelled: #dc2626; /* cancelado */

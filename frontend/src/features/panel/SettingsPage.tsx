@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Plus, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, MessageCircle, Plus, RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { api, unwrap, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
@@ -10,7 +10,6 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, Field, PageLoader } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { MessageEditor } from '@/shared/ui/MessageEditor'
-import { Collapsible } from '@/shared/ui/Collapsible'
 import { useToast } from '@/shared/ui/Toast'
 import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
@@ -278,7 +277,7 @@ function EmployeesTab() {
           <Row key={e.id} onClick={() => setEditing(e)} muted={!e.active}>
             <span className="grid size-10 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{e.name.slice(0, 1)}</span>
             <span className="flex-1 font-bold">{e.name}</span>
-            <Badge tone={e.active ? 'ready' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>
+            <Badge tone={e.active ? 'done' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>
           </Row>
         ))}
       </Card>
@@ -346,28 +345,45 @@ function MessagesTab() {
   const templates = useQuery({ queryKey: ['templates'], queryFn: () => unwrap(api.GET('/api/message-templates')) })
   const { data: me } = useMe()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [open, setOpen] = useState<string | null>(null)
   const save = useSave(
     ({ key, body }: { key: string; body: string }) => unwrap(api.PUT('/api/message-templates/{key}', { params: { path: { key } }, body: { body } })),
     ['templates'],
   )
   if (!templates.data) return <PageLoader />
+  // Lista em cartão, como as outras telas: toca na mensagem para abrir o texto.
   return (
-    <div className="flex flex-col gap-4">
+    <Card className="divide-y divide-line">
       {templates.data.map((t) => {
         const body = drafts[t.key] ?? t.body
+        const isOpen = open === t.key
         return (
-          <Collapsible key={t.key} id={`mensagem.${t.key}`} title={t.label} defaultOpen={false}>
-            <Card className="p-4 sm:p-6">
-              <MessageEditor value={body} onChange={(v) => setDrafts({ ...drafts, [t.key]: v })} fields={t.fields} shopName={me?.tenant.name} />
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
-                <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
+          <div key={t.key}>
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : t.key)}
+              aria-expanded={isOpen}
+              className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                <MessageCircle className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1 font-bold">{t.label}</span>
+              <ChevronDown className={clsx('size-5 shrink-0 text-slate-400 transition', isOpen && 'rotate-180')} />
+            </button>
+            {isOpen && (
+              <div className="px-4 pb-4 sm:px-5">
+                <MessageEditor value={body} onChange={(v) => setDrafts({ ...drafts, [t.key]: v })} fields={t.fields} shopName={me?.tenant.name} />
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
+                  <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending} icon={<Check className="size-5" />}>Salvar</Button>
+                </div>
               </div>
-            </Card>
-          </Collapsible>
+            )}
+          </div>
         )
       })}
-    </div>
+    </Card>
   )
 }
 
@@ -392,7 +408,13 @@ function ShopForm({ initial }: { initial: Establishment }) {
     ['establishment'],
   )
   return (
-    <Card className="flex max-w-2xl flex-col gap-4 p-6">
+    <Card className="flex max-w-2xl flex-col gap-4 p-4 pb-6 sm:p-6">
+      {/* Salvar no rodapé, como nas outras telas de ajuste. */}
+      <BottomBar>
+        <Button size="lg" onClick={() => save.mutate(undefined)} loading={save.isPending} icon={<Check className="size-6" />}>
+          Salvar
+        </Button>
+      </BottomBar>
       <Field label="Nome do lava-rápido" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="WhatsApp do lava-rápido" value={v.whatsapp} onChange={(e) => setV({ ...v, whatsapp: e.target.value })} />
@@ -422,7 +444,6 @@ function ShopForm({ initial }: { initial: Establishment }) {
         />
         Enviar e-mail de boas-vindas com o link pessoal para cada cliente novo
       </label>
-      <Button onClick={() => save.mutate(undefined)} loading={save.isPending} className="self-start">Salvar</Button>
     </Card>
   )
 }

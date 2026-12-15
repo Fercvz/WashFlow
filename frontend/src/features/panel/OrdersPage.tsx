@@ -159,6 +159,7 @@ export function OrdersPage() {
               onChange: setSearch,
               placeholder: 'Placa, cliente ou OS',
               count: (n) => (n === 1 ? '1 ordem de serviço' : `${n} ordens de serviço`),
+              apply: (n) => `Ver ${n} OS`,
             }}
             columns={columns}
             rowKey={(o) => o.id}

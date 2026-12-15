@@ -1,12 +1,12 @@
 import clsx from 'clsx'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Banknote, CalendarDays, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Banknote, CalendarDays, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
 import { CustomerBenefits } from '@/features/recurring/CustomerBenefits'
 import { useClubCustomers } from '@/features/recurring/api'
-import { applyClub, debtOf, EMPTY_FILTER, type ClubFilter } from '@/features/recurring/club'
+import { applyClub, debtOf, matchesCustomer, EMPTY_FILTER, type ClubFilter } from '@/features/recurring/club'
 import { ClubIcons } from '@/features/recurring/ClubIcons'
 import { useClubNames } from '@/features/recurring/ClubPeoplePage'
 import { FilterBar, FilterSheet } from '@/features/recurring/FilterSheet'
@@ -17,6 +17,7 @@ import { isOwner, useMe } from '@/features/auth/useMe'
 import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR } from '@/lib/format'
+import { SearchField } from '@/shared/ui/Filters'
 import { Button } from '@/shared/ui/Button'
 import { GenderPicker, genderLabel, genderOf } from '@/shared/ui/ChoicePills'
 import { BottomBar } from '@/shared/ui/BottomBar'
@@ -125,9 +126,7 @@ export function CustomersPage() {
   const names = useClubNames()
   const all = useMemo(() => list.data ?? [], [list.data])
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const found = q ? all.filter((c) => [c.name, c.whatsapp, ...c.vehicles].some((t) => t.toLowerCase().includes(q))) : all
-    return applyClub(found, filter, SCOPE_ALL)
+    return applyClub(all.filter((c) => matchesCustomer(c, search)), filter, SCOPE_ALL)
   }, [all, filter, search])
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
@@ -145,16 +144,7 @@ export function CustomersPage() {
         ) : (
           <div className="flex flex-col gap-3">
             <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names}>
-              <label className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Nome, telefone ou placa"
-                  aria-label="Buscar cliente"
-                  className="h-12 w-full rounded-xl bg-white pr-3 pl-10 text-base ring-1 ring-line focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                />
-              </label>
+              <SearchField value={search} onChange={setSearch} placeholder="Nome, telefone ou placa" label="Buscar cliente" />
             </FilterBar>
             <div className="flex min-h-12 items-center justify-between gap-2">
               <p className="text-muted">{rows.length === 1 ? '1 cliente' : `${rows.length} clientes`}</p>

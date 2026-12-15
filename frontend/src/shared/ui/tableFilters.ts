@@ -99,3 +99,24 @@ export function nextSort(sort: Sort, key: string): Sort {
   if (!sort || sort.key !== key) return { key, dir: 'asc' }
   return sort.dir === 'asc' ? { key, dir: 'desc' } : null
 }
+
+const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`
+
+/** Texto do filtro na faixa "Filtro aplicado" (ex.: "Entrada: de 01/12 a 15/12"). */
+export function filterLabel(title: string, filter: ColumnFilter, value: FilterValue | undefined): string | null {
+  if (!isActive(value)) return null
+  if (filter.kind === 'text') return `${title}: ${(value as string).trim()}`
+  if (filter.kind === 'select') return `${title}: ${filter.options.find((o) => o.value === value)?.label ?? value}`
+  const { from, to } = value as Range
+  const show = filter.kind === 'dateRange' ? shortDay : (v: string) => v
+  if (from && to) return from === to ? `${title}: ${show(from)}` : `${title}: de ${show(from)} a ${show(to)}`
+  return from ? `${title}: a partir de ${show(from)}` : `${title}: até ${show(to!)}`
+}
+
+/** Atalhos de período: hoje, últimos 7 e 30 dias (dias no fuso do aparelho). */
+export function datePreset(days: number, now = new Date()): Range {
+  const to = localDay(now.toISOString())
+  const start = new Date(now)
+  start.setDate(start.getDate() - (days - 1))
+  return { from: localDay(start.toISOString()), to }
+}

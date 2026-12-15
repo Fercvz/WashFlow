@@ -165,3 +165,9 @@ export function weekdaysText(days: number[]): string {
   if (run && d.length >= 3) return `${short[0]} a ${short[short.length - 1]}`
   return `${short.slice(0, -1).join(', ')} e ${short[short.length - 1]}`
 }
+
+/** Busca por nome, telefone ou placa (Clientes e listas do clube). */
+export function matchesCustomer(c: Pick<ClubRow, 'name' | 'whatsapp' | 'vehicles'>, search: string): boolean {
+  const q = search.trim().toLowerCase()
+  return !q || [c.name, c.whatsapp, ...c.vehicles].some((t) => t.toLowerCase().includes(q))
+}

@@ -7,7 +7,8 @@ import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, PageLoader } from '@/shared/ui/primitives'
 import { useClubCustomers, useLoyalty, usePackagePlans, usePlans } from './api'
-import { applyClub, daysSince, debtOf, EMPTY_FILTER, inScope, packagesOf, subsOf, usageOf, type ClubFilter, type ClubRow, type ClubScope } from './club'
+import { applyClub, daysSince, matchesCustomer, debtOf, EMPTY_FILTER, inScope, packagesOf, subsOf, usageOf, type ClubFilter, type ClubRow, type ClubScope } from './club'
+import { SearchField } from '@/shared/ui/Filters'
 import { ClubIcon } from './ClubIcons'
 import { FilterBar, FilterSheet, type Names } from './FilterSheet'
 import { CLUB_MESSAGE_KEYS, SendMessagesSheet } from './SendMessagesSheet'
@@ -48,8 +49,9 @@ export function ClubPeoplePage() {
   const [filter, setFilter] = useState<ClubFilter>(EMPTY_FILTER)
   const [filtering, setFiltering] = useState(false)
   const [sending, setSending] = useState(false)
+  const [search, setSearch] = useState('')
   const all = useMemo(() => (customers.data ?? []).filter((r) => inScope(r, scope)), [customers.data, scope])
-  const rows = useMemo(() => applyClub(all, filter, scope), [all, filter, scope])
+  const rows = useMemo(() => applyClub(all.filter((r) => matchesCustomer(r, search)), filter, scope), [all, filter, scope, search])
   if (customers.isLoading) return <PageLoader />
   const title =
     scope.kind === 'loyalty'
@@ -81,7 +83,10 @@ export function ClubPeoplePage() {
         </button>}
       </div>
       <div className="mt-5">
-        <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names} />
+        <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names}>
+          <SearchField value={search} onChange={setSearch} placeholder="Nome, telefone ou placa" label="Buscar cliente" />
+        </FilterBar>
+        <p className="mt-2 text-muted">{rows.length === 1 ? '1 pessoa' : `${rows.length} pessoas`}</p>
       </div>
       <Card className="mt-3 divide-y divide-line">
         {rows.length === 0 && <EmptyState icon={<Users className="size-7" />} title={all.length ? 'Ninguém com esse filtro' : 'Ninguém aqui ainda'} />}

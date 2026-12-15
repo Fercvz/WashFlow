@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyFilters, applySort, matches, nextSort, type FilterColumn } from './tableFilters'
+import { applyFilters, applySort, datePreset, filterLabel, matches, nextSort, type FilterColumn } from './tableFilters'
 
 type Row = { name: string; plate: string; total: number; at: string | null; status: string }
 const rows: Row[] = [
@@ -51,5 +51,21 @@ describe('ordenação das tabelas', () => {
     expect(applySort(rows, cols, { key: 'total', dir: 'desc' }).map((r) => r.total)).toEqual([130, 70, 0])
     expect(applySort(rows, cols, { key: 'name', dir: 'asc' }).map((r) => r.name)).toEqual(['Ana Souza', 'Bruno Lima', 'José Álvares'])
     expect(applySort(rows, cols, { key: 'at', dir: 'desc' }).map((r) => r.name)).toEqual(['Ana Souza', 'José Álvares', 'Bruno Lima'])
+  })
+})
+
+describe('filterLabel e datePreset', () => {
+  it('escreve o filtro de um jeito curto', () => {
+    expect(filterLabel('Cliente', { kind: 'text' }, ' ana ')).toBe('Cliente: ana')
+    expect(filterLabel('Situação', { kind: 'select', options: [{ value: 'queued', label: 'Na fila' }] }, 'queued')).toBe('Situação: Na fila')
+    expect(filterLabel('Entrada', { kind: 'dateRange' }, { from: '2026-12-01', to: '2026-12-15' })).toBe('Entrada: de 01/12 a 15/12')
+    expect(filterLabel('Entrada', { kind: 'dateRange' }, { from: '2026-12-15', to: '2026-12-15' })).toBe('Entrada: 15/12')
+    expect(filterLabel('Valor', { kind: 'numberRange' }, { to: '50' })).toBe('Valor: até 50')
+    expect(filterLabel('Cliente', { kind: 'text' }, '')).toBeNull()
+  })
+  it('monta hoje e os últimos dias', () => {
+    const now = new Date(2026, 11, 15, 10)
+    expect(datePreset(1, now)).toEqual({ from: '2026-12-15', to: '2026-12-15' })
+    expect(datePreset(7, now)).toEqual({ from: '2026-12-09', to: '2026-12-15' })
   })
 })

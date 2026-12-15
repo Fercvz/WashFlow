@@ -11,6 +11,8 @@ export function Sheet({
   children,
   footer,
   wide,
+  subtitle,
+  icon,
 }: {
   open: boolean
   onClose: () => void
@@ -18,6 +20,10 @@ export function Sheet({
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
+  /** Linha menor embaixo do título. */
+  subtitle?: string
+  /** Ícone em destaque ao lado do título. */
+  icon?: ReactNode
 }) {
   useEffect(() => {
     if (!open) return
@@ -36,12 +42,31 @@ export function Sheet({
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
         )}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
-          <h2 className="text-xl font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Fechar" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
-            <X className="size-6" />
-          </button>
-        </div>
+        {icon ? (
+          <div className="rounded-t-3xl bg-slate-50 px-5 pt-2 pb-4 sm:px-6 sm:pt-5">
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 sm:hidden" aria-hidden="true" />
+            <div className="flex items-center gap-4">
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-100 text-brand-600">{icon}</span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-2xl leading-tight font-extrabold tracking-tight">{title}</h2>
+                {subtitle && <p className="text-base text-slate-500">{subtitle}</p>}
+              </div>
+              <button onClick={onClose} aria-label="Fechar" className="grid size-11 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-200/60">
+                <X className="size-7" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold">{title}</h2>
+              {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+            </div>
+            <button onClick={onClose} aria-label="Fechar" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
+              <X className="size-6" />
+            </button>
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="border-t border-line px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>

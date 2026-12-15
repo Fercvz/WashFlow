@@ -1253,7 +1253,8 @@ export interface paths {
         };
         /**
          * Staff Slots
-         * @description Horários livres para o atendente (sem a antecedência mínima do cliente).
+         * @description Horários livres para o atendente (sem a antecedência mínima do cliente). Sem serviço
+         *     escolhido usa a duração de um horário; o agendamento confere de novo com os serviços.
          */
         get: operations["staff_slots_api_appointments_slots_get"];
         put?: never;
@@ -7400,8 +7401,8 @@ export interface operations {
         parameters: {
             query: {
                 day: string;
-                vehicle_type_id: string;
-                service_ids: string[];
+                vehicle_type_id?: string | null;
+                service_ids?: string[];
             };
             header?: never;
             path?: never;

@@ -116,11 +116,12 @@ def pending(ctx: Ctx = Depends(op)) -> PendingOut:
 @router.get("/api/appointments/slots", response_model=SlotsOut)
 def staff_slots(
     day: date,
-    vehicle_type_id: uuid.UUID,
-    service_ids: list[uuid.UUID] = Query(min_length=1),
+    vehicle_type_id: uuid.UUID | None = None,
+    service_ids: list[uuid.UUID] = Query(default=[]),
     ctx: Ctx = Depends(op),
 ) -> SlotsOut:
-    """Horários livres para o atendente (sem a antecedência mínima do cliente)."""
+    """Horários livres para o atendente (sem a antecedência mínima do cliente). Sem serviço
+    escolhido usa a duração de um horário; o agendamento confere de novo com os serviços."""
     return service.available_slots(
         ctx.db, _tenant(ctx), day, vehicle_type_id, service_ids, online=False
     )

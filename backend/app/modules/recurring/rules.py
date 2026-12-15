@@ -228,3 +228,8 @@ def check_can_delete_plan(deleted_at: datetime | None, active_subscriptions: int
             "plan_in_use",
             f"{who}. Cancele na ficha do cliente ou use Pausar para parar de vender.",
         )
+
+
+def referral_value(enabled: bool, cents: int) -> int:
+    """Desconto da indicação em vigor: zero quando o dono desligou, mesmo com valor salvo."""
+    return cents if enabled and cents > 0 else 0

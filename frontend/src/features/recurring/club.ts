@@ -150,3 +150,18 @@ export function filterChips(f: ClubFilter, names: { plan: (id: string) => string
 }
 
 export const clearChip = (f: ClubFilter, key: keyof ClubFilter): ClubFilter => ({ ...f, [key]: EMPTY_FILTER[key] })
+
+const DAY_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+const DAY_LONG = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
+
+/** Dias da promoção em português curto: "Seg a sex", "Sábado", "Ter e qui", "Seg, qua e sex". 0 = segunda. */
+export function weekdaysText(days: number[]): string {
+  const d = [...new Set(days)].filter((x) => x >= 0 && x <= 6).sort((a, b) => a - b)
+  if (d.length === 0) return 'Nenhum dia'
+  if (d.length === 7) return 'Todos os dias'
+  const short = d.map((x, i) => (i === 0 ? DAY_SHORT[x] : DAY_SHORT[x]?.toLowerCase()) ?? '')
+  if (d.length === 1) return DAY_LONG[d[0] ?? 0] ?? ''
+  const run = d.every((x, i) => i === 0 || x === (d[i - 1] ?? 0) + 1)
+  if (run && d.length >= 3) return `${short[0]} a ${short[short.length - 1]}`
+  return `${short.slice(0, -1).join(', ')} e ${short[short.length - 1]}`
+}

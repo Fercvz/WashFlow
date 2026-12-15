@@ -146,6 +146,8 @@ class LoyaltySettingsIO(Schema):
     reward_service_id: uuid.UUID | None = None
     valid_days: int | None = Field(default=None, ge=30, le=1000)
     referral_discount_cents: int = Field(default=0, ge=0, le=100_000)
+    # Vazio (apps antigos): ligada quando há valor.
+    referral_enabled: bool | None = None
     counted_service_ids: list[uuid.UUID] = Field(default_factory=list)
 
 

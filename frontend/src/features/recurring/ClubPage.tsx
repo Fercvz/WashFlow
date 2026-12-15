@@ -1,7 +1,8 @@
 import clsx from 'clsx'
-import { CheckCircle2, ChevronRight, MessageCircle, Pause, Plus, Trash2, Users } from 'lucide-react'
+import { Award, CalendarDays, Car, Check, CheckCircle2, ChevronDown, ChevronRight, Gift, Info, MessageCircle, Minus, Pause, Plus, Ticket, Trash2, Users } from 'lucide-react'
 import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import type { S } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
 import { openWhatsApp, useCatalog } from '@/features/orders/api'
@@ -15,8 +16,10 @@ import { Collapsible } from '@/shared/ui/Collapsible'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
 import { CampaignsTab } from './CampaignsTab'
+import { weekdaysText } from './club'
 import { clubPeopleHref } from './ClubPeoplePage'
 import { Sheet } from '@/shared/ui/Sheet'
+import { Switch } from '@/shared/ui/Switch'
 import { useToast } from '@/shared/ui/Toast'
 import { CLUB_TABS } from '@/features/panel/nav'
 import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
@@ -278,6 +281,7 @@ function PackagesTab({ canEdit }: { canEdit: boolean }) {
 }
 
 type PlanStatus = 'active' | 'paused' | 'delete'
+type Loyalty = S['LoyaltySettingsIO']
 
 /** Caixa com título, como na edição: serviços, valores e status. */
 function Box({ title, children }: { title: string; children: ReactNode }) {
@@ -499,6 +503,7 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
   const toast = useToast()
   const [form, setForm] = useState(loyalty.data)
   const [referral, setReferral] = useState('')
+  const [resetting, setResetting] = useState(false)
   useEffect(() => {
     if (loyalty.data) {
       setForm(loyalty.data)
@@ -507,53 +512,258 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
   }, [loyalty.data])
   if (!form) return <PageLoader />
   const services = catalog.data?.services.filter((s) => s.active) ?? []
-  const save = () =>
+  const reset = () =>
     actions.saveLoyalty.mutate(
-      { ...form, referral_discount_cents: parseMoney(referral) ?? 0 },
+      { ...form, enabled: false, washes_required: 10, reward_service_id: null, counted_service_ids: [], referral_discount_cents: parseMoney(referral) ?? 0 },
+      { onSuccess: () => (toast.success('Fidelidade excluída.'), setResetting(false)), onError: (e) => toast.error(e.message) },
+    )
+  const save = () => {
+    if (part === 'referral' && form.referral_enabled && !parseMoney(referral)) return toast.error('Coloque o valor do cupom.')
+    actions.saveLoyalty.mutate(
+      { ...form, referral_enabled: form.referral_enabled ?? form.referral_discount_cents > 0, referral_discount_cents: parseMoney(referral) ?? 0 },
       { onSuccess: () => toast.success(part === 'loyalty' ? 'Fidelidade salva.' : 'Indicação salva.'), onError: (e) => toast.error(e.message) },
     )
+  }
   return (
     <div className="flex flex-col gap-5">
       {part === 'loyalty' && form.enabled && <LoyaltyMembers required={form.washes_required} />}
       {part === 'loyalty' && (
-      <Card className="flex flex-col gap-4 p-5">
-        <label className="flex items-center gap-3 text-lg font-semibold">
-          <input type="checkbox" disabled={!canEdit} className="size-6 accent-brand-600" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
-          Cartela de fidelidade ligada
-        </label>
-        <Field inline label="Lavagens pagas para ganhar uma grátis" type="number" min={2} disabled={!canEdit} value={form.washes_required} onChange={(e) => setForm({ ...form, washes_required: Number(e.target.value) })} />
-        <CheckList
-          title="Serviços que contam"
-          disabled={!canEdit}
-          items={services.map((s) => ({ id: s.id, label: s.name }))}
-          selected={form.counted_service_ids ?? []}
-          onToggle={(id) => {
-            const cur = form.counted_service_ids ?? []
-            setForm({ ...form, counted_service_ids: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] })
-          }}
-        />
-        <CheckList
-          single
-          title="Prêmio"
-          disabled={!canEdit}
-          items={services.map((s) => ({ id: s.id, label: s.name }))}
-          selected={form.reward_service_id ? [form.reward_service_id] : []}
-          onToggle={(id) => setForm({ ...form, reward_service_id: id })}
-        />
-        <p className="text-sm text-muted">Lavagens grátis e de assinatura não contam; as de pacote contam.</p>
-      </Card>
+        <LoyaltyForm form={form} setForm={setForm} services={services} canEdit={canEdit} />
       )}
       {part === 'referral' && (
-      <Card className="flex flex-col gap-3 p-5">
-        <Field label="Cupom de indicação (R$)" placeholder="Desligada" inputMode="decimal" disabled={!canEdit} value={referral} onChange={(e) => setReferral(e.target.value)} />
-      </Card>
+        <ReferralForm
+          enabled={form.referral_enabled ?? form.referral_discount_cents > 0}
+          onToggle={(referral_enabled) => setForm({ ...form, referral_enabled })}
+          value={referral}
+          onValue={setReferral}
+          canEdit={canEdit}
+        />
       )}
-      {canEdit && (
-        <Button size="lg" className="self-start" loading={actions.saveLoyalty.isPending} onClick={save}>
-          Salvar
-        </Button>
+      {canEdit && part === 'referral' && (
+        <BottomBar>
+          <Button size="lg" block loading={actions.saveLoyalty.isPending} onClick={save} icon={<Check className="size-5" strokeWidth={3} />}>
+            Salvar
+          </Button>
+        </BottomBar>
       )}
+      {canEdit && part === 'loyalty' && (
+        <BottomBar>
+          <Button size="lg" variant="danger" onClick={() => setResetting(true)} icon={<Trash2 className="size-5" />}>
+            Excluir
+          </Button>
+          <Button size="lg" loading={actions.saveLoyalty.isPending} onClick={save} icon={<Check className="size-5" strokeWidth={3} />}>
+            Salvar
+          </Button>
+        </BottomBar>
+      )}
+      <Sheet
+        open={resetting}
+        onClose={() => setResetting(false)}
+        title="Excluir a fidelidade?"
+        footer={
+          <Button size="lg" variant="danger" block loading={actions.saveLoyalty.isPending} onClick={reset} icon={<Trash2 className="size-5" />}>
+            Excluir fidelidade
+          </Button>
+        }
+      >
+        <p className="text-[15px] text-slate-700">
+          A cartela é desligada e a regra volta ao início. Os carimbos que os clientes já ganharam ficam guardados.
+        </p>
+      </Sheet>
     </div>
+  )
+}
+
+/** Cartela de fidelidade: liga/desliga, regra, prêmio e serviços que contam. */
+function LoyaltyForm({
+  form,
+  setForm,
+  services,
+  canEdit,
+}: {
+  form: Loyalty
+  setForm: (f: Loyalty) => void
+  services: { id: string; name: string }[]
+  canEdit: boolean
+}) {
+  const [open, setOpen] = useState(true)
+  const counted = form.counted_service_ids ?? []
+  const step = (d: number) => setForm({ ...form, washes_required: Math.min(50, Math.max(2, form.washes_required + d)) })
+  return (
+    <div className="flex flex-col gap-3">
+      <Card className="flex items-center gap-3 p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-rose-100 text-rose-700">
+          <Gift className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold sm:text-lg">Cartela de fidelidade</p>
+          <p className="text-sm text-muted">Recompense seus clientes com lavagens grátis.</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <Switch checked={form.enabled} disabled={!canEdit} onChange={(enabled) => setForm({ ...form, enabled })} label="Cartela de fidelidade" />
+          <span className={clsx('rounded-full px-2 py-0.5 text-xs font-bold', form.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>
+            {form.enabled ? 'Ativada' : 'Desativada'}
+          </span>
+        </div>
+      </Card>
+
+      <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+        <p className="w-full font-bold text-slate-700 sm:w-auto">Regra da fidelidade</p>
+        <div className="flex items-center gap-2">
+          <button type="button" disabled={!canEdit} onClick={() => step(-1)} aria-label="Menos uma lavagem" className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 active:bg-brand-100 disabled:opacity-50">
+            <Minus className="size-5" strokeWidth={2.5} />
+          </button>
+          <span className="tabular grid h-11 w-12 place-items-center rounded-xl bg-slate-50 text-2xl font-extrabold" aria-live="polite">
+            {form.washes_required}
+          </span>
+          <button type="button" disabled={!canEdit} onClick={() => step(1)} aria-label="Mais uma lavagem" className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 active:bg-brand-100 disabled:opacity-50">
+            <Plus className="size-5" strokeWidth={2.5} />
+          </button>
+        </div>
+        <p className="border-l border-line pl-3 text-sm leading-tight text-slate-600 sm:text-base">
+          lavagens pagas
+          <br />
+          dão <span className="font-extrabold text-brand-700">1 grátis</span>
+        </p>
+      </Card>
+
+      <Card className="flex items-start gap-3 p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+          <Award className="size-6" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div>
+            <p className="font-bold">Serviço que ganha</p>
+            <p className="text-sm text-muted">Ao completar a cartela, o cliente ganha este serviço.</p>
+          </div>
+          <label className="relative flex h-12 items-center rounded-xl bg-brand-50/60 ring-1 ring-brand-200 focus-within:ring-2 focus-within:ring-brand-500">
+            <Car className="pointer-events-none absolute left-3 size-5 text-brand-700" />
+            <select
+              aria-label="Serviço que ganha"
+              disabled={!canEdit}
+              value={form.reward_service_id ?? ''}
+              onChange={(e) => setForm({ ...form, reward_service_id: e.target.value || null })}
+              className="h-full w-full appearance-none bg-transparent pr-10 pl-11 font-semibold outline-none"
+            >
+              <option value="">Escolha o serviço</option>
+              {services.map((sv) => (
+                <option key={sv.id} value={sv.id}>
+                  {sv.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3 size-5 text-slate-500" />
+          </label>
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+            <Car className="size-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Serviços que contam</span>
+            <span className="block text-sm text-muted">
+              {open ? 'Escolha quais serviços ganham carimbo.' : counted.length === 1 ? '1 selecionado' : `${counted.length} selecionados`}
+            </span>
+          </span>
+          <ChevronDown className={clsx('size-5 shrink-0 text-slate-500 transition', open && 'rotate-180')} />
+        </button>
+        {open && (
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <div className="grid grid-cols-2 gap-2">
+              {services.map((sv) => {
+                const on = counted.includes(sv.id)
+                return (
+                  <button
+                    key={sv.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    disabled={!canEdit}
+                    onClick={() => setForm({ ...form, counted_service_ids: on ? counted.filter((x) => x !== sv.id) : [...counted, sv.id] })}
+                    className={clsx(
+                      'flex min-h-12 items-center gap-2 rounded-xl px-3 text-left text-[15px] leading-tight ring-1 transition active:scale-[0.98] disabled:opacity-60',
+                      on ? 'bg-brand-50 font-semibold ring-brand-200' : 'bg-white ring-line',
+                    )}
+                  >
+                    <span className={clsx('grid size-5 shrink-0 place-items-center rounded-md', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+                      {on && <Check className="size-3.5" strokeWidth={3.5} />}
+                    </span>
+                    <span className="min-w-0">{sv.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
+              <Info className="size-5 shrink-0" /> Lavagens grátis e de assinatura não contam; as de pacote contam.
+            </p>
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** Indicação: ligar e desligar fica separado do valor, para pausar sem perder o cupom. */
+function ReferralForm({
+  enabled,
+  onToggle,
+  value,
+  onValue,
+  canEdit,
+}: {
+  enabled: boolean
+  onToggle: (on: boolean) => void
+  value: string
+  onValue: (v: string) => void
+  canEdit: boolean
+}) {
+  return (
+    <Card className="divide-y divide-line">
+      <div className="flex items-center gap-3 p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+          <Users className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="leading-tight font-bold sm:text-lg">Programa de indicação</p>
+          <p className={clsx('text-sm font-semibold', enabled ? 'text-emerald-700' : 'text-muted')}>{enabled ? 'Ativado' : 'Desativado'}</p>
+        </div>
+        <Switch checked={enabled} disabled={!canEdit} onChange={onToggle} label="Programa de indicação" />
+      </div>
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-start gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+            <Ticket className="size-6" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">Valor do cupom</p>
+            <p className="text-sm text-muted">Quem indica e quem foi indicado ganham este desconto na próxima lavagem.</p>
+          </div>
+        </div>
+        <label className="flex h-14 items-center gap-2 rounded-xl px-4 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500">
+          <span className="text-lg font-bold text-slate-500">R$</span>
+          <input
+            aria-label="Valor do cupom"
+            inputMode="decimal"
+            placeholder="0,00"
+            disabled={!canEdit}
+            value={value}
+            onChange={(e) => onValue(e.target.value)}
+            className="tabular h-full min-w-0 flex-1 bg-transparent text-xl font-bold outline-none"
+          />
+        </label>
+        {!enabled && value && <p className="text-sm text-muted">Desligado: o valor fica guardado para quando você ligar de novo.</p>}
+        <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
+          <Info className="mt-0.5 size-5 shrink-0" />
+          <span>
+            Cada cliente ganha um código próprio, que aparece no link dele para mandar aos amigos. O amigo fala o código na primeira visita e o
+            atendente digita na entrada do carro.
+          </span>
+        </p>
+      </div>
+    </Card>
   )
 }
 
@@ -577,24 +787,45 @@ function PromotionsTab({ canEdit }: { canEdit: boolean }) {
           <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Nova promoção</Button>
         </BottomBar>
       )}
-      <SectionTitle>
-        Descontos por dia e horário
-      </SectionTitle>
-      <Card className="divide-y divide-line">
-        {promos.data?.length === 0 && <p className="p-5 text-muted">Nenhuma promoção. Ex.: 15% de terça a quinta, das 8h às 11h.</p>}
+      <SectionTitle>Descontos por dia e horário</SectionTitle>
+      <div className="flex flex-col gap-3">
+        {promos.data?.length === 0 && (
+          <Card>
+            <p className="p-5 text-muted">Nenhuma promoção. Ex.: 15% de terça a quinta, das 8h às 11h.</p>
+          </Card>
+        )}
         {promos.data?.map((p) => (
-          <button key={p.id} disabled={!canEdit} onClick={() => setEditing(p)} className={clsx('flex w-full flex-wrap items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50', !p.active && 'opacity-50')}>
-            <span className="font-semibold">{p.name}</span>
-            <Badge tone="brand">{p.percent}%</Badge>
-            <span className="text-sm text-muted">
-              {p.weekdays.map((d) => WEEKDAYS[d]?.slice(0, 3)).join(', ')} · {p.starts.slice(0, 5)} às {p.ends.slice(0, 5)}
-            </span>
-            <span className="w-full text-sm font-semibold text-brand-700">
-              {audienceText(p.gender, p.vehicle_type_ids, typeName) || 'Para todos'}
-            </span>
-          </button>
+          <Card key={p.id}>
+            <button
+              disabled={!canEdit}
+              onClick={() => setEditing(p)}
+              className="flex w-full items-center gap-3 p-3 text-left active:bg-slate-50 disabled:cursor-default"
+            >
+              <span className={clsx('grid size-16 shrink-0 place-content-center rounded-2xl text-center min-[380px]:size-[4.5rem]', p.active ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-500')}>
+                <span className="tabular text-xl leading-none font-extrabold min-[380px]:text-2xl">{p.percent}%</span>
+                <span className="mt-1 text-xs font-bold tracking-wide">OFF</span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 font-bold leading-tight">{p.name}</span>
+                  {!p.active && <Badge tone="receivable">Pausada</Badge>}
+                </span>
+                <span className="flex items-start gap-1.5 text-sm text-slate-600">
+                  <CalendarDays className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                  <span className="min-w-0">
+                    {weekdaysText(p.weekdays)} · <span className="whitespace-nowrap">{p.starts.slice(0, 5)} às {p.ends.slice(0, 5)}</span>
+                  </span>
+                </span>
+                <span className="flex items-start gap-1.5 text-sm text-slate-600">
+                  <Users className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                  <span className="min-w-0">{audienceText(p.gender, p.vehicle_type_ids, typeName) || 'Para todos'}</span>
+                </span>
+              </span>
+              {canEdit && <ChevronRight className="size-5 shrink-0 text-slate-400" />}
+            </button>
+          </Card>
         ))}
-      </Card>
+      </div>
       {editing && <PromotionSheet promo={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
   )

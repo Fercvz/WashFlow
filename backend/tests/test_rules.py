@@ -641,3 +641,11 @@ def test_plan_can_be_deleted_only_when_nobody_pays_for_it() -> None:
     assert "3 clientes ainda assinam" in many.value.message
     with pytest.raises(DomainError):
         check_can_delete_plan(datetime.now(UTC), 0)
+
+
+def test_referral_only_counts_when_switched_on_and_has_value() -> None:
+    from app.modules.recurring.rules import referral_value
+
+    assert referral_value(True, 1000) == 1000
+    assert referral_value(False, 1000) == 0  # desligada guarda o valor, mas não vale
+    assert referral_value(True, 0) == 0

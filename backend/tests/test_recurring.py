@@ -364,6 +364,29 @@ def test_referral_gives_discount_to_both_on_next_wash(shop: Shop) -> None:
     assert tablet.post("/api/orders", json=bad).status_code == 400
 
 
+def test_referral_switch_off_keeps_coupon_value(shop: Shop) -> None:
+    owner, tablet = login(shop.owner_email), login(shop.tablet_email)
+    _loyalty(owner, shop, enabled=False, referral_discount_cents=1500, referral_enabled=False)
+    settings = owner.get("/api/loyalty/settings").json()
+    assert settings["referral_enabled"] is False and settings["referral_discount_cents"] == 1500
+    ana = _order(tablet, shop)
+    _pay(tablet, ana)
+    benefits = tablet.get(f"/api/customers/{ana['customer_id']}/benefits").json()
+    assert benefits["referral_code"] is None
+    # Religar volta a valer com o mesmo valor.
+    _loyalty(owner, shop, enabled=False, referral_discount_cents=1500, referral_enabled=True)
+    code = tablet.get(f"/api/customers/{ana['customer_id']}/benefits").json()["referral_code"]
+    assert code
+    # Desligada de novo: código informado na entrada é recusado.
+    _loyalty(owner, shop, enabled=False, referral_discount_cents=1500, referral_enabled=False)
+    other = {**CUSTOMER, "cpf": _cpf(555666777), "email": "d@x.com"}
+    res = tablet.post(
+        "/api/orders",
+        json=new_order_payload(shop, plate="ABC9D88", customer=other, referral_code=code),
+    )
+    assert res.status_code == 400 and res.json()["error"]["code"] == "referral_off"
+
+
 # ---- 4.5 Promoções ---------------------------------------------------------------------
 
 

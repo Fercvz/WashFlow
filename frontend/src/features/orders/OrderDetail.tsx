@@ -195,8 +195,8 @@ export function OrderDetail({ backTo }: { backTo: string }) {
         <button onClick={() => navigate(backTo)} aria-label="Voltar" className="-ml-2 grid size-12 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100">
           <ArrowLeft className="size-6" />
         </button>
-        <h1 className="tabular min-w-0 flex-1 truncate text-2xl font-extrabold sm:text-3xl">OS #{String(o.number).padStart(3, '0')}</h1>
-        <StatusBadge order={o} size="lg" />
+        <h1 className="tabular flex-1 text-2xl font-extrabold whitespace-nowrap sm:text-3xl">OS #{String(o.number).padStart(3, '0')}</h1>
+        <StatusBadge order={o} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr] lg:gap-6 [&>*]:min-w-0">

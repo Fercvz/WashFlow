@@ -99,7 +99,7 @@ export function StepServices({
             aria-expanded={isOpen}
             className="flex min-h-14 w-full items-center gap-2 rounded-xl px-2.5 text-left"
           >
-            <span className="flex-1 text-[15px] font-bold tracking-wide text-slate-700 uppercase">
+            <span className="flex-1 text-[15px] font-bold tracking-wide text-slate-500 uppercase">
               {cat}
               {isSingleChoice(cat) && <span className="ml-2 text-sm font-semibold tracking-normal normal-case text-slate-400">· escolha uma</span>}
             </span>
@@ -155,7 +155,7 @@ export function StepServices({
 
       {catalog.products.some((p) => p.active) && (
         <section>
-          <h3 className="mb-2 text-sm font-bold tracking-wide text-slate-500 uppercase">Produtos do balcão</h3>
+          <h3 className="mb-2 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Produtos do balcão</h3>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {catalog.products
               .filter((p) => p.active)

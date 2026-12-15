@@ -569,4 +569,4 @@ def test_delete_order_never_crosses_tenants(shop: Shop, other_shop: Shop) -> Non
     res = other_owner.post(f"/api/orders/{order['id']}/delete", json={"version": order["version"]})
     assert res.status_code == 404
     mine = login(shop.owner_email).get(f"/api/orders/{order['id']}").json()
-    assert mine["deleted_at"] is None and mine["status"] == "in_progress"
+    assert mine["deleted_at"] is None and mine["status"] == "queued"

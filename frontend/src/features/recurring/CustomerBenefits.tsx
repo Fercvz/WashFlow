@@ -12,6 +12,7 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { ClubIcon } from './ClubIcons'
 import { MONEY_METHODS, useBenefits, useClubMessages, usePackagePlans, usePlans, useRecurringActions, type MoneyMethod, type ReadyMessage, type Subscription } from './api'
+import { Pill } from '@/shared/ui/ChoicePills'
 
 const STATE = { ok: ['Em dia', 'ready'], overdue: ['Atrasada', 'receivable'], cancelled: ['Cancelada', 'neutral'] } as const
 
@@ -120,11 +121,11 @@ function WhatsAppMark() {
 }
 
 const SELL_TONES = {
-  subscription: 'bg-violet-100 text-violet-800 ring-violet-200 hover:bg-violet-200/70',
-  package: 'bg-cyan-100 text-cyan-900 ring-cyan-200 hover:bg-cyan-200/70',
+  subscription: 'text-violet-600',
+  package: 'text-cyan-600',
 } as const
 
-/** Vender: cada botão na cor do seu ícone (roxo assinatura, ciano pacote). */
+/** Vender: botão branco como os demais secundários; só o ícone leva a cor (roxo assinatura, ciano pacote). */
 function SellButton({ kind, onClick, disabled, children }: { kind: keyof typeof SELL_TONES; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   const Icon = kind === 'subscription' ? Repeat : Package
   return (
@@ -133,11 +134,10 @@ function SellButton({ kind, onClick, disabled, children }: { kind: keyof typeof 
       onClick={onClick}
       disabled={disabled}
       className={clsx(
-        'flex h-14 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1 text-[15px] font-bold whitespace-nowrap max-[380px]:text-sm ring-1 transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 sm:text-base',
-        SELL_TONES[kind],
+        'flex h-14 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-white px-1 text-[15px] font-bold whitespace-nowrap text-ink ring-1 ring-line transition hover:bg-slate-50 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 max-[380px]:text-sm sm:text-base',
       )}
     >
-      <Icon className="size-5 shrink-0" strokeWidth={2.5} />
+      <Icon className={clsx('size-5 shrink-0', SELL_TONES[kind])} strokeWidth={2.5} />
       <span className="min-w-0">{children}</span>
     </button>
   )
@@ -293,16 +293,9 @@ function MethodPicker({ value, onChange, withLater }: { value: MoneyMethod | 'la
   return (
     <div className="grid grid-cols-2 gap-2">
       {options.map((m) => (
-        <button
-          key={m.key}
-          type="button"
-          role="radio"
-          aria-checked={value === m.key}
-          onClick={() => onChange(m.key)}
-          className={clsx('h-14 rounded-xl font-semibold', value === m.key ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line', m.key === 'later' && 'col-span-2')}
-        >
+        <Pill key={m.key} on={value === m.key} onClick={() => onChange(m.key)} className={m.key === 'later' ? 'col-span-2' : undefined}>
           {m.label}
-        </button>
+        </Pill>
       ))}
     </div>
   )
@@ -361,7 +354,7 @@ function SellPackageSheet({ customerId, vehicles, onClose }: { customerId: strin
       onClose={onClose}
       title="Vender pacote"
       footer={
-        <Button block size="lg" disabled={!chosen} loading={actions.sellPackage.isPending} onClick={sell}>
+        <Button icon={<Check className="size-5" />} block size="lg" disabled={!chosen} loading={actions.sellPackage.isPending} onClick={sell}>
           {chosen ? `Receber ${money(chosen.price_cents)} e vender` : 'Escolha o pacote'}
         </Button>
       }
@@ -428,7 +421,7 @@ function SubscribeSheet({ vehicles, onClose }: { vehicles: Vehicle[]; onClose: (
       onClose={onClose}
       title="Vender assinatura"
       footer={
-        <Button block size="lg" disabled={!chosen || !vehicleId} loading={actions.subscribe.isPending} onClick={save}>
+        <Button icon={<Check className="size-5" />} block size="lg" disabled={!chosen || !vehicleId} loading={actions.subscribe.isPending} onClick={save}>
           {!chosen ? 'Escolha o plano' : method === 'later' ? 'Vender assinatura' : `Receber ${money(priceOf(chosen))} e vender`}
         </Button>
       }
@@ -496,7 +489,7 @@ function ReceiveSheet({ sub, chargeId, amount, onClose }: { sub: Subscription; c
       onClose={onClose}
       title={`Receber mensalidade · ${sub.plan_name}`}
       footer={
-        <Button block size="lg" variant="success" loading={actions.payCharge.isPending} onClick={pay}>
+        <Button icon={<Check className="size-5" />} block size="lg" variant="success" loading={actions.payCharge.isPending} onClick={pay}>
           Recebi {money(amount)}
         </Button>
       }

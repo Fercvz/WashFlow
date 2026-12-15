@@ -1,13 +1,15 @@
-import { ArrowLeft, ChevronRight, MessageCircle, Users } from 'lucide-react'
+import { ChevronRight, MessageCircle, Users, Wallet } from 'lucide-react'
+import { PageTitle, Stat } from '@/shared/ui/Layout'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { dateBR, money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Badge, Card, EmptyState, PageLoader } from '@/shared/ui/primitives'
 import { useClubCustomers, useLoyalty, usePackagePlans, usePlans } from './api'
-import { applyClub, daysSince, debtOf, EMPTY_FILTER, inScope, packagesOf, subsOf, usageOf, type ClubFilter, type ClubRow, type ClubScope } from './club'
+import { applyClub, daysSince, matchesCustomer, debtOf, EMPTY_FILTER, inScope, packagesOf, subsOf, usageOf, type ClubFilter, type ClubRow, type ClubScope } from './club'
+import { SearchField } from '@/shared/ui/Filters'
 import { ClubIcon } from './ClubIcons'
 import { FilterBar, FilterSheet, type Names } from './FilterSheet'
 import { CLUB_MESSAGE_KEYS, SendMessagesSheet } from './SendMessagesSheet'
@@ -38,7 +40,6 @@ export const awayText = (iso: string | null | undefined) => {
  *  deve e mandar cobrança ou lembrete. */
 export function ClubPeoplePage() {
   const { kind = '', id = '' } = useParams()
-  const navigate = useNavigate()
   const scopeKind = KINDS[kind as keyof typeof KINDS]
   const scope = useMemo<ClubScope>(() => (scopeKind === 'loyalty' ? { kind: 'loyalty' } : { kind: scopeKind ?? 'subscription', id }), [scopeKind, id])
   const customers = useClubCustomers()
@@ -48,8 +49,9 @@ export function ClubPeoplePage() {
   const [filter, setFilter] = useState<ClubFilter>(EMPTY_FILTER)
   const [filtering, setFiltering] = useState(false)
   const [sending, setSending] = useState(false)
+  const [search, setSearch] = useState('')
   const all = useMemo(() => (customers.data ?? []).filter((r) => inScope(r, scope)), [customers.data, scope])
-  const rows = useMemo(() => applyClub(all, filter, scope), [all, filter, scope])
+  const rows = useMemo(() => applyClub(all.filter((r) => matchesCustomer(r, search)), filter, scope), [all, filter, scope, search])
   if (customers.isLoading) return <PageLoader />
   const title =
     scope.kind === 'loyalty'
@@ -61,27 +63,25 @@ export function ClubPeoplePage() {
   const owner = isOwner(me)
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-8 lg:py-8">
-      <button onClick={() => navigate(back)} className="mb-3 flex h-11 items-center gap-2 font-semibold text-slate-500">
-        <ArrowLeft className="size-5" /> Clube
-      </button>
-      <div className="flex items-center gap-3">
-        <ClubIcon kind={scopeKind ?? 'subscription'} className="size-10" />
-        <h1 className="min-w-0 truncate text-2xl font-extrabold tracking-tight">{title}</h1>
-      </div>
-      <div className={owner ? 'mt-4 grid grid-cols-2 gap-3' : 'mt-4 grid gap-3'}>
-        <Card className="p-4">
-          <p className="text-sm text-muted">Pessoas</p>
-          <p className="tabular text-2xl font-extrabold">{all.length}</p>
-        </Card>
-        {owner && <button type="button" onClick={() => setFilter({ ...filter, debt: 'yes', sort: 'debt' })} className="text-left">
-          <Card className={owing ? 'p-4 ring-2 ring-orange-200' : 'p-4'}>
-            <p className="text-sm text-muted">{debtors.length === 1 ? '1 devendo' : `${debtors.length} devendo`}</p>
-            <p className={owing ? 'tabular text-2xl font-extrabold text-orange-700' : 'tabular text-2xl font-extrabold'}>{money(owing)}</p>
-          </Card>
-        </button>}
+      <PageTitle back={back} title={<span className="flex items-center gap-2.5"><ClubIcon kind={scopeKind ?? 'subscription'} className="size-9" />{title}</span>} />
+      <div className={owner ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
+        <Stat icon={Users} label="Pessoas" value={String(all.length)} />
+        {owner && (
+          <Stat
+            icon={Wallet}
+            tone="neutral"
+            label={debtors.length === 1 ? '1 devendo' : `${debtors.length} devendo`}
+            value={money(owing)}
+            warn={owing > 0}
+            onClick={() => setFilter({ ...filter, debt: 'yes', sort: 'debt' })}
+          />
+        )}
       </div>
       <div className="mt-5">
-        <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names} />
+        <FilterBar value={filter} onChange={setFilter} onOpen={() => setFiltering(true)} shown={rows.length} total={all.length} names={names}>
+          <SearchField value={search} onChange={setSearch} placeholder="Nome, telefone ou placa" label="Buscar cliente" />
+        </FilterBar>
+        <p className="mt-2 text-muted">{rows.length === 1 ? '1 pessoa' : `${rows.length} pessoas`}</p>
       </div>
       <Card className="mt-3 divide-y divide-line">
         {rows.length === 0 && <EmptyState icon={<Users className="size-7" />} title={all.length ? 'Ninguém com esse filtro' : 'Ninguém aqui ainda'} />}

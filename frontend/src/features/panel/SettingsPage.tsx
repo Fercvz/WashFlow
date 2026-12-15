@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Plus, RotateCcw } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { CarFront, Check, ChevronDown, MessageCircle, Plus, RotateCcw, ShoppingBag, UserRound } from 'lucide-react'
+import { IconTile, List, ListRow } from '@/shared/ui/Layout'
+import { useState } from 'react'
 import { api, unwrap, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { keys, useCatalog, useEmployees } from '@/features/orders/api'
@@ -10,12 +11,13 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, Field, PageLoader } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { MessageEditor } from '@/shared/ui/MessageEditor'
-import { Collapsible } from '@/shared/ui/Collapsible'
 import { useToast } from '@/shared/ui/Toast'
 import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { DeleteButton } from '@/shared/ui/DeleteButton'
+import { ChoicePills } from '@/shared/ui/ChoicePills'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 function useSave<T>(fn: (v: T) => Promise<unknown>, invalidate: unknown[], done?: () => void) {
   const qc = useQueryClient()
@@ -44,14 +46,6 @@ function useRemove(fn: () => Promise<unknown>, invalidate: unknown[], done: () =
     },
     onError: (e) => toast.error(e.message),
   })
-}
-
-function Row({ children, onClick, muted }: { children: ReactNode; onClick?: () => void; muted?: boolean }) {
-  return (
-    <button onClick={onClick} className={clsx('flex w-full flex-wrap items-center gap-4 px-5 py-4 text-left hover:bg-slate-50', muted && 'opacity-55')}>
-      {children}
-    </button>
-  )
 }
 
 export function SettingsPage() {
@@ -153,24 +147,24 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           {service && <DeleteButton onConfirm={() => remove.mutate()} loading={remove.isPending} />}
-          <Button size="lg" className="flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
+          <Button icon={<Check className="size-5" />} size="lg" className="w-full sm:flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
             Salvar
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Nome" big className="[&>span:first-child]:text-base" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Field label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Categoria" className="[&>span:first-child]:text-base" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
-          <Field label="Tempo (min)" className="[&>span:first-child]:text-base" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
+          <Field label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+          <Field label="Tempo (min)" type="number" value={form.estimated_minutes} onChange={(e) => setForm({ ...form, estimated_minutes: Number(e.target.value) })} />
         </div>
         <div>
-          <p className="mb-2 text-base font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
+          <p className="mb-1.5 text-sm font-semibold text-slate-700">Preço por tipo de veículo (R$)</p>
           <div className="flex flex-col divide-y divide-line rounded-xl ring-1 ring-line">
             {types.map((t) => (
               <label key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="text-sm text-slate-600">{t.name}</span>
+                <span className="text-[15px] font-medium">{t.name}</span>
                 <input
                   inputMode="decimal"
                   placeholder="não oferecido"
@@ -183,10 +177,7 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
             ))}
           </div>
         </div>
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
-          Serviço ativo (aparece na entrada)
-        </label>
+        <SwitchRow label="Serviço ativo" hint="Aparece na entrada do carro" checked={form.active} onChange={(active) => setForm({ ...form, active })} />
         {service && <p className="text-sm text-muted">Desative para tirar da entrada por um tempo. Exclua se não for mais usar: as lavagens antigas continuam com o nome.</p>}
       </div>
     </Sheet>
@@ -204,15 +195,20 @@ function ProductsTab() {
       <BottomBar>
         <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo produto</Button>
       </BottomBar>
-      <Card className="divide-y divide-line">
+      <List>
         {catalog.data.products.length === 0 && <p className="p-5 text-muted">Nenhum produto. Cadastre itens vendidos no balcão, como aromatizante.</p>}
         {catalog.data.products.map((p) => (
-          <Row key={p.id} onClick={() => setEditing(p)} muted={!p.active}>
-            <span className="flex-1 font-bold">{p.name}</span>
-            <span className="tabular font-semibold">{money(p.price_cents)}</span>
-          </Row>
+          <ListRow
+            key={p.id}
+            onClick={() => setEditing(p)}
+            muted={!p.active}
+            leading={<IconTile icon={ShoppingBag} size="sm" />}
+            title={p.name}
+            subtitle={p.active ? 'Vendido no balcão' : 'Inativo'}
+            trailing={<span className="tabular font-bold">{money(p.price_cents)}</span>}
+          />
         ))}
-      </Card>
+      </List>
       {editing && <SimpleSheet
         title={editing === 'new' ? 'Novo produto' : 'Editar produto'}
         initial={{ name: editing === 'new' ? '' : editing.name, price: editing === 'new' ? '' : centsToInput(editing.price_cents), active: editing === 'new' ? true : editing.active }}
@@ -242,10 +238,14 @@ function TypesTab() {
       </BottomBar>
       <Card className="divide-y divide-line">
         {catalog.data.vehicle_types.map((t) => (
-          <Row key={t.id} onClick={() => setEditing(t)} muted={!t.active}>
-            <span className="flex-1 font-bold">{t.name}</span>
-            {!t.active && <Badge>inativo</Badge>}
-          </Row>
+          <ListRow
+            key={t.id}
+            onClick={() => setEditing(t)}
+            muted={!t.active}
+            leading={<IconTile icon={CarFront} size="sm" />}
+            title={t.name}
+            trailing={!t.active && <Badge>Inativo</Badge>}
+          />
         ))}
       </Card>
       {editing && <SimpleSheet
@@ -275,11 +275,14 @@ function EmployeesTab() {
       </BottomBar>
       <Card className="divide-y divide-line">
         {employees.data?.map((e) => (
-          <Row key={e.id} onClick={() => setEditing(e)} muted={!e.active}>
-            <span className="grid size-10 place-items-center rounded-full bg-brand-50 font-bold text-brand-700">{e.name.slice(0, 1)}</span>
-            <span className="flex-1 font-bold">{e.name}</span>
-            <Badge tone={e.active ? 'ready' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>
-          </Row>
+          <ListRow
+            key={e.id}
+            onClick={() => setEditing(e)}
+            muted={!e.active}
+            leading={<IconTile icon={UserRound} size="sm" />}
+            title={e.name}
+            trailing={<Badge tone={e.active ? 'done' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>}
+          />
         ))}
       </Card>
       {editing && <SimpleSheet
@@ -322,7 +325,7 @@ function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, rem
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           {remove && <DeleteButton onConfirm={() => del.mutate()} loading={del.isPending} />}
-          <Button size="lg" className="flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
+          <Button icon={<Check className="size-5" />} size="lg" className="w-full sm:flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
             Salvar
           </Button>
         </div>
@@ -331,10 +334,7 @@ function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, rem
       <div className="flex flex-col gap-4">
         <Field label="Nome" autoFocus value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
         {withPrice && <Field label="Preço (R$)" inputMode="decimal" value={v.price} onChange={(e) => setV({ ...v, price: e.target.value })} />}
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />
-          Ativo
-        </label>
+        <SwitchRow label="Ativo" checked={v.active} onChange={(active) => setV({ ...v, active })} />
       </div>
     </Sheet>
   )
@@ -346,28 +346,45 @@ function MessagesTab() {
   const templates = useQuery({ queryKey: ['templates'], queryFn: () => unwrap(api.GET('/api/message-templates')) })
   const { data: me } = useMe()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [open, setOpen] = useState<string | null>(null)
   const save = useSave(
     ({ key, body }: { key: string; body: string }) => unwrap(api.PUT('/api/message-templates/{key}', { params: { path: { key } }, body: { body } })),
     ['templates'],
   )
   if (!templates.data) return <PageLoader />
+  // Lista em cartão, como as outras telas: toca na mensagem para abrir o texto.
   return (
-    <div className="flex flex-col gap-4">
+    <Card className="divide-y divide-line">
       {templates.data.map((t) => {
         const body = drafts[t.key] ?? t.body
+        const isOpen = open === t.key
         return (
-          <Collapsible key={t.key} id={`mensagem.${t.key}`} title={t.label} defaultOpen={false}>
-            <Card className="p-4 sm:p-6">
-              <MessageEditor value={body} onChange={(v) => setDrafts({ ...drafts, [t.key]: v })} fields={t.fields} shopName={me?.tenant.name} />
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
-                <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending}>Salvar</Button>
+          <div key={t.key}>
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : t.key)}
+              aria-expanded={isOpen}
+              className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                <MessageCircle className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1 font-bold">{t.label}</span>
+              <ChevronDown className={clsx('size-5 shrink-0 text-slate-400 transition', isOpen && 'rotate-180')} />
+            </button>
+            {isOpen && (
+              <div className="px-4 pb-4 sm:px-5">
+                <MessageEditor value={body} onChange={(v) => setDrafts({ ...drafts, [t.key]: v })} fields={t.fields} shopName={me?.tenant.name} />
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <Button variant="ghost" onClick={() => setDrafts({ ...drafts, [t.key]: t.default_body })} icon={<RotateCcw className="size-4" />}>Texto original</Button>
+                  <Button onClick={() => save.mutate({ key: t.key, body })} loading={save.isPending} icon={<Check className="size-5" />}>Salvar</Button>
+                </div>
               </div>
-            </Card>
-          </Collapsible>
+            )}
+          </div>
         )
       })}
-    </div>
+    </Card>
   )
 }
 
@@ -392,7 +409,13 @@ function ShopForm({ initial }: { initial: Establishment }) {
     ['establishment'],
   )
   return (
-    <Card className="flex max-w-2xl flex-col gap-4 p-6">
+    <Card className="flex max-w-2xl flex-col gap-4 p-4 pb-6 sm:p-6">
+      {/* Salvar no rodapé, como nas outras telas de ajuste. */}
+      <BottomBar>
+        <Button size="lg" onClick={() => save.mutate(undefined)} loading={save.isPending} icon={<Check className="size-6" />}>
+          Salvar
+        </Button>
+      </BottomBar>
       <Field label="Nome do lava-rápido" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="WhatsApp do lava-rápido" value={v.whatsapp} onChange={(e) => setV({ ...v, whatsapp: e.target.value })} />
@@ -413,16 +436,12 @@ function ShopForm({ initial }: { initial: Establishment }) {
         value={v.instagram}
         onChange={(e) => setV({ ...v, instagram: e.target.value })}
       />
-      <label className="flex min-h-12 items-center gap-3 font-medium">
-        <input
-          type="checkbox"
-          className="size-6 accent-brand-600"
-          checked={v.send_welcome_email}
-          onChange={(e) => setV({ ...v, send_welcome_email: e.target.checked })}
-        />
-        Enviar e-mail de boas-vindas com o link pessoal para cada cliente novo
-      </label>
-      <Button onClick={() => save.mutate(undefined)} loading={save.isPending} className="self-start">Salvar</Button>
+      <SwitchRow
+        label="E-mail de boas-vindas"
+        hint="Envia o link pessoal para cada cliente novo"
+        checked={v.send_welcome_email}
+        onChange={(send_welcome_email) => setV({ ...v, send_welcome_email })}
+      />
     </Card>
   )
 }
@@ -474,7 +493,7 @@ function PasswordSheet({ user, onClose }: { user: User; onClose: () => void }) {
     },
   )
   return (
-    <Sheet open onClose={onClose} title={`Nova senha · ${user.name}`} footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={password.length < 8}>Salvar senha</Button>}>
+    <Sheet open onClose={onClose} title={`Nova senha · ${user.name}`} footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={password.length < 8}>Salvar senha</Button>}>
       <Field label="Nova senha (mínimo 8 caracteres)" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
     </Sheet>
   )
@@ -484,15 +503,19 @@ function NewUserSheet({ onClose }: { onClose: () => void }) {
   const [v, setV] = useState({ name: '', email: '', password: '', role: 'tablet' as 'tablet' | 'attendant' | 'owner' })
   const save = useSave(() => unwrap(api.POST('/api/users', { body: v })), ['users'], onClose)
   return (
-    <Sheet open onClose={onClose} title="Novo login" footer={<Button size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={v.password.length < 8}>Criar login</Button>}>
+    <Sheet open onClose={onClose} title="Novo login" footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={v.password.length < 8}>Criar login</Button>}>
       <div className="flex flex-col gap-4">
-        <div className="flex gap-2">
-          {(['tablet', 'attendant', 'owner'] as const).map((r) => (
-            <button key={r} onClick={() => setV({ ...v, role: r })} className={clsx('h-11 flex-1 rounded-xl font-semibold', v.role === r ? 'bg-brand-600 text-white' : 'bg-slate-100')}>
-              {{ tablet: 'Tablet', attendant: 'Atendente', owner: 'Dono' }[r]}
-            </button>
-          ))}
-        </div>
+        <ChoicePills
+          row
+          label="Perfil"
+          options={[
+            { value: 'tablet', label: 'Tablet' },
+            { value: 'attendant', label: 'Atendente' },
+            { value: 'owner', label: 'Dono' },
+          ]}
+          value={v.role}
+          onChange={(role) => setV({ ...v, role })}
+        />
         <Field label="Nome" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
         <Field label="E-mail de login" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
         <Field label="Senha (mínimo 8 caracteres)" type="password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} />

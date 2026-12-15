@@ -55,7 +55,11 @@ def _numbers(db: Session, p: rules.Period, tz: ZoneInfo, visits: Visits, now: da
     orders = repo.orders_between(db, start, end)
     people = {o.customer_id for o in orders}
     new = sum(1 for c in people if visits[c] and visits[c][0] >= start)
-    minutes = [(o.ready_at - o.created_at).total_seconds() / 60 for o in orders if o.ready_at]
+    minutes = [
+        (o.ready_at - (o.started_at or o.created_at)).total_seconds() / 60
+        for o in orders
+        if o.ready_at
+    ]
     extras_count, extras_cents = repo.approved_extras(db, start, end)
     appts = repo.appointments_by_status(db, start, end)
     zero = repo.zero_payments(db, start, end)

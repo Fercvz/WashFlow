@@ -19,7 +19,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
       <div className="flex flex-col gap-6">
         <section>
-          <h3 className="mb-2 text-lg font-bold">Fotos do carro</h3>
+          <h3 className="mb-2 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Fotos do carro</h3>
           <div className="grid grid-cols-2 gap-2">
             <CaptureButton
               label={draft.photos.some((p) => !p.isVideo) ? 'Mais fotos' : 'Fotos'}
@@ -58,7 +58,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
         </section>
 
         <section>
-          <h3 className="mb-2 text-lg font-bold">Pertences deixados no carro</h3>
+          <h3 className="mb-2 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Pertences deixados no carro</h3>
           {/* Grade de 3 colunas: os 6 itens cabem em duas linhas. */}
           <div className="grid grid-cols-3 gap-1.5">
             {BELONGINGS.map((b) => {
@@ -83,7 +83,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
 
         <section>
           <label className="flex flex-col gap-1.5">
-            <span className="text-lg font-bold">Observações</span>
+            <span className="text-[15px] font-bold tracking-wide text-slate-500 uppercase">Observações</span>
             <textarea
               value={draft.notes}
               onChange={(e) => set((d) => ({ ...d, notes: e.target.value }))}
@@ -96,7 +96,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
       </div>
 
       <section className="flex flex-col rounded-3xl bg-white p-4 shadow-card sm:p-5">
-        <h3 className="text-lg font-bold">Danos que o carro já tem</h3>
+        <h3 className="text-[15px] font-bold tracking-wide text-slate-500 uppercase">Danos que o carro já tem</h3>
         <p className="mb-3 text-muted">Toque no desenho onde está o dano.</p>
         <div className="flex flex-1 items-center justify-center">
           <CarDiagram

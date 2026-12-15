@@ -133,7 +133,7 @@ export function PanelShell() {
           >
             <Menu className="size-6 shrink-0" />
             {/* Na tela inicial (Hoje) o ☰ fica sozinho: a saudação já diz onde a pessoa está. */}
-            {!active?.end && <span className="truncate text-lg">{active?.label ?? 'Menu'}</span>}
+            <span className="truncate text-lg">{active?.label ?? 'Menu'}</span>
           </button>
           <span className="hidden truncate text-sm font-semibold text-slate-400 md:block">· {me?.tenant.name}</span>
           <div className="ml-auto flex items-center gap-1">

@@ -11,6 +11,21 @@ export function useQuickActions() {
   const toast = useToast()
   const [paying, setPaying] = useState<Target | null>(null)
 
+  // Iniciar: o carro sai da fila e vai para em andamento, com "Desfazer" no aviso.
+  const start = async (o: Target) => {
+    try {
+      const res = await actions.start.mutateAsync({ id: o.id, version: o.version })
+      toast.success(
+        `OS ${o.number} em andamento.`,
+        () => actions.undoStart.mutate({ id: o.id, version: res.version }, { onError: (e) => toast.error(e.message) }),
+        undefined,
+        `order:${o.id}`,
+      )
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+
   const markReady = async (o: Target) => {
     try {
       const res = await actions.ready.mutateAsync({ id: o.id, version: o.version })
@@ -49,6 +64,8 @@ export function useQuickActions() {
 
   return {
     thank,
+    start,
+    startBusy: actions.start.isPending,
     markReady,
     readyBusy: actions.ready.isPending,
     paying,

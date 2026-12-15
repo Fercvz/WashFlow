@@ -14,6 +14,7 @@ const ORDER_LIMIT = 500
 /** Situação da OS numa palavra só, a mesma do selo colorido. */
 export function situation(o: Pick<OrderCard, 'status' | 'payment_status'>): string {
   if (o.status === 'cancelled') return 'cancelled'
+  if (o.status === 'queued') return 'queued'
   if (o.status === 'in_progress') return 'in_progress'
   if (o.status === 'ready') return 'ready'
   return o.payment_status === 'receivable' ? 'receivable' : 'done'
@@ -60,6 +61,7 @@ const columns: Column<OrderCard>[] = [
     filter: {
       kind: 'select',
       options: [
+        { value: 'queued', label: 'Na fila' },
         { value: 'in_progress', label: 'Em andamento' },
         { value: 'ready', label: 'Pronta' },
         { value: 'receivable', label: 'Pagamento pendente' },
@@ -157,6 +159,7 @@ export function OrdersPage() {
               onChange: setSearch,
               placeholder: 'Placa, cliente ou OS',
               count: (n) => (n === 1 ? '1 ordem de serviço' : `${n} ordens de serviço`),
+              apply: (n) => `Ver ${n} OS`,
             }}
             columns={columns}
             rowKey={(o) => o.id}

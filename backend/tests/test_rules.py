@@ -649,3 +649,21 @@ def test_referral_only_counts_when_switched_on_and_has_value() -> None:
     assert referral_value(True, 1000) == 1000
     assert referral_value(False, 1000) == 0  # desligada guarda o valor, mas não vale
     assert referral_value(True, 0) == 0
+
+
+def test_queue_start_and_ready_transitions() -> None:
+    from app.core.errors import Conflict
+
+    o.check_can_start(OrderStatus.QUEUED)
+    o.check_can_undo_start(OrderStatus.IN_PROGRESS)
+    # Quem esqueceu de iniciar ainda pode marcar pronto direto da fila.
+    o.check_can_mark_ready(OrderStatus.QUEUED)
+    o.check_can_mark_ready(OrderStatus.IN_PROGRESS)
+    for bad in (OrderStatus.IN_PROGRESS, OrderStatus.READY, OrderStatus.DELIVERED):
+        with pytest.raises(Conflict):
+            o.check_can_start(bad)
+    with pytest.raises(Conflict):
+        o.check_can_undo_start(OrderStatus.QUEUED)
+    # Na fila ainda é OS aberta: dá para editar e cancelar.
+    o.check_editable(OrderStatus.QUEUED)
+    o.check_can_cancel(OrderStatus.QUEUED)

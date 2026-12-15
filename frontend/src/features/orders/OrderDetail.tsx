@@ -7,6 +7,7 @@ import {
   Camera,
   CalendarDays,
   Car,
+  Check,
   ChevronDown,
   CircleCheck,
   ClipboardList,
@@ -14,6 +15,7 @@ import {
   Download,
   FileText,
   ShieldAlert,
+  Play,
   Sparkles,
   UserCog,
   type LucideIcon,
@@ -56,6 +58,7 @@ import { useQuickActions } from './useQuickActions'
 export function orderStatusKind(order: Pick<Order, 'status' | 'payment_status'> & { deleted_at?: string | null }): [StatusKind, string] {
   if (order.deleted_at) return ['cancelled', 'Excluída']
   if (order.status === 'cancelled') return ['cancelled', 'Cancelada']
+  if (order.status === 'queued') return ['waiting', 'Na fila']
   if (order.status === 'in_progress') return ['progress', 'Em andamento']
   if (order.status === 'ready') return ['ready', 'Pronta']
   if (order.payment_status === 'receivable') return ['receivable', 'Pagamento pendente']
@@ -172,7 +175,8 @@ export function OrderDetail({ backTo }: { backTo: string }) {
 
   if (order.isLoading || !order.data) return <PageLoader />
   const o = order.data
-  const open = o.status === 'in_progress' || o.status === 'ready'
+  const open = o.status === 'queued' || o.status === 'in_progress' || o.status === 'ready'
+  const working = o.status === 'queued' || o.status === 'in_progress'
   const pendingUploads = uploads.tasks.filter((t) => t.orderId === o.id && t.status !== 'done')
   const fail = (e: Error) => toast.error(e.message)
 
@@ -182,13 +186,19 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const hasMedia = o.media.length + pendingUploads.length > 0
 
   return (
-    <div className={clsx('mx-auto max-w-6xl px-4 py-4 sm:px-5 sm:py-6 lg:px-8', o.status === 'in_progress' && 'pb-28 sm:pb-28')}>
-      {o.status === 'in_progress' && (
-        // Pronto no rodapé, na largura toda: fácil de alcançar com o polegar.
+    <div className={clsx('mx-auto max-w-6xl px-4 py-4 sm:px-5 sm:py-6 lg:px-8', working && 'pb-28 sm:pb-28')}>
+      {working && (
+        // Próxima ação no rodapé, na largura toda: fácil de alcançar com o polegar.
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
-          <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<Sparkles className="size-6" />}>
-            Pronto
-          </Button>
+          {o.status === 'queued' ? (
+            <Button size="lg" block className="mx-auto max-w-3xl" loading={quick.startBusy} onClick={() => quick.start(o)} icon={<Play className="size-6" />}>
+              Iniciar lavagem
+            </Button>
+          ) : (
+            <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<Sparkles className="size-6" />}>
+              Pronto
+            </Button>
+          )}
         </div>
       )}
       <div className="mb-4 flex items-center gap-2">
@@ -524,7 +534,7 @@ function ServicesSheet({ order, open, onClose }: { order: Order; open: boolean; 
       { onSuccess: () => (onClose(), toast.success('Serviços atualizados.')), onError: (e) => toast.error(e.message) },
     )
   return (
-    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button size="lg" block onClick={save} loading={actions.items.isPending} disabled={!services.length}>Salvar</Button>}>
+    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.items.isPending} disabled={!services.length}>Salvar</Button>}>
       <StepServices
         catalog={catalog.data}
         vehicleTypeId={order.vehicle_type_id}
@@ -556,7 +566,7 @@ function DiscountSheet({ order, open, onClose, employees }: { order: Order; open
       onClose={onClose}
       title="Desconto"
       footer={
-        <Button size="lg" block onClick={save} loading={actions.discount.isPending} disabled={cents > order.subtotal_cents || (needActor && !actor)}>
+        <Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.discount.isPending} disabled={cents > order.subtotal_cents || (needActor && !actor)}>
           Aplicar desconto
         </Button>
       }

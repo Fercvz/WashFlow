@@ -115,6 +115,7 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
             ],
             discount_cents=o.discount_cents,
             created_at=o.created_at,
+            started_at=o.started_at,
             ready_at=o.ready_at,
             delivered_at=o.delivered_at,
             cancel_pending=o.id in pending,
@@ -296,7 +297,7 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         vehicle_model=vehicle.model,
         vehicle_color=vehicle.color,
         employee_name=employee.name,
-        status=OrderStatus.IN_PROGRESS,
+        status=OrderStatus.QUEUED,
         payment_status=PaymentStatus.PENDING,
         discount_cents=0,
         notes=data.notes,
@@ -472,12 +473,35 @@ def thanks_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, st
     )
 
 
+def start(ctx: Ctx, order_id: uuid.UUID, version: int) -> ServiceOrder:
+    """Tira o carro da fila: começou a lavar."""
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_can_start(order.status)
+    order.status = OrderStatus.IN_PROGRESS
+    order.started_at = _now()
+    ctx.db.flush()
+    return order
+
+
+def undo_start(ctx: Ctx, order_id: uuid.UUID, version: int) -> ServiceOrder:
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_can_undo_start(order.status)
+    order.status = OrderStatus.QUEUED
+    order.started_at = None
+    ctx.db.flush()
+    return order
+
+
 def mark_ready(ctx: Ctx, order_id: uuid.UUID, version: int) -> ReadyOut:
     order = get_order(ctx.db, order_id, lock=True)
     rules.check_version(order.version, version)
     rules.check_can_mark_ready(order.status)
+    now = _now()
     order.status = OrderStatus.READY
-    order.ready_at = _now()
+    order.started_at = order.started_at or now
+    order.ready_at = now
     ctx.db.flush()
     text, url = ready_message(ctx.db, order, ctx.base_url)
     return ReadyOut(order=to_out(ctx.db, order), whatsapp_url=url, message=text)
@@ -772,6 +796,7 @@ def board(db: Session, tenant_id: uuid.UUID) -> BoardOut:
     orders = repo.open_orders(db)
     all_cards = cards(db, orders)
     return BoardOut(
+        queued=[c for c in all_cards if c.status == OrderStatus.QUEUED],
         in_progress=[c for c in all_cards if c.status == OrderStatus.IN_PROGRESS],
         ready=[c for c in all_cards if c.status == OrderStatus.READY],
         delivered=cards(db, repo.delivered_since(db, _start_of_today(db, tenant_id))),

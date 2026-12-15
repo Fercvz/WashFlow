@@ -24,6 +24,7 @@ def _enum(cls: type[enum.Enum], name: str) -> Enum:
 
 
 class OrderStatus(enum.StrEnum):
+    QUEUED = "queued"  # Na fila: entrou e ainda não começou a lavar
     IN_PROGRESS = "in_progress"  # Em andamento
     READY = "ready"  # Pronta
     DELIVERED = "delivered"  # Retirada
@@ -108,7 +109,7 @@ class ServiceOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     employee_name: Mapped[str] = mapped_column(String(80))
 
     status: Mapped[OrderStatus] = mapped_column(
-        _enum(OrderStatus, "order_status"), default=OrderStatus.IN_PROGRESS, index=True
+        _enum(OrderStatus, "order_status"), default=OrderStatus.QUEUED, index=True
     )
     payment_status: Mapped[PaymentStatus] = mapped_column(
         _enum(PaymentStatus, "payment_status"), default=PaymentStatus.PENDING, index=True
@@ -123,6 +124,7 @@ class ServiceOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     key_tag: Mapped[str | None] = mapped_column(String(20))
     retain_media: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

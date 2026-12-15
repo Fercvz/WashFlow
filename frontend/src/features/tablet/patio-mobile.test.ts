@@ -42,6 +42,7 @@ describe('menu do painel no celular', () => {
     const nav = navFor(true)
     expect(activeSection(nav, '/painel')?.label).toBe('Hoje')
     expect(activeSection(nav, '/painel/clientes/123')?.label).toBe('Clientes')
+    expect(activeSection(nav, '/painel/os/abc')?.label).toBe('Ordens')
     expect(activeSection(nav, '/painel/clube/assinatura/abc')?.label).toBe('Clube')
     expect(currentTab(SETTINGS_TABS, 'logins').label).toBe('Logins')
     expect(currentTab(SETTINGS_TABS, 'nao-existe').label).toBe('Serviços e preços')

@@ -211,6 +211,7 @@ class OrderCard(Schema):
     lines: list[CardLine]  # serviços e produtos com o valor cobrado (card do pátio)
     discount_cents: int
     created_at: datetime
+    started_at: datetime | None
     ready_at: datetime | None
     delivered_at: datetime | None
     cancel_pending: bool
@@ -253,6 +254,7 @@ class ExtraProposedOut(Schema):
 
 
 class BoardOut(Schema):
+    queued: list[OrderCard]  # entraram e ainda não começaram
     in_progress: list[OrderCard]
     ready: list[OrderCard]
     delivered: list[OrderCard]  # retirados hoje (fuso do lava-rápido)

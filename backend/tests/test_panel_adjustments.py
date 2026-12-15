@@ -38,7 +38,7 @@ def test_board_card_has_lines_and_delivered_column(shop: Shop) -> None:
         ],
     )
     board = tablet.get("/api/orders/board").json()
-    card = board["in_progress"][0]
+    card = board["queued"][0]
     assert [(line["description"], line["total_cents"]) for line in card["lines"]] == [
         ("Lavagem completa", 7000),
         ("Aromatizante", 3000),
@@ -48,7 +48,7 @@ def test_board_card_has_lines_and_delivered_column(shop: Shop) -> None:
 
     _deliver(tablet, order)
     board = tablet.get("/api/orders/board").json()
-    assert board["in_progress"] == [] and board["ready"] == []
+    assert board["queued"] == [] and board["in_progress"] == [] and board["ready"] == []
     assert [c["id"] for c in board["delivered"]] == [order["id"]]
 
 

@@ -10,6 +10,9 @@ from app.modules.service_orders.models import ExtraStatus, OrderStatus, PaymentM
 MONEY_METHODS = (PaymentMethod.CASH, PaymentMethod.PIX, PaymentMethod.DEBIT, PaymentMethod.CREDIT)
 ZERO_METHODS = (PaymentMethod.SUBSCRIPTION, PaymentMethod.LOYALTY, PaymentMethod.PACKAGE)
 
+# OS ainda no pátio: na fila, em andamento ou pronta.
+OPEN_STATUSES = (OrderStatus.QUEUED, OrderStatus.IN_PROGRESS, OrderStatus.READY)
+
 UNDO_WINDOW_SECONDS = 120  # tempo em que o tablet pode desfazer pronto/pago
 
 
@@ -35,13 +38,26 @@ def check_discount(discount_cents: int, subtotal_cents: int) -> None:
 
 
 def check_editable(status: OrderStatus) -> None:
-    if status not in (OrderStatus.IN_PROGRESS, OrderStatus.READY):
+    if status not in OPEN_STATUSES:
         raise Conflict("not_editable", "Esta OS já foi encerrada e não pode ser alterada.")
 
 
-def check_can_mark_ready(status: OrderStatus) -> None:
+def check_can_start(status: OrderStatus) -> None:
+    if status != OrderStatus.QUEUED:
+        raise Conflict("invalid_transition", "Este carro não está mais na fila.")
+
+
+def check_can_undo_start(status: OrderStatus) -> None:
     if status != OrderStatus.IN_PROGRESS:
-        raise Conflict("invalid_transition", "Só uma OS em andamento pode ser marcada como pronta.")
+        raise Conflict("invalid_transition", "Este carro não está em andamento.")
+
+
+def check_can_mark_ready(status: OrderStatus) -> None:
+    """Pode ir direto da fila para pronto: quem esqueceu de tocar em Iniciar não fica preso."""
+    if status not in (OrderStatus.QUEUED, OrderStatus.IN_PROGRESS):
+        raise Conflict(
+            "invalid_transition", "Só um carro na fila ou em andamento pode ficar pronto."
+        )
 
 
 def check_can_undo_ready(status: OrderStatus) -> None:
@@ -69,10 +85,10 @@ def check_can_settle(status: OrderStatus, payment_status: PaymentStatus) -> None
 
 
 def check_can_cancel(status: OrderStatus) -> None:
-    if status not in (OrderStatus.IN_PROGRESS, OrderStatus.READY):
+    if status not in OPEN_STATUSES:
         raise Conflict(
             "invalid_transition",
-            "Só OS em andamento ou prontas podem ser canceladas. "
+            "Só OS na fila, em andamento ou prontas podem ser canceladas. "
             "Para OS finalizadas, corrija o pagamento.",
         )
 
@@ -102,7 +118,7 @@ def check_extra_pending(status: ExtraStatus) -> None:
 
 
 def check_extra_order_open(status: OrderStatus) -> None:
-    if status not in (OrderStatus.IN_PROGRESS, OrderStatus.READY):
+    if status not in OPEN_STATUSES:
         raise Conflict(
             "order_closed",
             "Este atendimento já foi encerrado. Fale com o lava-rápido pelo WhatsApp.",

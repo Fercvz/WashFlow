@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { CheckCircle2, MessageCircle, Megaphone, Plus, Send, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useMe } from '@/features/auth/useMe'
@@ -15,6 +14,7 @@ import { AudiencePicker, type AudienceValue } from './AudiencePicker'
 import { useClubFields, usePackagePlans, usePlans } from './api'
 import { ClubIcon } from './ClubIcons'
 import { ConfirmSend } from './ConfirmSend'
+import { Pill } from '@/shared/ui/ChoicePills'
 
 /** Campanhas: público pelo clube ou pelas visitas, mensagem sem chaves e envio um a um. */
 export function CampaignsTab({ inactiveDays }: { inactiveDays: number | null }) {
@@ -229,21 +229,11 @@ const audienceOf = (k: Audience) => AUDIENCES.find((a) => a.key === k)!
 
 function AudiencePills({ group, value, onChange }: { group: 'club' | 'visits'; value: Audience; onChange: (k: Audience) => void }) {
   return (
-    <div role="radiogroup" aria-label={group === 'club' ? 'Clube' : 'Visitas'} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={group === 'club' ? 'Clube' : 'Visitas'} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {AUDIENCES.filter((a) => a.group === group).map((a) => (
-        <button
-          key={a.key}
-          type="button"
-          role="radio"
-          aria-checked={value === a.key}
-          onClick={() => onChange(a.key)}
-          className={clsx(
-            'h-12 rounded-xl px-4 text-[15px] font-semibold transition active:scale-[0.98]',
-            value === a.key ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
-          )}
-        >
+        <Pill key={a.key} on={value === a.key} onClick={() => onChange(a.key)}>
           {a.label}
-        </button>
+        </Pill>
       ))}
     </div>
   )

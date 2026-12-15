@@ -32,7 +32,7 @@ export function ExtrasCard({ order }: { order: Order }) {
   const actions = useOrderActions()
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const editable = order.status === 'in_progress' || order.status === 'ready'
+  const editable = order.status === 'queued' || order.status === 'in_progress' || order.status === 'ready'
   const visible = order.extras.filter((e) => e.status !== 'withdrawn')
   if (!editable && visible.length === 0) return null
   const fail = (e: Error) => toast.error(e.message)

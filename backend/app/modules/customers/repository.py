@@ -17,6 +17,7 @@ from app.modules.service_orders.models import (
     ServiceOrder,
     ServiceOrderItem,
 )
+from app.modules.service_orders.rules import OPEN_STATUSES
 
 _COUNTED = ServiceOrder.status != OrderStatus.CANCELLED
 
@@ -152,7 +153,7 @@ def open_order_for_vehicle(db: Session, vehicle_id: uuid.UUID) -> ServiceOrder |
     return db.scalar(
         select(ServiceOrder).where(
             ServiceOrder.vehicle_id == vehicle_id,
-            ServiceOrder.status.in_([OrderStatus.IN_PROGRESS, OrderStatus.READY]),
+            ServiceOrder.status.in_(OPEN_STATUSES),
         )
     )
 

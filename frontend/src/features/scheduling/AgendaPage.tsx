@@ -35,6 +35,8 @@ import { api, unwrap } from '@/api/client'
 import { useQuery } from '@tanstack/react-query'
 import { AGENDA_TABS } from '@/features/panel/nav'
 import { PageHeader, usePageTab } from '@/features/panel/PageTabs'
+import { ChoiceLabel, Pill } from '@/shared/ui/ChoicePills'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 /** Agenda do lava-rápido (painel): pedidos, o dia e as regras de agendamento. */
 export function AgendaPage() {
@@ -80,7 +82,8 @@ function AgendaTab() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    // Espaço no fim para o botão fixo "Novo agendamento" não cobrir nada.
+    <div className="flex flex-col gap-6 pb-24">
       {!!pending.data?.pending.length && (
         <section className="flex flex-col gap-3">
           <SectionTitle>Esperando resposta</SectionTitle>
@@ -89,6 +92,52 @@ function AgendaTab() {
           ))}
         </section>
       )}
+
+      {/* Calendário primeiro: o mês inteiro cabe na tela; tocar num dia desce para a lista. */}
+      <section>
+        <div className="mb-3 flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setMonth(addMonths(month, -1))} icon={<ChevronLeft className="size-5" />} aria-label="Mês anterior" />
+          <p className="flex-1 text-center text-lg font-bold">
+            {monthLabel(month)}
+          </p>
+          <Button variant="secondary" onClick={() => setMonth(addMonths(month, 1))} icon={<ChevronRight className="size-5" />} aria-label="Próximo mês" />
+        </div>
+        <Card className="p-2 sm:p-4">
+          <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-400 uppercase">
+            {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((w) => (
+              <span key={w} className="py-1">{w}</span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {monthGrid(month).map((d, i) => {
+              if (!d) return <span key={`v${i}`} />
+              const n = counts.get(d) ?? 0
+              return (
+                <button
+                  key={d}
+                  onClick={() => pick(d)}
+                  aria-label={`${dateBR(d)}: ${n} agendamentos`}
+                  className={clsx(
+                    'flex h-12 flex-col items-center justify-center rounded-xl text-sm font-semibold sm:h-14 transition active:scale-95',
+                    d === day ? 'bg-brand-600 text-white' : d === today ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'hover:bg-slate-50',
+                    d < today && d !== day && 'text-slate-400',
+                  )}
+                >
+                  <span>{Number(d.slice(8))}</span>
+                  <span
+                    className={clsx(
+                      'tabular mt-0.5 min-w-5 rounded-full px-1 text-xs leading-4 font-bold sm:leading-5',
+                      n === 0 ? 'opacity-0' : d === day ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
+                    )}
+                  >
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </Card>
+      </section>
 
       <section ref={listTop} className="scroll-mt-20">
         {upcoming.isLoading ? (
@@ -161,51 +210,6 @@ function AgendaTab() {
             })}
           </div>
         )}
-      </section>
-
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <Button variant="secondary" onClick={() => setMonth(addMonths(month, -1))} icon={<ChevronLeft className="size-5" />} aria-label="Mês anterior" />
-          <p className="flex-1 text-center text-lg font-bold">
-            {monthLabel(month)}
-          </p>
-          <Button variant="secondary" onClick={() => setMonth(addMonths(month, 1))} icon={<ChevronRight className="size-5" />} aria-label="Próximo mês" />
-        </div>
-        <Card className="p-2 sm:p-4">
-          <div className="grid grid-cols-7 text-center text-xs font-bold text-slate-400 uppercase">
-            {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((w) => (
-              <span key={w} className="py-1">{w}</span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {monthGrid(month).map((d, i) => {
-              if (!d) return <span key={`v${i}`} />
-              const n = counts.get(d) ?? 0
-              return (
-                <button
-                  key={d}
-                  onClick={() => pick(d)}
-                  aria-label={`${dateBR(d)}: ${n} agendamentos`}
-                  className={clsx(
-                    'flex h-14 flex-col items-center justify-center rounded-xl text-sm font-semibold transition active:scale-95',
-                    d === day ? 'bg-brand-600 text-white' : d === today ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200' : 'hover:bg-slate-50',
-                    d < today && d !== day && 'text-slate-400',
-                  )}
-                >
-                  <span>{Number(d.slice(8))}</span>
-                  <span
-                    className={clsx(
-                      'tabular mt-0.5 min-w-5 rounded-full px-1 text-xs leading-5 font-bold',
-                      n === 0 ? 'opacity-0' : d === day ? 'bg-white text-brand-700' : 'bg-brand-600 text-white',
-                    )}
-                  >
-                    {n}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </Card>
       </section>
 
       <BottomBar>
@@ -286,51 +290,53 @@ function NewAppointmentSheet({ open, day: initialDay, onClose }: { open: boolean
           <Field label="Modelo (opcional)" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} />
           <Field label="E-mail (opcional)" type="email" className="sm:col-span-2" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {types.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setTypeId(t.id)
-                setServices([])
-                setSlot(null)
-              }}
-              className={clsx('h-12 rounded-xl px-4 font-semibold', typeId === t.id ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-            >
-              {t.name}
-            </button>
-          ))}
+        <div role="radiogroup" aria-label="Tipo do veículo" className="flex flex-col gap-1.5">
+          <ChoiceLabel>Tipo do veículo</ChoiceLabel>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {types.map((t) => (
+              <Pill
+                key={t.id}
+                on={typeId === t.id}
+                onClick={() => {
+                  setTypeId(t.id)
+                  setServices([])
+                  setSlot(null)
+                }}
+              >
+                {t.name}
+              </Pill>
+            ))}
+          </div>
         </div>
         {typeId && (
-          <div className="flex flex-wrap gap-2">
-            {offered.map((s) => {
-              const on = services.includes(s.id)
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    setServices(on ? services.filter((x) => x !== s.id) : [...services, s.id])
-                    setSlot(null)
-                  }}
-                  className={clsx('h-12 rounded-xl px-4 font-semibold', on ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-                >
-                  {s.name} · {money(s.prices[typeId] ?? 0)}
-                </button>
-              )
-            })}
+          <div className="flex flex-col gap-1.5">
+            <ChoiceLabel>Serviços</ChoiceLabel>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {offered.map((s) => {
+                const on = services.includes(s.id)
+                return (
+                  <Pill
+                    key={s.id}
+                    on={on}
+                    onClick={() => {
+                      setServices(on ? services.filter((x) => x !== s.id) : [...services, s.id])
+                      setSlot(null)
+                    }}
+                  >
+                    {s.name} · {money(s.prices[typeId] ?? 0)}
+                  </Pill>
+                )
+              })}
+            </div>
           </div>
         )}
         <Field label="Dia" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
         {services.length > 0 && (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             {(slots.data?.slots ?? []).map((t) => (
-              <button
-                key={t}
-                onClick={() => setSlot(t)}
-                className={clsx('tabular h-12 rounded-xl font-bold', slot === t ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line')}
-              >
+              <Pill key={t} on={slot === t} onClick={() => setSlot(t)} className="tabular">
                 {clock(t)}
-              </button>
+              </Pill>
             ))}
             {slots.data && slots.data.slots.length === 0 && <p className="col-span-full text-muted">Sem horários livres neste dia.</p>}
           </div>
@@ -402,16 +408,7 @@ function RulesTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <Card className="flex flex-col gap-3 p-4 sm:p-5">
-        <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-lg font-semibold">
-          Agendamento liberado
-          <input
-            type="checkbox"
-            className="size-7 shrink-0 accent-brand-600"
-            disabled={!canEdit}
-            checked={settings.online_enabled}
-            onChange={(e) => setSettings({ ...settings, online_enabled: e.target.checked })}
-          />
-        </label>
+        <SwitchRow label="Agendamento liberado" hint="Clientes pedem horário pela página do lava-rápido" disabled={!canEdit} checked={settings.online_enabled} onChange={(online_enabled) => setSettings({ ...settings, online_enabled })} />
         <div className="flex flex-col gap-1 rounded-xl bg-slate-50 py-1 pr-1 pl-3 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold">Página para divulgar</span>

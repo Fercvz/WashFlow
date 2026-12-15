@@ -1,5 +1,5 @@
+import { Check } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import clsx from 'clsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, unwrap } from '@/api/client'
@@ -8,11 +8,12 @@ import { cpfValid, maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from '@/features/tablet/entry/vehicleCatalog'
 import { cleanPlate, isValidPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
-import { GenderPicker, type Gender } from '@/shared/ui/ChoicePills'
+import { type Gender, GenderPicker, Pill } from '@/shared/ui/ChoicePills'
 import { Field } from '@/shared/ui/primitives'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
+import { SwitchRow } from '@/shared/ui/Switch'
 
 type Car = { plate: string; model: string; color: string; vehicle_type_id: string }
 const emptyCar: Car = { plate: '', model: '', color: '', vehicle_type_id: '' }
@@ -29,22 +30,14 @@ function CarFields({ car, set }: { car: Car; set: (p: Partial<Car>) => void }) {
     <div className="flex flex-col gap-4">
       <Field label="Placa" placeholder="ABC1D23" value={car.plate} onChange={(e) => set({ plate: cleanPlate(e.target.value) })} className="max-w-48" />
       <div>
-        <p className="mb-2 text-sm font-semibold text-slate-700">Tipo do veículo</p>
-        <div className="flex flex-wrap gap-2">
+        <p className="mb-1.5 text-sm font-semibold text-slate-700">Tipo do veículo</p>
+        <div role="radiogroup" aria-label="Tipo do veículo" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {(catalog.data?.vehicle_types ?? [])
             .filter((t) => t.active)
             .map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => set({ vehicle_type_id: t.id })}
-                className={clsx(
-                  'h-11 rounded-xl px-3 text-sm font-semibold',
-                  car.vehicle_type_id === t.id ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
-                )}
-              >
+              <Pill key={t.id} on={car.vehicle_type_id === t.id} onClick={() => set({ vehicle_type_id: t.id })}>
                 {t.name}
-              </button>
+              </Pill>
             ))}
         </div>
       </div>
@@ -105,7 +98,7 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
       footer={
         <div className="flex w-full flex-col gap-2">
           {missing.length > 0 && <p className="text-center text-sm text-muted">Falta: {missing.join(', ')}</p>}
-          <Button size="lg" block onClick={() => save.mutate()} loading={save.isPending} disabled={missing.length > 0}>
+          <Button icon={<Check className="size-5" />} size="lg" block onClick={() => save.mutate()} loading={save.isPending} disabled={missing.length > 0}>
             Cadastrar cliente
           </Button>
         </div>
@@ -122,10 +115,7 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
             <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
           </div>
         </div>
-        <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3">
-          <input type="checkbox" className="size-5 accent-brand-600" checked={form.accepts_marketing} onChange={(e) => set({ accepts_marketing: e.target.checked })} />
-          Cliente aceita receber promoções pelo WhatsApp
-        </label>
+        <SwitchRow label="Aceita receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => set({ accepts_marketing })} />
         <div className="border-t border-line pt-5">
           <p className="text-lg font-bold">Carro (opcional)</p>
           <p className="mb-4 text-sm text-muted">Dá para incluir depois, na ficha do cliente.</p>
@@ -158,7 +148,7 @@ export function AddVehicleSheet({ customerId, open, onClose }: { customerId: str
       onClose={onClose}
       title="Incluir carro"
       footer={
-        <Button size="lg" block onClick={() => save.mutate()} loading={save.isPending} disabled={missing.length > 0}>
+        <Button icon={<Check className="size-5" />} size="lg" block onClick={() => save.mutate()} loading={save.isPending} disabled={missing.length > 0}>
           Incluir carro
         </Button>
       }

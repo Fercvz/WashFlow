@@ -378,7 +378,7 @@ export function CampaignSheet({ id, onClose }: { id: string | null; onClose: () 
       footer={
         c &&
         (next ? (
-          <Button block size="lg" variant="success" onClick={() => send(next.id, next.whatsapp_url)} icon={<Send className="size-5" />}>
+          <Button block size="lg" onClick={() => send(next.id, next.whatsapp_url)} icon={<Send className="size-5" />}>
             Enviar para {next.name.split(' ')[0]} ({c.sent + 1} de {c.recipients})
           </Button>
         ) : (

@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowLeft, Car, Check, ChevronDown, Gift, Instagram, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
+import { Car, Check, ChevronDown, Gift, Instagram, Pencil, Share2, Sparkles, Star, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, unwrap, type Portal, type PortalExtra, type PortalOrder } from '@/api/client'
 import { CarDiagram } from '@/features/orders/CarDiagram'
 import { dateBR, firstName, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { PageTitle } from '@/shared/ui/Layout'
 import { Card, EmptyState, Field, PageLoader, PlateBadge } from '@/shared/ui/primitives'
 import { StatusPill } from '@/shared/ui/StatusPill'
 import { Sheet } from '@/shared/ui/Sheet'
@@ -48,19 +49,16 @@ export function PortalPage({ history = false }: { history?: boolean }) {
   if (history)
     return (
       <div className="min-h-full bg-surface pb-16">
-        <header className="sticky top-0 z-10 border-b border-line bg-white/95 px-4 py-2 backdrop-blur">
-          <div className="mx-auto flex max-w-2xl items-center gap-2">
-            <Link to={home} className="flex h-11 items-center gap-2 pr-3 font-semibold text-slate-600">
-              <ArrowLeft className="size-5" /> Voltar
-            </Link>
-            <h1 className="text-lg font-bold">Todas as lavagens</h1>
-          </div>
-        </header>
-        <main className="mx-auto flex max-w-2xl flex-col gap-3 px-4 pt-4">
+        <main className="mx-auto flex max-w-2xl flex-col px-4 pt-6">
+          <PageTitle back={home} title="Todas as lavagens" subtitle={p.shop.name} />
           {p.orders.length === 0 ? (
             <Card className="p-6 text-muted">Nenhuma lavagem ainda.</Card>
           ) : (
-            p.orders.map((o) => <OrderRow key={o.id} order={o} media={media} showCar={p.vehicles.length > 1} />)
+            <Card className="divide-y divide-line overflow-hidden">
+              {p.orders.map((o) => (
+                <OrderRow key={o.id} order={o} media={media} showCar={p.vehicles.length > 1} />
+              ))}
+            </Card>
           )}
         </main>
       </div>
@@ -128,19 +126,16 @@ export function PortalPage({ history = false }: { history?: boolean }) {
           {p.orders.length === 0 ? (
             <Card className="p-6 text-muted">Nenhuma lavagem ainda.</Card>
           ) : (
-            <div className="flex flex-col gap-3">
+            <Card className="divide-y divide-line overflow-hidden">
               {p.orders.slice(0, RECENT).map((o) => (
                 <OrderRow key={o.id} order={o} media={media} showCar={p.vehicles.length > 1} />
               ))}
               {p.orders.length > RECENT && (
-                <Link
-                  to={`${home}/historico`}
-                  className="flex min-h-14 items-center justify-center rounded-2xl bg-white text-base font-bold text-brand-700 shadow-card"
-                >
-                  Ver todos ({p.orders.length})
+                <Link to={`${home}/historico`} className="flex min-h-14 items-center justify-center text-base font-bold text-brand-700 hover:bg-slate-50">
+                  Ver todas ({p.orders.length})
                 </Link>
               )}
-            </div>
+            </Card>
           )}
         </section>
 
@@ -217,7 +212,7 @@ function OrderRow({ order: o, media, showCar }: { order: PortalOrder; media: (id
   const [open, setOpen] = useState(o.status !== 'delivered')
   const hasInspection = o.media.length > 0 || o.damage_points.length > 0
   return (
-    <Card className="overflow-hidden">
+    <div>
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-start gap-3 p-4 text-left active:bg-slate-50">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -270,7 +265,7 @@ function OrderRow({ order: o, media, showCar }: { order: PortalOrder; media: (id
           )}
         </div>
       )}
-    </Card>
+    </div>
   )
 }
 

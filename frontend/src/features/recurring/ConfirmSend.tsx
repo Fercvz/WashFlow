@@ -16,7 +16,7 @@ export function ConfirmSend({ count, loading, onConfirm, onBack }: { count: numb
         <Button size="lg" variant="secondary" onClick={onBack}>
           Não
         </Button>
-        <Button size="lg" variant="success" className="flex-1" loading={loading} onClick={onConfirm}>
+        <Button size="lg" className="flex-1" loading={loading} onClick={onConfirm}>
           Concordo, começar
         </Button>
       </div>

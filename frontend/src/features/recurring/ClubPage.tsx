@@ -596,15 +596,10 @@ function LoyaltyForm({
           <Gift className="size-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-bold sm:text-lg">Cartela de fidelidade</p>
-          <p className="text-sm text-muted">Recompense seus clientes com lavagens grátis.</p>
+          <p className="leading-tight font-bold sm:text-lg">Cartela de fidelidade</p>
+          <p className={clsx('text-sm font-semibold', form.enabled ? 'text-emerald-700' : 'text-muted')}>{form.enabled ? 'Ativada' : 'Desativada'}</p>
         </div>
-        <div className="flex shrink-0 flex-col items-center gap-1">
-          <Switch checked={form.enabled} disabled={!canEdit} onChange={(enabled) => setForm({ ...form, enabled })} label="Cartela de fidelidade" />
-          <span className={clsx('rounded-full px-2 py-0.5 text-xs font-bold', form.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>
-            {form.enabled ? 'Ativada' : 'Desativada'}
-          </span>
-        </div>
+        <Switch checked={form.enabled} disabled={!canEdit} onChange={(enabled) => setForm({ ...form, enabled })} label="Cartela de fidelidade" />
       </Card>
 
       <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
@@ -672,30 +667,28 @@ function LoyaltyForm({
         </button>
         {open && (
           <div className="flex flex-col gap-3 px-4 pb-4">
-            <div className="grid grid-cols-2 gap-2">
+            <ul className="divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line">
               {services.map((sv) => {
                 const on = counted.includes(sv.id)
                 return (
-                  <button
-                    key={sv.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    disabled={!canEdit}
-                    onClick={() => setForm({ ...form, counted_service_ids: on ? counted.filter((x) => x !== sv.id) : [...counted, sv.id] })}
-                    className={clsx(
-                      'flex min-h-12 items-center gap-2 rounded-xl px-3 text-left text-[15px] leading-tight ring-1 transition active:scale-[0.98] disabled:opacity-60',
-                      on ? 'bg-brand-50 font-semibold ring-brand-200' : 'bg-white ring-line',
-                    )}
-                  >
-                    <span className={clsx('grid size-5 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
-                      {on && <Check className="size-3.5" strokeWidth={3.5} />}
-                    </span>
-                    <span className="min-w-0">{sv.name}</span>
-                  </button>
+                  <li key={sv.id}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      disabled={!canEdit}
+                      onClick={() => setForm({ ...form, counted_service_ids: on ? counted.filter((x) => x !== sv.id) : [...counted, sv.id] })}
+                      className="flex min-h-12 w-full items-center gap-3 px-4 text-left active:bg-slate-50 disabled:opacity-60"
+                    >
+                      <span className={clsx('grid size-6 shrink-0 place-items-center rounded-full', on ? 'bg-brand-600 text-white' : 'ring-2 ring-slate-300')}>
+                        {on && <Check className="size-4" strokeWidth={3} />}
+                      </span>
+                      <span className={clsx('flex-1', on && 'font-semibold')}>{sv.name}</span>
+                    </button>
+                  </li>
                 )
               })}
-            </div>
+            </ul>
             <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
               <Info className="size-5 shrink-0" /> Lavagens grátis e de assinatura não contam; as de pacote contam.
             </p>

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { CarFront, Check, ChevronDown, MessageCircle, Plus, RotateCcw, ShoppingBag, UserRound } from 'lucide-react'
+import { Ban, CarFront, Check, ChevronDown, KeyRound, MessageCircle, Plus, RotateCcw, ShoppingBag, Sparkles, UserRound } from 'lucide-react'
 import { IconTile, List, ListRow } from '@/shared/ui/Layout'
 import { useState } from 'react'
 import { api, unwrap, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
@@ -78,26 +78,33 @@ function ServicesTab() {
   const types = catalog.data.vehicle_types.filter((t) => t.active)
   return (
     <>
-      <div className="grid gap-3 md:grid-cols-2">
-        {catalog.data.services.map((s) => (
-          <Card key={s.id} className={clsx('overflow-hidden', !s.active && 'opacity-50')}>
-            <button onClick={() => setEditing(s)} className="flex w-full flex-col gap-2 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
-              <span>
-                <span className="block text-lg font-bold">{s.name}</span>
-                <span className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</span>
-              </span>
-              <span className="flex flex-col divide-y divide-line">
-                {types.map((t) => (
-                  <span key={t.id} className="flex items-center justify-between gap-3 py-1.5">
-                    <span className="text-slate-600">{t.name}</span>
-                    <span className="tabular font-semibold">{s.prices[t.id] != null ? money(s.prices[t.id]!) : <span className="text-slate-300">não oferecido</span>}</span>
+      <List>
+        {catalog.data.services.map((s) => {
+          const offered = types.map((t) => s.prices[t.id]).filter((v): v is number => v != null)
+          const from = offered.length ? Math.min(...offered) : null
+          const same = offered.length > 0 && offered.every((v) => v === from)
+          return (
+            <ListRow
+              key={s.id}
+              onClick={() => setEditing(s)}
+              muted={!s.active}
+              leading={<IconTile icon={Sparkles} size="sm" />}
+              title={s.name}
+              subtitle={`${s.category} · ${s.estimated_minutes} min${s.active ? '' : ' · inativo'}`}
+              trailing={
+                from == null ? (
+                  <span className="text-sm text-slate-400">sem preço</span>
+                ) : (
+                  <span className="flex flex-col items-end leading-tight">
+                    {!same && <span className="text-xs text-muted">a partir de</span>}
+                    <span className="tabular font-bold">{money(from)}</span>
                   </span>
-                ))}
-              </span>
-            </button>
-          </Card>
-        ))}
-      </div>
+                )
+              }
+            />
+          )
+        })}
+      </List>
       <BottomBar>
         <Button size="lg" onClick={() => setEditing('new')} icon={<Plus className="size-6" />}>Novo serviço</Button>
       </BottomBar>
@@ -145,9 +152,9 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
       onClose={onClose}
       title={service ? 'Editar serviço' : 'Novo serviço'}
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <div className="flex gap-2">
           {service && <DeleteButton onConfirm={() => remove.mutate()} loading={remove.isPending} />}
-          <Button icon={<Check className="size-5" />} size="lg" className="w-full sm:flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
+          <Button icon={<Check className="size-5" />} size="lg" className="min-w-0 flex-1" onClick={() => save.mutate(undefined)} loading={save.isPending} disabled={form.name.trim().length < 1}>
             Salvar
           </Button>
         </div>
@@ -323,9 +330,9 @@ function SimpleSheet({ title, initial, withPrice, onClose, save, invalidate, rem
       onClose={onClose}
       title={title}
       footer={
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+        <div className="flex gap-2">
           {remove && <DeleteButton onConfirm={() => del.mutate()} loading={del.isPending} />}
-          <Button icon={<Check className="size-5" />} size="lg" className="w-full sm:flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
+          <Button icon={<Check className="size-5" />} size="lg" className="min-w-0 flex-1" onClick={() => m.mutate(v)} loading={m.isPending} disabled={v.name.trim().length < 1}>
             Salvar
           </Button>
         </div>
@@ -450,6 +457,7 @@ function UsersTab() {
   const users = useQuery({ queryKey: ['users'], queryFn: () => unwrap(api.GET('/api/users')) })
   const [adding, setAdding] = useState(false)
   const [resetting, setResetting] = useState<User | null>(null)
+  const [open, setOpen] = useState<User | null>(null)
   const toggle = useSave(
     (u: User) => unwrap(api.PUT('/api/users/{user_id}/active', { params: { path: { user_id: u.id } }, body: { active: !u.active } })),
     ['users'],
@@ -460,21 +468,50 @@ function UsersTab() {
       <BottomBar>
         <Button size="lg" onClick={() => setAdding(true)} icon={<Plus className="size-6" />}>Novo login</Button>
       </BottomBar>
-      <Card className="divide-y divide-line">
+      <List>
         {users.data?.map((u) => (
-          <div key={u.id} className={clsx('flex flex-wrap items-center gap-4 px-5 py-4', !u.active && 'opacity-55')}>
-            <div className="min-w-0 flex-1">
-              <p className="font-bold">{u.name}</p>
-              <p className="text-sm text-muted">{u.email}</p>
-            </div>
-            <Badge tone="brand">{ROLE[u.role]}</Badge>
-            <div className="flex w-full gap-2 sm:w-auto">
-              <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setResetting(u)}>Trocar senha</Button>
-              <Button variant={u.active ? 'danger' : 'secondary'} className="flex-1 sm:flex-none" onClick={() => toggle.mutate(u)}>{u.active ? 'Desativar' : 'Reativar'}</Button>
-            </div>
-          </div>
+          <ListRow
+            key={u.id}
+            onClick={() => setOpen(u)}
+            muted={!u.active}
+            leading={<IconTile icon={KeyRound} size="sm" />}
+            title={u.name}
+            subtitle={u.email}
+            trailing={<Badge tone={u.active ? 'brand' : 'neutral'}>{u.active ? ROLE[u.role] : 'Inativo'}</Badge>}
+          />
         ))}
-      </Card>
+      </List>
+      {open && (
+        <Sheet open onClose={() => setOpen(null)} title={open.name}>
+          <div className="flex flex-col gap-3">
+            <p className="text-[15px] text-muted">
+              {ROLE[open.role]} · {open.email}
+            </p>
+            <Button
+              size="lg"
+              variant="secondary"
+              block
+              icon={<KeyRound className="size-5" />}
+              onClick={() => {
+                setResetting(open)
+                setOpen(null)
+              }}
+            >
+              Trocar senha
+            </Button>
+            <Button
+              size="lg"
+              variant={open.active ? 'danger' : 'secondary'}
+              block
+              icon={open.active ? <Ban className="size-5" /> : <RotateCcw className="size-5" />}
+              loading={toggle.isPending}
+              onClick={() => toggle.mutate(open, { onSuccess: () => setOpen(null) })}
+            >
+              {open.active ? 'Desativar login' : 'Reativar login'}
+            </Button>
+          </div>
+        </Sheet>
+      )}
       {adding && <NewUserSheet onClose={() => setAdding(false)} />}
       {resetting && <PasswordSheet user={resetting} onClose={() => setResetting(null)} />}
     </>

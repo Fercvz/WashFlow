@@ -1,5 +1,5 @@
-import clsx from 'clsx'
-import { Check, Trash2 } from 'lucide-react'
+import { Pill } from '@/shared/ui/ChoicePills'
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CarDiagram } from '@/features/orders/CarDiagram'
 import { BELONGINGS, CaptureButton, DamageSheet } from '@/features/orders/inspection'
@@ -60,24 +60,12 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
         <section>
           <h3 className="mb-2 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Pertences deixados no carro</h3>
           {/* Grade de 3 colunas: os 6 itens cabem em duas linhas. */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {BELONGINGS.map((b) => {
-              const on = draft.belongings.split(', ').includes(b)
-              return (
-                <button
-                  key={b}
-                  onClick={() => toggleBelonging(b)}
-                  aria-pressed={on}
-                  className={clsx(
-                    'flex h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-sm font-semibold transition active:scale-[0.97]',
-                    on ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
-                  )}
-                >
-                  {on && <Check className="size-4 shrink-0" strokeWidth={3} />}
-                  <span className="truncate">{b}</span>
-                </button>
-              )
-            })}
+          <div className="grid grid-cols-3 gap-2">
+            {BELONGINGS.map((b) => (
+              <Pill key={b} on={draft.belongings.split(', ').includes(b)} onClick={() => toggleBelonging(b)}>
+                {b}
+              </Pill>
+            ))}
           </div>
         </section>
 

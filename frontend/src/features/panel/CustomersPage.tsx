@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banknote, CalendarDays, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
+import { Banknote, CalendarDays, Check, Car, ChevronRight, Coins, IdCard, Link2, Mail, MessageCircle, Pencil, Phone, Plus, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type CustomerDetail, type CustomerListItem } from '@/api/client'
@@ -207,7 +207,6 @@ export function CustomerPage() {
         title={c.name}
         subtitle={bucket ? 'Histórico anônimo dos clientes excluídos' : `Cliente desde ${dateBR(c.created_at)}`}
         action={
-          !editing &&
           !bucket && (
             <button
               onClick={() => setEditing(true)}
@@ -220,6 +219,7 @@ export function CustomerPage() {
           )
         }
       />
+      {editing && <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />}
       {/* Uma coluna só, na ordem do dia a dia: dados e números, carros, histórico, link e LGPD. */}
       <div className="flex flex-col gap-5">
         <Card className="p-4 sm:p-6">
@@ -227,8 +227,6 @@ export function CustomerPage() {
             <p className="mt-3 text-[15px] text-slate-600">
               Quem é excluído some da lista. As lavagens e os valores ficam aqui, sem nome, para o faturamento e os números não mudarem.
             </p>
-          ) : editing ? (
-            <EditCustomer detail={detail.data} onDone={() => setEditing(false)} />
           ) : (
             <>
               <ul className="flex flex-col gap-1.5 text-[15px]">
@@ -347,18 +345,25 @@ function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () =
   })
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }))
   return (
-    <div className="mt-5 flex flex-col gap-3">
-      <Field label="Nome" value={form.name} onChange={(e) => set({ name: e.target.value })} />
-      <Field label="WhatsApp" value={form.whatsapp} onChange={(e) => set({ whatsapp: maskPhone(e.target.value) })} />
-      <Field label="E-mail" value={form.email} onChange={(e) => set({ email: e.target.value })} />
-      <Field label="CPF" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
-      <Field label="Aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
-      <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
-      <SwitchRow label="Aceita receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => set({ accepts_marketing })} />
-      <div className="flex gap-2">
-        <Button onClick={() => save.mutate()} loading={save.isPending}>Salvar</Button>
-        <Button variant="secondary" onClick={onDone}>Cancelar</Button>
+    <Sheet
+      open
+      onClose={onDone}
+      title="Editar cliente"
+      footer={
+        <Button size="lg" block icon={<Check className="size-5" />} onClick={() => save.mutate()} loading={save.isPending} disabled={form.name.trim().length < 2}>
+          Salvar
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Nome completo" value={form.name} onChange={(e) => set({ name: e.target.value })} />
+        <Field label="WhatsApp" inputMode="tel" value={form.whatsapp} onChange={(e) => set({ whatsapp: maskPhone(e.target.value) })} />
+        <Field label="E-mail" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
+        <Field label="CPF" inputMode="numeric" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
+        <Field label="Data de aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
+        <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
+        <SwitchRow label="Aceita receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => set({ accepts_marketing })} />
       </div>
-    </div>
+    </Sheet>
   )
 }

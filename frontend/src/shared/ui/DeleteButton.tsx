@@ -8,7 +8,7 @@ import { Button } from './Button'
  */
 export function DeleteButton({
   label = 'Excluir',
-  armedLabel = 'Toque de novo para excluir',
+  armedLabel = 'Toque de novo',
   onConfirm,
   loading,
   size = 'lg',

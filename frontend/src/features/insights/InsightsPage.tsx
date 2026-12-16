@@ -180,19 +180,17 @@ function Report({ data }: { data: Insights }) {
           >
             Clube
           </SectionTitle>
-          <Card className="divide-y divide-line">
-            <div className="grid grid-cols-2 gap-3 p-4">
-              <Headline icon={CLUB_ICONS.subscription} tone={TONE.violet} label="Assinantes" value={String(data.active_subscriptions)} />
-              <Headline icon={Wallet} tone={TONE.cyan} label="Recebido do clube" value={money(c.recurring_revenue_cents)} />
+          <div className="flex flex-col gap-2 sm:gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              <Stat icon={CLUB_ICONS.subscription} tone="subscription" label="Assinantes" value={String(data.active_subscriptions)} />
+              <Stat icon={Wallet} tone="package" label="Recebido do clube" value={money(c.recurring_revenue_cents)} />
             </div>
-            <div className="p-4">
-              <div className="grid grid-cols-3 gap-2">
-                <ClubCount kind="subscription" label="Assinatura" value={c.subscription_washes} />
-                <ClubCount kind="package" label="Pacote" value={c.package_washes} />
-                <ClubCount kind="loyalty" label="Grátis" value={c.loyalty_rewards} />
-              </div>
-              <p className="mt-2 text-center text-sm text-muted">Lavagens feitas pelo Clube</p>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <Stat centered icon={CLUB_ICONS.subscription} tone="subscription" label="Assinatura" value={String(c.subscription_washes)} note="lavagens" />
+              <Stat centered icon={CLUB_ICONS.package} tone="package" label="Pacote" value={String(c.package_washes)} note="lavagens" />
+              <Stat centered icon={CLUB_ICONS.loyalty} tone="loyalty" label="Grátis" value={String(c.loyalty_rewards)} note="lavagens" />
             </div>
+          <Card>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
               <Megaphone className="size-5 shrink-0 text-slate-500" />
               <span className="font-semibold">Campanhas</span>
@@ -203,6 +201,7 @@ function Report({ data }: { data: Insights }) {
               </span>
             </div>
           </Card>
+          </div>
         </div>
         <div>
           <SectionTitle>Clientes</SectionTitle>
@@ -335,30 +334,7 @@ function Revenue({ c, p }: { c: Insights['current']; p: Insights['previous'] }) 
   )
 }
 
-function Headline({ icon, tone, label, value }: { icon: LucideIcon; tone: string; label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <span className="flex items-center gap-2 text-sm leading-tight text-slate-600">
-        <IconTile icon={icon} tone={tone} size="sm" />
-        <span className="min-w-0">{label}</span>
-      </span>
-      <span className="tabular truncate text-xl font-extrabold min-[380px]:text-2xl" title={value}>
-        {value}
-      </span>
-    </div>
-  )
-}
 
-function ClubCount({ kind, label, value }: { kind: keyof typeof CLUB_ICONS; label: string; value: number }) {
-  const tone = kind === 'subscription' ? TONE.violet : kind === 'package' ? TONE.cyan : TONE.rose
-  return (
-    <div className="flex flex-col items-center gap-1 rounded-xl bg-slate-50 py-3">
-      <IconTile icon={CLUB_ICONS[kind]} tone={tone} size="sm" />
-      <p className="tabular text-2xl font-extrabold">{value}</p>
-      <p className="text-sm text-slate-600">{label}</p>
-    </div>
-  )
-}
 
 
 function Row({ label, value }: { label: string; value: string }) {

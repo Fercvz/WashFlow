@@ -19,7 +19,16 @@ export function sidePoint(rect: { left: number; top: number; width: number }, cl
   return pointIn(WIDE * scale - (clientY - rect.top), clientX - rect.left - SIDE * scale, WIDE * scale, LONG * scale)
 }
 
-export function CarTopView({ marks, onTap }: { marks: DamageMark[]; onTap?: (x: number, y: number) => void }) {
+export function CarTopView({
+  marks,
+  onTap,
+  onMarkTap,
+}: {
+  marks: DamageMark[]
+  onTap?: (x: number, y: number) => void
+  /** Toque num ponto já marcado (na entrada, tira o ponto). */
+  onMarkTap?: (index: number) => void
+}) {
   return (
     <svg
       viewBox={`${-SIDE} 0 ${VW} ${WIDE}`}
@@ -76,7 +85,16 @@ export function CarTopView({ marks, onTap }: { marks: DamageMark[]; onTap?: (x: 
       {marks.map((m, i) => {
         const { cx, cy } = toSide(m)
         return (
-          <g key={m.id ?? i}>
+          <g
+            key={m.id ?? i}
+            onClick={
+              onMarkTap &&
+              ((e) => {
+                e.stopPropagation()
+                onMarkTap(i)
+              })
+            }
+          >
             <circle cx={cx} cy={cy} r="25" fill="#dc2626" fillOpacity="0.2" />
             <circle cx={cx} cy={cy} r="17" fill="#dc2626" stroke="white" strokeWidth="3" />
             <text x={cx} y={cy + 7} textAnchor="middle" fontSize="20" fontWeight="700" fill="white">

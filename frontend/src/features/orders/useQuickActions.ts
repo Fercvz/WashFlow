@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { MessageCircle } from 'lucide-react'
+import { createElement, useState } from 'react'
 import type { OrderCard, PaymentMethod } from '@/api/client'
 import { useToast } from '@/shared/ui/Toast'
 import { messages, openWhatsApp, useOrderActions } from './api'
@@ -30,12 +31,18 @@ export function useQuickActions() {
     try {
       const res = await actions.ready.mutateAsync({ id: o.id, version: o.version })
       openWhatsApp(res.whatsapp_url)
-      toast.success(res.whatsapp_url ? `OS ${o.number} pronta. Toque em enviar no WhatsApp.` : `OS ${o.number} pronta.`, () =>
-        actions.undoReady.mutate(
-          { id: o.id, version: res.order.version },
-          { onError: (e) => toast.error(e.message) },
-        ),
-        undefined,
+      // Com internet lenta, o navegador bloqueia a abertura acima sem avisar (já passou tempo demais
+      // desde o toque). O botão do aviso abre direto no toque, então sempre funciona.
+      toast.success(
+        `OS ${o.number} pronta.`,
+        () =>
+          actions.undoReady.mutate(
+            { id: o.id, version: res.order.version },
+            { onError: (e) => toast.error(e.message) },
+          ),
+        res.whatsapp_url
+          ? { label: 'Avisar no WhatsApp', icon: createElement(MessageCircle, { className: 'size-6' }), onClick: () => openWhatsApp(res.whatsapp_url) }
+          : undefined,
         `order:${o.id}`,
       )
     } catch (e) {

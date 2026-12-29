@@ -51,8 +51,8 @@ def _vehicle_label(v: Vehicle) -> str:
 def apply_customer(customer: Customer, data: CustomerIn) -> None:
     customer.name = rules.normalize_name(data.name)
     customer.whatsapp = rules.normalize_whatsapp(data.whatsapp)
-    customer.email = str(data.email).lower()
-    customer.cpf = rules.normalize_cpf(data.cpf)
+    customer.email = (data.email or "").lower()
+    customer.cpf = _cpf(data)
     customer.birth_date = data.birth_date
     customer.accepts_marketing = data.accepts_marketing
     customer.gender = data.gender
@@ -66,16 +66,45 @@ def check_editable(customer: Customer) -> None:
         )
 
 
-def find_or_create_customer(db: Session, data: CustomerIn) -> Customer:
-    """Cliente que já tem outro carro aqui: o CPF liga o carro novo ao cadastro existente."""
-    existing = repo.customer_by_cpf(db, rules.normalize_cpf(data.cpf))
-    return existing if existing is not None else create_customer(db, data)
+def _cpf(data: CustomerIn) -> str:
+    return rules.normalize_cpf(data.cpf) if data.cpf else ""
+
+
+def known_customer(db: Session, data: CustomerIn) -> Customer | None:
+    """Quem já está cadastrado: pelo CPF ou, se um dos lados não tem CPF, por nome e WhatsApp."""
+    cpf = _cpf(data)
+    if cpf and (found := repo.customer_by_cpf(db, cpf)) is not None:
+        return found
+    same = repo.customer_by_contact(
+        db, rules.normalize_name(data.name), rules.normalize_whatsapp(data.whatsapp)
+    )
+    return None if same is not None and cpf and same.cpf else same
+
+
+def _fill_missing(customer: Customer, data: CustomerIn) -> None:
+    """Completa só o que a ficha ainda não tinha; o que já estava lá não muda."""
+    customer.email = customer.email or (data.email or "").lower()
+    customer.cpf = customer.cpf or _cpf(data)
+    customer.birth_date = customer.birth_date or data.birth_date
+
+
+def find_or_create_customer(db: Session, data: CustomerIn) -> tuple[Customer, bool]:
+    """Cliente que já tem outro carro aqui: o carro novo vai para a mesma ficha.
+    Devolve o cliente e se ele é novo."""
+    known = known_customer(db, data)
+    if known is None:
+        return create_customer(db, data), True
+    _fill_missing(known, data)
+    return known, False
 
 
 def register_customer(db: Session, data: CustomerIn) -> Customer:
-    """Cadastro avulso: o CPF não pode repetir (o mesmo cliente não fica em duas fichas)."""
-    if repo.customer_by_cpf(db, rules.normalize_cpf(data.cpf)) is not None:
-        raise Conflict("cpf_exists", "Já existe um cliente com este CPF. Busque pelo nome.")
+    """Cadastro avulso: o mesmo cliente não fica em duas fichas."""
+    known = known_customer(db, data)
+    if known is not None:
+        if data.cpf and known.cpf:
+            raise Conflict("cpf_exists", "Já existe um cliente com este CPF. Busque pelo nome.")
+        raise Conflict("customer_exists", "Este cliente já está cadastrado. Busque pelo nome.")
     return create_customer(db, data)
 
 
@@ -111,10 +140,11 @@ def is_walk_in(db: Session, customer_id: uuid.UUID) -> bool:
 def identify_walk_in(db: Session, vehicle: Vehicle, data: CustomerIn) -> tuple[Customer, bool]:
     """O carro avulso voltou e o cliente informou os dados. Devolve o dono e se é cliente novo.
 
-    CPF já cadastrado: o carro passa para esse cliente. Senão, o próprio registro avulso
+    Cliente já cadastrado: o carro passa para esse cliente. Senão, o próprio registro avulso
     recebe os dados e as lavagens anteriores continuam nele."""
-    known = repo.customer_by_cpf(db, rules.normalize_cpf(data.cpf))
+    known = known_customer(db, data)
     if known is not None:
+        _fill_missing(known, data)
         vehicle.customer_id = known.id
         db.flush()
         return known, False
@@ -289,6 +319,9 @@ def update_customer(db: Session, customer_id: uuid.UUID, data: CustomerIn) -> Cu
     if customer is None:
         raise NotFound("Cliente")
     check_editable(customer)
+    cpf = _cpf(data)
+    if cpf and cpf != customer.cpf and repo.customer_by_cpf(db, cpf) is not None:
+        raise Conflict("cpf_exists", "Já existe um cliente com este CPF. Busque pelo nome.")
     apply_customer(customer, data)
     return customer
 

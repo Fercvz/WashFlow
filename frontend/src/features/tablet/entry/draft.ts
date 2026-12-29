@@ -1,9 +1,13 @@
-import type { VehicleCard } from '@/api/client'
+import type { ItemIn, Order, VehicleCard } from '@/api/client'
 import type { DamageMark } from '@/features/orders/CarDiagram'
+import { centsToInput, parseMoney } from '@/lib/format'
 import { isValidPlate } from '@/lib/plate'
 import type { Gender } from '@/shared/ui/ChoicePills'
 
 export type PhotoDraft = { blob: Blob; preview: string; angle: string; fileName: string; isVideo: boolean }
+
+/** "Outros": serviço fora do catálogo, com nome e valor digitados. Nulo = não marcado. */
+export type OtherService = { name: string; price: string }
 
 export type Draft = {
   plate: string
@@ -21,6 +25,7 @@ export type Draft = {
     gender?: Gender
   }
   services: string[]
+  other: OtherService | null
   products: Record<string, number>
   photos: PhotoDraft[]
   damages: DamageMark[]
@@ -38,6 +43,7 @@ export const emptyDraft = (): Draft => ({
   vehicle: { vehicle_type_id: '', model: '', color: '' },
   customer: { name: '', whatsapp: '', email: '', cpf: '', birth_date: '', accepts_marketing: true },
   services: [],
+  other: null,
   products: {},
   photos: [],
   damages: [],
@@ -69,23 +75,27 @@ export const registering = (d: Draft) => !d.walkIn && (!d.card || d.card.walk_in
 /** O que ainda falta para seguir do passo da placa (mensagens curtas para o tablet). */
 export function plateStepMissing(d: Draft): string[] {
   if (d.card?.open_order_number) return ['Este carro já está no pátio']
-  if (d.card) return registering(d) ? customerMissing(d) : []
+  if (d.card) return registering(d) ? customerMissing(d.customer) : []
   const miss: string[] = []
   if (!d.noPlate && !isValidPlate(d.plate)) miss.push('placa')
   if (!d.vehicle.vehicle_type_id) miss.push('tipo')
   if (!d.vehicle.model.trim()) miss.push('modelo')
   if (!d.vehicle.color.trim()) miss.push('cor')
-  return registering(d) ? [...miss, ...customerMissing(d)] : miss
+  return registering(d) ? [...miss, ...customerMissing(d.customer)] : miss
 }
 
-function customerMissing(d: Draft): string[] {
+/** Aviso embaixo do campo opcional que ficou pela metade ou errado (vazio = tudo certo). */
+export const emailIssue = (raw: string) => (raw.trim() && !/^\S+@\S+\.\S+$/.test(raw.trim()) ? 'Complete ou deixe em branco' : '')
+export const cpfIssue = (raw: string) =>
+  !raw.trim() || cpfValid(raw) ? '' : digits(raw).length < 11 ? 'Complete ou deixe em branco' : 'CPF inválido. Confira os números'
+
+/** Nome e WhatsApp são obrigatórios. E-mail e CPF podem ficar em branco, mas não errados. */
+export function customerMissing(c: Pick<Draft['customer'], 'name' | 'whatsapp' | 'email' | 'cpf'>): string[] {
   const miss: string[] = []
-  const c = d.customer
   if (c.name.trim().length < 2) miss.push('nome')
   if (![10, 11, 12, 13].includes(digits(c.whatsapp).length)) miss.push('WhatsApp')
-  if (!/^\S+@\S+\.\S+$/.test(c.email.trim())) miss.push('e-mail')
-  if (!cpfValid(c.cpf)) miss.push('CPF')
-  if (!c.birth_date) miss.push('aniversário')
+  if (emailIssue(c.email)) miss.push('corrigir o e-mail')
+  if (cpfIssue(c.cpf)) miss.push('corrigir o CPF')
   return miss
 }
 
@@ -118,6 +128,36 @@ const norm = (s: string) =>
 export const isSingleChoice = (category: string) => SINGLE_CHOICE.includes(norm(category))
 
 type ServiceRef = { id: string; category: string; name?: string; is_fee?: boolean }
+
+/** Valor digitado em "Outros", em centavos (0 enquanto não for um valor válido). */
+export const otherCents = (o: OtherService | null) => {
+  const cents = (o && parseMoney(o.price)) || 0
+  return cents <= 9_999_999 ? cents : 0
+}
+
+/** O que falta preencher em "Outros" (vazio = pronto, ou não marcado). */
+export function otherMissing(o: OtherService | null): string {
+  if (!o) return ''
+  const name = o.name.trim().length < 2
+  const price = !otherCents(o)
+  return name && price ? 'Escreva o serviço e o valor' : name ? 'Escreva o serviço' : price ? 'Coloque o valor' : ''
+}
+
+/** Serviços escolhidos como a API espera, com o "Outros" no fim. */
+export const serviceItems = (ids: string[], other: OtherService | null): ItemIn[] => [
+  ...ids.map((id) => ({ kind: 'service' as const, service_id: id, quantity: 1 })),
+  ...(other ? [{ kind: 'service' as const, description: other.name.trim(), price_cents: otherCents(other), quantity: 1 }] : []),
+]
+
+/** O "Outros" que já está na OS, para alterar os serviços sem perdê-lo. */
+export const otherOf = (items: Order['items']): OtherService | null => {
+  const item = items.find((i) => i.kind === 'service' && !i.service_id)
+  return item ? { name: item.description, price: centsToInput(item.unit_price_cents) } : null
+}
+
+/** Dá para seguir: um serviço de verdade (do catálogo ou "Outros") e o "Outros" sem nada faltando. */
+export const servicesReady = (selected: string[], other: OtherService | null, services: ServiceRef[]) =>
+  !otherMissing(other) && (!!other || hasRealService(selected, services))
 
 /** A taxa (ex.: barro) só soma: a OS precisa de pelo menos um serviço de verdade. */
 export const hasRealService = (selected: string[], services: ServiceRef[]) =>

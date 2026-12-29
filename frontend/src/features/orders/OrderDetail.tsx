@@ -38,14 +38,15 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
 import { isOwner, isStaff, useMe } from '@/features/auth/useMe'
 import { StepServices } from '@/features/tablet/entry/StepServices'
-import { hasRealService, toggleService } from '@/features/tablet/entry/draft'
+import { otherOf, serviceItems, servicesReady, toggleService } from '@/features/tablet/entry/draft'
 import { centsToInput, dayBR, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { StatusPill, type StatusKind } from '@/shared/ui/StatusPill'
 import { useToast } from '@/shared/ui/Toast'
-import { openWhatsApp, useCatalog, useEmployees, useOrder, useOrderActions } from './api'
+import { useCatalog, useEmployees, useOrder, useOrderActions } from './api'
+import { useWhatsApp } from './useWhatsApp'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
 import { CarDiagram } from './CarDiagram'
 import { ExtrasCard } from './extras'
@@ -171,6 +172,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const uploads = useUploads()
   const quick = useQuickActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [sheet, setSheet] = useState<null | 'services' | 'discount' | 'cancel' | 'settle' | 'delete'>(null)
   const [damageAt, setDamageAt] = useState<{ x: number; y: number } | null>(null)
 
@@ -271,7 +273,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                     variant="secondary"
                     onClick={() =>
                       unwrap(api.GET('/api/orders/{order_id}/ready-message', { params: { path: { order_id: o.id } } }))
-                        .then((res) => openWhatsApp(res.whatsapp_url))
+                        .then((res) => sendWhatsApp(res.whatsapp_url))
                         .catch(fail)
                     }
                     icon={<MessageCircle className="size-6 text-emerald-600" />}
@@ -550,7 +552,8 @@ function ServicesSheet({ order, open, onClose }: { order: Order; open: boolean; 
   const catalog = useCatalog()
   const actions = useOrderActions()
   const toast = useToast()
-  const [services, setServices] = useState(() => order.items.filter((i) => i.kind === 'service').map((i) => i.service_id!))
+  const [services, setServices] = useState(() => order.items.flatMap((i) => (i.kind === 'service' && i.service_id ? [i.service_id] : [])))
+  const [other, setOther] = useState(() => otherOf(order.items))
   const [products, setProducts] = useState<Record<string, number>>(() =>
     Object.fromEntries(order.items.filter((i) => i.kind === 'product').map((i) => [i.product_id!, i.quantity])),
   )
@@ -561,19 +564,21 @@ function ServicesSheet({ order, open, onClose }: { order: Order; open: boolean; 
         id: order.id,
         version: order.version,
         items: [
-          ...services.map((id) => ({ kind: 'service' as const, service_id: id, quantity: 1 })),
+          ...serviceItems(services, other),
           ...Object.entries(products).filter(([, q]) => q > 0).map(([id, q]) => ({ kind: 'product' as const, product_id: id, quantity: q })),
         ],
       },
       { onSuccess: () => (onClose(), toast.success('Serviços atualizados.')), onError: (e) => toast.error(e.message) },
     )
   return (
-    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.items.isPending} disabled={!hasRealService(services, catalog.data.services)}>Salvar</Button>}>
+    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.items.isPending} disabled={!servicesReady(services, other, catalog.data.services)}>Salvar</Button>}>
       <StepServices
         catalog={catalog.data}
         vehicleTypeId={order.vehicle_type_id}
         card={null}
         selected={services}
+        other={other}
+        onOther={setOther}
         products={products}
         onToggle={(id) => setServices((s) => toggleService(s, id, catalog.data.services))}
         onProduct={(id, q) => setProducts((p) => ({ ...p, [id]: q }))}

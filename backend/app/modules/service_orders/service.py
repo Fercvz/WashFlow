@@ -15,7 +15,6 @@ from app.modules.auth.models import OPERATION_ROLES, STAFF_ROLES
 from app.modules.catalog.models import Product, Service, ServicePrice
 from app.modules.customer_portal import service as portal
 from app.modules.customers import repository as customers_repo
-from app.modules.customers import rules as customer_rules
 from app.modules.customers import service as customers
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.employees.models import Employee
@@ -167,8 +166,24 @@ def _build_items(
 ) -> list[ServiceOrderItem]:
     built: list[ServiceOrderItem] = []
     fees: list[bool] = []
+    rules.check_single_other(
+        sum(i.kind == ItemKind.SERVICE and i.service_id is None for i in items)
+    )
     for item in items:
-        if item.kind == ItemKind.SERVICE:
+        if item.kind == ItemKind.SERVICE and item.service_id is None:
+            # "Outros": sem serviço do catálogo, então não conta para clube nem fidelidade.
+            assert item.description is not None and item.price_cents is not None
+            fees.append(False)
+            built.append(
+                ServiceOrderItem(
+                    kind=ItemKind.SERVICE,
+                    description=item.description,
+                    unit_price_cents=item.price_cents,
+                    quantity=1,
+                    total_cents=item.price_cents,
+                )
+            )
+        elif item.kind == ItemKind.SERVICE:
             assert item.service_id is not None
             service = db.get(Service, item.service_id)
             if service is None or not service.active:
@@ -275,14 +290,9 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
             customer_id = data.customer_id
         else:
             assert data.customer is not None
-            known = customers_repo.customer_by_cpf(
-                db, customer_rules.normalize_cpf(data.customer.cpf)
-            )
-            if known is None:
-                customer_id = customers.create_customer(db, data.customer).id
-                new_customer_id = customer_id
-            else:
-                customer_id = known.id
+            person, is_new = customers.find_or_create_customer(db, data.customer)
+            customer_id = person.id
+            new_customer_id = person.id if is_new else None
         vehicle = customers.create_vehicle(db, customer_id, data.vehicle)
 
     if customers_repo.open_order_for_vehicle(db, vehicle.id) is not None:
@@ -352,6 +362,8 @@ def _tenant(db: Session, tenant_id: uuid.UUID) -> Tenant:
 
 def _welcome_email(ctx: Ctx, customer: Customer) -> None:
     """Cliente novo recebe por e-mail o link pessoal (se o dono deixou ligado)."""
+    if not customer.email:
+        return
     tenant = _tenant(ctx.db, ctx.tenant_id)
     if not tenant.send_welcome_email:
         return

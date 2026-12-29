@@ -127,10 +127,10 @@ def test_service_not_offered_for_vehicle_type(shop: Shop) -> None:
     assert res.json()["error"]["code"] == "service_not_offered"
 
 
-def test_all_customer_fields_are_required(shop: Shop) -> None:
+def test_name_and_whatsapp_are_required_and_cpf_is_checked(shop: Shop) -> None:
     tablet = login(shop.tablet_email)
     payload = new_order_payload(shop)
-    payload["customer"] = {k: v for k, v in CUSTOMER.items() if k != "cpf"}
+    payload["customer"] = {k: v for k, v in CUSTOMER.items() if k != "whatsapp"}
     assert tablet.post("/api/orders", json=payload).status_code == 422
     payload["customer"] = {**CUSTOMER, "cpf": "111.111.111-11"}
     res = tablet.post("/api/orders", json=payload)

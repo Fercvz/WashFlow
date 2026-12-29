@@ -35,6 +35,21 @@ def customer_by_cpf(db: Session, cpf: str) -> Customer | None:
     return db.scalar(select(Customer).where(Customer.cpf == cpf).order_by(Customer.created_at))
 
 
+def customer_by_contact(db: Session, name: str, whatsapp: str) -> Customer | None:
+    """Mesmo nome e mesmo WhatsApp (só o número não basta: a família pode dividir o telefone)."""
+    return db.scalar(
+        select(Customer)
+        .where(
+            Customer.whatsapp == whatsapp,
+            Customer.name == name,
+            Customer.is_walk_in.is_(False),
+            Customer.is_deleted_bucket.is_(False),
+            Customer.erased_at.is_(None),
+        )
+        .order_by(Customer.created_at)
+    )
+
+
 def vehicle_by_key(db: Session, key: str) -> Vehicle | None:
     return db.scalar(select(Vehicle).where(Vehicle.plate_key == key))
 

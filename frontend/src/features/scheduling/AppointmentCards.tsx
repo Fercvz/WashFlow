@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { CalendarCheck, CalendarX, Check, Clock, MessageCircle, UserX, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { openWhatsApp } from '@/features/orders/api'
+import { useWhatsApp } from '@/features/orders/useWhatsApp'
 import { clock, dateTime, money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Card, Field, PlateBadge } from '@/shared/ui/primitives'
@@ -72,13 +72,14 @@ function Summary({ a, withDate, compact }: { a: Appointment; withDate?: boolean;
 export function RejectSheet({ appointment, onClose }: { appointment: Appointment | null; onClose: () => void }) {
   const actions = useAppointmentActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [reason, setReason] = useState('')
   const [suggestion, setSuggestion] = useState('')
   const submit = async () => {
     if (!appointment) return
     try {
       const res = await actions.reject.mutateAsync({ id: appointment.id, reason: reason || null, suggestion: suggestion || null })
-      openWhatsApp(res.whatsapp_url)
+      sendWhatsApp(res.whatsapp_url)
       onClose()
     } catch (e) {
       toast.error((e as Error).message)
@@ -107,11 +108,11 @@ export function RejectSheet({ appointment, onClose }: { appointment: Appointment
 export function RequestCard({ a, actor, onReject }: { a: Appointment; actor?: string | null; onReject: (a: Appointment) => void }) {
   const actions = useAppointmentActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const accept = async () => {
     try {
       const res = await actions.confirm.mutateAsync({ id: a.id, actor })
-      openWhatsApp(res.whatsapp_url)
-      toast.success(`Agendamento de ${a.customer_name} confirmado.`)
+      sendWhatsApp(res.whatsapp_url, `Agendamento de ${a.customer_name} confirmado.`)
     } catch (e) {
       toast.error((e as Error).message)
     }

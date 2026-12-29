@@ -139,6 +139,7 @@ def test_mask_cpf() -> None:
 
     assert mask_cpf("52998224725") == "***.982.247-**"
     assert mask_cpf("123") == "***"
+    assert mask_cpf("") == ""  # não informado
 
 
 def test_extra_message_drops_empty_note_line() -> None:
@@ -683,3 +684,10 @@ def test_fee_needs_a_service() -> None:
     o.check_fee_has_service([])  # OS só com produtos segue como antes
     with pytest.raises(DomainError):
         o.check_fee_has_service([True])
+
+
+def test_only_one_typed_service_per_order() -> None:
+    o.check_single_other(0)
+    o.check_single_other(1)
+    with pytest.raises(DomainError):
+        o.check_single_other(2)

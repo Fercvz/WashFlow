@@ -34,6 +34,12 @@ def check_fee_has_service(fees: list[bool]) -> None:
         raise DomainError("fee_alone", "Escolha também uma lavagem: a taxa não vai sozinha.")
 
 
+def check_single_other(count: int) -> None:
+    """A tela tem um campo "Outros" só: mais de um por OS se perderia ao alterar os serviços."""
+    if count > 1:
+        raise DomainError("single_other", "Só cabe um serviço em Outros por OS.")
+
+
 def subtotal(lines: list[Line]) -> int:
     return sum(line.total for line in lines)
 

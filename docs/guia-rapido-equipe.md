@@ -3,15 +3,18 @@
 ## Carro chegou
 1. Toque **Entrada**.
 2. Digite a **placa**. Carro conhecido aparece sozinho; carro novo pede modelo, cor e dados do cliente.
+   Do cliente, só **nome** e **WhatsApp** são obrigatórios; e-mail, CPF e aniversário podem ficar para depois.
    Lavagem única, sem cadastro? Toque **Não informar (lavagem única)**: entra como *Cliente avulso*.
 3. Escolha os **serviços**. Carro ou caminhonete com muito barro? Toque **Taxa de barro**.
+   Serviço que não está na lista? Toque **Outros**, escreva o serviço e o valor.
 4. **Fotos**: tire as 4 fotos (frente, trás, lados) e marque riscos no desenho, se tiver.
 5. Toque **no seu nome**. Pronto: a OS está aberta.
 
 Veio de agendamento? Na tela inicial, toque **Chegou** no agendamento: tudo já vem preenchido.
 
 ## Terminou a lavagem
-Toque **Pronto** no carro. O cliente recebe a mensagem pelo WhatsApp. Errou? Toque **Desfazer**.
+Toque **Pronto** no carro. O WhatsApp abre com a mensagem: toque em enviar. Não abriu?
+Toque **Avisar no WhatsApp**. Errou? Toque **Desfazer**.
 
 ## Cliente pagou
 Toque **Pago** e escolha a forma (Pix, Débito, Crédito, Dinheiro).

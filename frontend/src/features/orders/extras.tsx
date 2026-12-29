@@ -7,7 +7,8 @@ import { Button } from '@/shared/ui/Button'
 import { Badge, Card, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
-import { messages, openWhatsApp, useCatalog, useOrderActions } from './api'
+import { messages, useCatalog, useOrderActions } from './api'
+import { useWhatsApp } from './useWhatsApp'
 import { CaptureButton, type Captured } from './inspection'
 
 export function ExtraStatusBadge({ status }: { status: Extra['status'] }) {
@@ -31,6 +32,7 @@ export function ExtraStatusBadge({ status }: { status: Extra['status'] }) {
 export function ExtrasCard({ order }: { order: Order }) {
   const actions = useOrderActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [open, setOpen] = useState(false)
   const editable = order.status === 'queued' || order.status === 'in_progress' || order.status === 'ready'
   const visible = order.extras.filter((e) => e.status !== 'withdrawn')
@@ -63,7 +65,7 @@ export function ExtrasCard({ order }: { order: Order }) {
                     <Button
                       size="lg"
                       variant="secondary"
-                      onClick={() => messages.extra(e.id).then((m) => openWhatsApp(m.whatsapp_url)).catch(fail)}
+                      onClick={() => messages.extra(e.id).then((m) => sendWhatsApp(m.whatsapp_url)).catch(fail)}
                       icon={<MessageCircle className="size-5 text-emerald-600" />}
                     >
                       Reenviar
@@ -117,6 +119,7 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
   const catalog = useCatalog()
   const actions = useOrderActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [serviceId, setServiceId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState<Captured | null>(null)
@@ -141,9 +144,8 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
         note: note.trim() || null,
         media_id: media?.id ?? null,
       })
-      openWhatsApp(res.whatsapp_url)
       onClose()
-      toast.success(res.whatsapp_url ? 'Pedido aberto no WhatsApp. Toque em enviar.' : 'Sugestão salva. Pergunte ao cliente e registre a resposta.')
+      sendWhatsApp(res.whatsapp_url, res.whatsapp_url ? 'Pedido pronto. Envie pelo WhatsApp.' : 'Sugestão salva. Pergunte ao cliente e registre a resposta.')
     } catch (e) {
       toast.error((e as Error).message)
     } finally {

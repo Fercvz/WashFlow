@@ -26,6 +26,14 @@ class Line:
         return self.unit_price_cents * self.quantity
 
 
+def check_fee_has_service(fees: list[bool]) -> None:
+    """A taxa (ex.: barro) soma com uma lavagem: sozinha não abre OS.
+
+    Recebe, para cada serviço da OS, se ele é taxa."""
+    if fees and all(fees):
+        raise DomainError("fee_alone", "Escolha também uma lavagem: a taxa não vai sozinha.")
+
+
 def subtotal(lines: list[Line]) -> int:
     return sum(line.total for line in lines)
 

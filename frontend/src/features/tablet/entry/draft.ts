@@ -103,10 +103,29 @@ const norm = (s: string) =>
 
 export const isSingleChoice = (category: string) => SINGLE_CHOICE.includes(norm(category))
 
-type ServiceRef = { id: string; category: string; name?: string }
+type ServiceRef = { id: string; category: string; name?: string; is_fee?: boolean }
+
+/** A taxa (ex.: barro) só soma: a OS precisa de pelo menos um serviço de verdade. */
+export const hasRealService = (selected: string[], services: ServiceRef[]) =>
+  services.some((s) => !s.is_fee && selected.includes(s.id))
+
+/**
+ * Tira o que não é oferecido para o tipo do veículo (ex.: voltou e trocou carro por moto) e deixa
+ * a taxa por último, para a lavagem aparecer primeiro no pátio.
+ */
+export const offeredFor = (
+  selected: string[],
+  services: { id: string; is_fee?: boolean; prices: Record<string, number> }[],
+  typeId: string,
+) => {
+  const isFee = (id: string) => Number(!!services.find((s) => s.id === id)?.is_fee)
+  return selected
+    .filter((id) => services.find((s) => s.id === id)?.prices[typeId] != null)
+    .sort((a, b) => isFee(a) - isFee(b))
+}
 
 /** Lavagem de motor fica na categoria Lavagem, mas é outra parte do carro: soma com a lavagem. */
-const isExclusive = (s: ServiceRef) => isSingleChoice(s.category) && !norm(s.name ?? '').includes('motor')
+const isExclusive = (s: ServiceRef) => !s.is_fee && isSingleChoice(s.category) && !norm(s.name ?? '').includes('motor')
 
 /**
  * Marca ou desmarca um serviço. Em "Lavagem" e "Acabamento", escolher um troca o que estava

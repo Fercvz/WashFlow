@@ -4300,6 +4300,11 @@ export interface components {
              */
             estimated_minutes: number;
             /**
+             * Is Fee
+             * @default false
+             */
+            is_fee: boolean;
+            /**
              * Sort Order
              * @default 0
              */
@@ -4327,6 +4332,8 @@ export interface components {
             category: string;
             /** Estimated Minutes */
             estimated_minutes: number;
+            /** Is Fee */
+            is_fee: boolean;
             /** Sort Order */
             sort_order: number;
             /** Active */

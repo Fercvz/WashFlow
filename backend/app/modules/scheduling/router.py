@@ -222,7 +222,7 @@ def public_page(response: Response, p: ShopCtx = Depends(public_shop)) -> Public
                 prices={str(k): v for k, v in prices.get(s.id, {}).items()},
             )
             for s in catalog.active_services(p.db)
-            if prices.get(s.id)
+            if prices.get(s.id) and not s.is_fee
         ],
     )
 

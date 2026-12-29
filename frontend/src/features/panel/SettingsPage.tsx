@@ -84,7 +84,7 @@ function ServicesTab() {
             <button onClick={() => setEditing(s)} className="flex w-full flex-col gap-2 px-4 py-3 text-left hover:bg-slate-50 active:bg-slate-50">
               <span>
                 <span className="block text-lg font-bold">{s.name}</span>
-                <span className="text-sm text-muted">{s.category} · {s.estimated_minutes} min{!s.active && ' · inativo'}</span>
+                <span className="text-sm text-muted">{s.is_fee ? 'Taxa opcional' : `${s.category} · ${s.estimated_minutes} min`}{!s.active && ' · inativo'}</span>
               </span>
               <span className="flex flex-col divide-y divide-line">
                 {types.map((t) => (
@@ -112,6 +112,7 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
     category: service?.category ?? 'Lavagem',
     estimated_minutes: service?.estimated_minutes ?? 30,
     active: service?.active ?? true,
+    is_fee: service?.is_fee ?? false,
     description: service?.description ?? '',
   })
   const [prices, setPrices] = useState<Record<string, string>>(() =>
@@ -119,7 +120,8 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
   )
   const body = () => ({
     ...form,
-    sort_order: 0,
+    // Editar não muda o lugar do serviço na lista; o novo vai para o fim.
+    sort_order: service?.sort_order ?? 99,
     description: form.description || null,
     prices: Object.entries(prices)
       .map(([vehicle_type_id, v]) => ({ vehicle_type_id, price_cents: parseMoney(v) }))
@@ -178,6 +180,7 @@ function ServiceSheet({ service, types, onClose }: { service: Service | null; ty
           </div>
         </div>
         <SwitchRow label="Serviço ativo" hint="Aparece na entrada do carro" checked={form.active} onChange={(active) => setForm({ ...form, active })} />
+        <SwitchRow label="Taxa opcional" hint="A equipe marca na entrada e soma com a lavagem. Não aparece no agendamento." checked={form.is_fee} onChange={(is_fee) => setForm({ ...form, is_fee })} />
         {service && <p className="text-sm text-muted">Desative para tirar da entrada por um tempo. Exclua se não for mais usar: as lavagens antigas continuam com o nome.</p>}
       </div>
     </Sheet>

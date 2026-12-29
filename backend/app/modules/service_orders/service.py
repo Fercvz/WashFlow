@@ -166,6 +166,7 @@ def _build_items(
     db: Session, vehicle_type_id: uuid.UUID, items: list[ItemIn]
 ) -> list[ServiceOrderItem]:
     built: list[ServiceOrderItem] = []
+    fees: list[bool] = []
     for item in items:
         if item.kind == ItemKind.SERVICE:
             assert item.service_id is not None
@@ -183,6 +184,7 @@ def _build_items(
                     "service_not_offered",
                     f"{service.name} não é oferecido para este tipo de veículo.",
                 )
+            fees.append(service.is_fee)
             built.append(
                 ServiceOrderItem(
                     kind=ItemKind.SERVICE,
@@ -208,6 +210,7 @@ def _build_items(
                     total_cents=product.price_cents * item.quantity,
                 )
             )
+    rules.check_fee_has_service(fees)
     return built
 
 

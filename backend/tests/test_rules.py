@@ -684,3 +684,14 @@ def test_fee_needs_a_service() -> None:
     o.check_fee_has_service([])  # OS só com produtos segue como antes
     with pytest.raises(DomainError):
         o.check_fee_has_service([True])
+
+
+def test_pickup_time_must_be_ahead() -> None:
+    now = datetime(2026, 12, 29, 17, 0, tzinfo=UTC)
+    o.check_pickup(None, now)  # é opcional
+    o.check_pickup(now + timedelta(hours=2), now)
+    o.check_pickup(now - timedelta(minutes=10), now)  # a tela ficou aberta um pouco
+    with pytest.raises(DomainError):
+        o.check_pickup(now - timedelta(hours=1), now)
+    with pytest.raises(DomainError):
+        o.check_pickup(now + timedelta(days=90), now)

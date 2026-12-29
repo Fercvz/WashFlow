@@ -114,6 +114,7 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
             ],
             discount_cents=o.discount_cents,
             created_at=o.created_at,
+            pickup_at=o.pickup_at,
             started_at=o.started_at,
             ready_at=o.ready_at,
             delivered_at=o.delivered_at,
@@ -255,6 +256,7 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
     employee = db.get(Employee, data.employee_id)
     if employee is None or not employee.active:
         raise DomainError("invalid_employee", "Escolha quem vai atender.")
+    rules.check_pickup(data.pickup_at, _now())
     new_customer_id: uuid.UUID | None = None
 
     if data.vehicle_id:
@@ -305,6 +307,7 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         notes=data.notes,
         belongings=data.belongings,
         key_tag=data.key_tag,
+        pickup_at=data.pickup_at,
         created_by_user_id=ctx.me.user_id,
     )
     _apply_totals(order, items)
@@ -378,6 +381,19 @@ def update_items(
     _apply_totals(order, items)
     if order.discount_by and order.discount_by.startswith(recurring.PROMO_PREFIX):
         _apply_promotion(ctx.db, ctx.tenant_id, order, items, order.created_at)
+    ctx.db.flush()
+    return order
+
+
+def set_pickup(
+    ctx: Ctx, order_id: uuid.UUID, version: int, pickup_at: datetime | None
+) -> ServiceOrder:
+    """O cliente mudou a hora de vir buscar (ou não combinou mais nenhuma)."""
+    order = get_order(ctx.db, order_id, lock=True)
+    rules.check_version(order.version, version)
+    rules.check_editable(order.status)
+    rules.check_pickup(pickup_at, _now())
+    order.pickup_at = pickup_at
     ctx.db.flush()
     return order
 

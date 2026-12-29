@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import AwareDatetime, Field, model_validator
 
 from app.core.schemas import Schema
 from app.modules.customers.schemas import CustomerIn, VehicleIn
@@ -48,6 +48,7 @@ class OrderCreate(Schema):
     notes: str | None = Field(default=None, max_length=1000)
     belongings: str | None = Field(default=None, max_length=500)
     key_tag: str | None = Field(default=None, max_length=20)
+    pickup_at: AwareDatetime | None = None  # quando o cliente vem retirar
     appointment_id: uuid.UUID | None = None  # entrada aberta pelo "Chegou" do agendamento
     referral_code: str | None = Field(default=None, max_length=12)  # cliente novo indicado
 
@@ -82,6 +83,10 @@ class DetailsUpdate(Versioned):
     notes: str | None = Field(default=None, max_length=1000)
     belongings: str | None = Field(default=None, max_length=500)
     key_tag: str | None = Field(default=None, max_length=20)
+
+
+class PickupUpdate(Versioned):
+    pickup_at: AwareDatetime | None  # vazio = sem horário combinado
 
 
 class PayIn(Versioned):
@@ -218,6 +223,7 @@ class OrderCard(Schema):
     lines: list[CardLine]  # serviços e produtos com o valor cobrado (card do pátio)
     discount_cents: int
     created_at: datetime
+    pickup_at: datetime | None  # hora combinada para a retirada
     started_at: datetime | None
     ready_at: datetime | None
     delivered_at: datetime | None

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { newKey, type ItemIn } from '@/api/client'
 import { useCatalog, useEmployees, useOrderActions } from '@/features/orders/api'
+import { PickupPicker } from '@/features/orders/PickupPicker'
 import { useUploads } from '@/features/orders/uploads'
 import { useAppointment } from '@/features/scheduling/api'
 import { clock, money } from '@/lib/format'
@@ -17,7 +18,7 @@ import { StepPhotos } from './StepPhotos'
 import { StepPlate } from './StepPlate'
 import { StepServices } from './StepServices'
 
-const STEPS = ['Placa', 'Serviços', 'Fotos', 'Quem atende']
+const STEPS = ['Placa', 'Serviços', 'Fotos', 'Retirada e atendente']
 
 /** Entrada do carro em 4 telas. O último toque (quem atende) já salva a OS. */
 export function EntryWizard() {
@@ -87,6 +88,7 @@ export function EntryWizard() {
       notes: draft.notes || null,
       belongings: draft.belongings || null,
       key_tag: draft.key_tag || null,
+      pickup_at: draft.pickupAt,
       appointment_id: appointment.data?.id ?? null,
       walk_in: draft.walkIn,
       referral_code: registering(draft) ? draft.referral || null : null,
@@ -173,10 +175,13 @@ export function EntryWizard() {
         {step === 2 && <StepPhotos draft={draft} set={set} />}
         {step === 3 && (
           <div className="mx-auto max-w-3xl">
-            <h2 className="text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
+            <h2 className="text-2xl font-extrabold sm:text-3xl">Que horas o cliente vem buscar?</h2>
+            <p className="mt-1 mb-3 text-muted">Sem hora combinada? Vá direto para o nome.</p>
+            <PickupPicker value={draft.pickupAt} onChange={(pickupAt) => set((d) => ({ ...d, pickupAt }))} />
+            <h2 className="mt-7 text-2xl font-extrabold sm:text-3xl">Quem vai atender?</h2>
             {/* Um funcionário por linha, o nome inteiro à mostra. */}
             {!!employees.data?.length && (
-              <List className="mt-5 sm:mt-6">
+              <List className="mt-3">
                 {employees.data.map((e) => (
                   <button
                     key={e.id}

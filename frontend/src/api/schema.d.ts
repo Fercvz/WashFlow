@@ -525,6 +525,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Pickup */
+        put: operations["set_pickup_api_orders__order_id__pickup_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{order_id}/start": {
         parameters: {
             query?: never;
@@ -3421,6 +3438,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Pickup At */
+            pickup_at: string | null;
             /** Started At */
             started_at: string | null;
             /** Ready At */
@@ -3465,6 +3484,8 @@ export interface components {
             belongings?: string | null;
             /** Key Tag */
             key_tag?: string | null;
+            /** Pickup At */
+            pickup_at?: string | null;
             /** Appointment Id */
             appointment_id?: string | null;
             /** Referral Code */
@@ -3506,6 +3527,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Pickup At */
+            pickup_at: string | null;
             /** Started At */
             started_at: string | null;
             /** Ready At */
@@ -3794,6 +3817,15 @@ export interface components {
             today: components["schemas"]["AppointmentOut"][];
             /** Pending */
             pending: components["schemas"]["AppointmentOut"][];
+        };
+        /** PickupUpdate */
+        PickupUpdate: {
+            /** Version */
+            version: number;
+            /** Acting Employee Id */
+            acting_employee_id?: string | null;
+            /** Pickup At */
+            pickup_at: string | null;
         };
         /** PlanPriceIO */
         PlanPriceIO: {
@@ -6059,6 +6091,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DetailsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_pickup_api_orders__order_id__pickup_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupUpdate"];
             };
         };
         responses: {

@@ -65,18 +65,18 @@ export function EntryWizard() {
       (sum, [id, q]) => sum + (catalog.data.products.find((p) => p.id === id)?.price_cents ?? 0) * q,
       0,
     )
-    return services + products + otherCents(draft.other)
-  }, [catalog.data, draft.services, draft.other, draft.products, typeId])
+    return services + products + draft.others.reduce((sum, o) => sum + otherCents(o), 0)
+  }, [catalog.data, draft.services, draft.others, draft.products, typeId])
 
   if (catalog.isLoading || employees.isLoading || !catalog.data) return <PageLoader />
 
   const missing = plateStepMissing(draft)
   const services = offeredFor(draft.services, catalog.data.services, typeId)
-  const canNext = step === 0 ? missing.length === 0 : step === 1 ? servicesReady(services, draft.other, catalog.data.services) : true
+  const canNext = step === 0 ? missing.length === 0 : step === 1 ? servicesReady(services, draft.others, catalog.data.services) : true
 
   const submit = async (employeeId: string) => {
     const items: ItemIn[] = [
-      ...serviceItems(services, draft.other),
+      ...serviceItems(services, draft.others),
       ...Object.entries(draft.products)
         .filter(([, q]) => q > 0)
         .map(([id, q]) => ({ kind: 'product' as const, product_id: id, quantity: q })),
@@ -167,8 +167,8 @@ export function EntryWizard() {
             vehicleTypeId={typeId}
             card={draft.card}
             selected={services}
-            other={draft.other}
-            onOther={(other) => set((d) => ({ ...d, other }))}
+            others={draft.others}
+            onOthers={(others) => set((d) => ({ ...d, others }))}
             products={draft.products}
             onToggle={(id) => set((d) => ({ ...d, services: toggleService(services, id, catalog.data.services) }))}
             onProduct={(id, qty) => set((d) => ({ ...d, products: { ...d.products, [id]: qty } }))}

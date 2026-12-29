@@ -3073,13 +3073,17 @@ export interface components {
             /** Acting Employee Id */
             acting_employee_id?: string | null;
         };
-        /** ExtraIn */
+        /**
+         * ExtraIn
+         * @description Serviço do catálogo, ou "Outros" com o nome e o valor digitados.
+         */
         ExtraIn: {
-            /**
-             * Service Id
-             * Format: uuid
-             */
-            service_id: string;
+            /** Service Id */
+            service_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Price Cents */
+            price_cents?: number | null;
             /** Note */
             note?: string | null;
             /** Media Id */
@@ -3094,11 +3098,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Service Id
-             * Format: uuid
-             */
-            service_id: string;
+            /** Service Id */
+            service_id: string | null;
             /** Description */
             description: string;
             /** Price Cents */

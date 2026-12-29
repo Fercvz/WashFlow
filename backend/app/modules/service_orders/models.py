@@ -214,7 +214,8 @@ class OrderExtra(IdMixin, TenantMixin, TimestampMixin, Base):
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
-    service_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    # Vazio = "Outros": nome e valor digitados na hora.
+    service_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     description: Mapped[str] = mapped_column(String(120))
     price_cents: Mapped[int] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(Text)

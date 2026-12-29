@@ -167,9 +167,6 @@ def _build_items(
 ) -> list[ServiceOrderItem]:
     built: list[ServiceOrderItem] = []
     fees: list[bool] = []
-    rules.check_single_other(
-        sum(i.kind == ItemKind.SERVICE and i.service_id is None for i in items)
-    )
     for item in items:
         if item.kind == ItemKind.SERVICE and item.service_id is None:
             # "Outros": sem serviço do catálogo, então não conta para clube nem fidelidade.
@@ -869,19 +866,29 @@ def _extra_message(
     )
 
 
+def _audit_name(extra: OrderExtra) -> str:
+    """O texto digitado em "Outros" pode citar a pessoa: não vai para a auditoria."""
+    return extra.description if extra.service_id else "Outros"
+
+
 def propose_extra(
     ctx: Ctx, order_id: uuid.UUID, data: ExtraIn
 ) -> tuple[ServiceOrder, OrderExtra, str, str]:
     db = ctx.db
     order = get_order(db, order_id, lock=True)
     rules.check_editable(order.status)
-    item = _build_items(
-        db, order.vehicle_type_id, [ItemIn(kind=ItemKind.SERVICE, service_id=data.service_id)]
-    )[0]
-    on_order = {i.service_id for i in repo.items_of(db, [order.id])}
-    rules.check_extra_service_new(data.service_id in on_order)
-    if repo.pending_extra_for_service(db, order.id, data.service_id) is not None:
-        raise Conflict("extra_pending", "Este serviço já foi enviado e aguarda o cliente.")
+    wanted = ItemIn(
+        kind=ItemKind.SERVICE,
+        service_id=data.service_id,
+        description=data.description,
+        price_cents=data.price_cents,
+    )
+    item = _build_items(db, order.vehicle_type_id, [wanted])[0]
+    if data.service_id is not None:
+        on_order = {i.service_id for i in repo.items_of(db, [order.id])}
+        rules.check_extra_service_new(data.service_id in on_order)
+        if repo.pending_extra_for_service(db, order.id, data.service_id) is not None:
+            raise Conflict("extra_pending", "Este serviço já foi enviado e aguarda o cliente.")
     if data.media_id is not None:
         media = repo.media_by_id(db, data.media_id)
         if media is None or media.order_id != order.id or media.deleted_at is not None:
@@ -907,7 +914,7 @@ def propose_extra(
         entity="service_order",
         entity_id=order.id,
         number=order.number,
-        service=extra.description,
+        service=_audit_name(extra),
         price_cents=extra.price_cents,
     )
     text, url = _extra_message(db, order, extra, ctx.base_url)
@@ -968,7 +975,7 @@ def decide_extra(
         entity="service_order",
         entity_id=order.id,
         number=order.number,
-        service=extra.description,
+        service=_audit_name(extra),
         price_cents=extra.price_cents,
     )
     if customer_id is not None:

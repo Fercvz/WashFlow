@@ -16,6 +16,14 @@ from app.modules.service_orders.models import (
 )
 
 
+def _typed_name(description: str | None, price_cents: int | None) -> str:
+    """Serviço em "Outros": precisa do nome e do valor."""
+    name = (description or "").strip()
+    if len(name) < 2 or price_cents is None:
+        raise ValueError("Informe o serviço e o valor.")
+    return name
+
+
 class ItemIn(Schema):
     kind: ItemKind
     service_id: uuid.UUID | None = None
@@ -31,9 +39,7 @@ class ItemIn(Schema):
         if typed and (self.kind != ItemKind.SERVICE or self.service_id):
             raise ValueError("Nome e valor digitados valem só para o serviço em Outros.")
         if self.kind == ItemKind.SERVICE and not self.service_id:
-            self.description = (self.description or "").strip()
-            if len(self.description) < 2 or self.price_cents is None:
-                raise ValueError("Informe o serviço e o valor.")
+            self.description = _typed_name(self.description, self.price_cents)
         if self.kind == ItemKind.PRODUCT and not self.product_id:
             raise ValueError("Informe o produto.")
         return self
@@ -174,7 +180,7 @@ class CancelRequestOut(Schema):
 
 class ExtraOut(Schema):
     id: uuid.UUID
-    service_id: uuid.UUID
+    service_id: uuid.UUID | None  # vazio = "Outros"
     description: str
     price_cents: int
     note: str | None
@@ -187,10 +193,22 @@ class ExtraOut(Schema):
 
 
 class ExtraIn(Schema):
-    service_id: uuid.UUID
+    """Serviço do catálogo, ou "Outros" com o nome e o valor digitados."""
+
+    service_id: uuid.UUID | None = None
+    description: str | None = Field(default=None, max_length=80)
+    price_cents: int | None = Field(default=None, ge=1, le=9_999_999)
     note: str | None = Field(default=None, max_length=300)
     media_id: uuid.UUID | None = None  # foto mostrando o motivo (enviada antes, como as outras)
     acting_employee_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _ref(self) -> "ExtraIn":
+        if self.service_id is None:
+            self.description = _typed_name(self.description, self.price_cents)
+        elif self.description is not None or self.price_cents is not None:
+            raise ValueError("Nome e valor digitados valem só para o serviço em Outros.")
+        return self
 
 
 class ExtraDecideIn(Schema):

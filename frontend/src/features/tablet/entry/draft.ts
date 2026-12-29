@@ -6,7 +6,7 @@ import type { Gender } from '@/shared/ui/ChoicePills'
 
 export type PhotoDraft = { blob: Blob; preview: string; angle: string; fileName: string; isVideo: boolean }
 
-/** "Outros": serviço fora do catálogo, com nome e valor digitados. Nulo = não marcado. */
+/** "Outros": serviço fora do catálogo, com nome e valor digitados. */
 export type OtherService = { name: string; price: string }
 
 export type Draft = {
@@ -25,7 +25,7 @@ export type Draft = {
     gender?: Gender
   }
   services: string[]
-  other: OtherService | null
+  others: OtherService[]
   products: Record<string, number>
   photos: PhotoDraft[]
   damages: DamageMark[]
@@ -44,7 +44,7 @@ export const emptyDraft = (): Draft => ({
   vehicle: { vehicle_type_id: '', model: '', color: '' },
   customer: { name: '', whatsapp: '', email: '', cpf: '', birth_date: '', accepts_marketing: true },
   services: [],
-  other: null,
+  others: [],
   products: {},
   photos: [],
   damages: [],
@@ -145,21 +145,19 @@ export function otherMissing(o: OtherService | null): string {
   return name && price ? 'Escreva o serviço e o valor' : name ? 'Escreva o serviço' : price ? 'Coloque o valor' : ''
 }
 
-/** Serviços escolhidos como a API espera, com o "Outros" no fim. */
-export const serviceItems = (ids: string[], other: OtherService | null): ItemIn[] => [
+/** Serviços escolhidos como a API espera, com os de "Outros" no fim. */
+export const serviceItems = (ids: string[], others: OtherService[]): ItemIn[] => [
   ...ids.map((id) => ({ kind: 'service' as const, service_id: id, quantity: 1 })),
-  ...(other ? [{ kind: 'service' as const, description: other.name.trim(), price_cents: otherCents(other), quantity: 1 }] : []),
+  ...others.map((o) => ({ kind: 'service' as const, description: o.name.trim(), price_cents: otherCents(o), quantity: 1 })),
 ]
 
-/** O "Outros" que já está na OS, para alterar os serviços sem perdê-lo. */
-export const otherOf = (items: Order['items']): OtherService | null => {
-  const item = items.find((i) => i.kind === 'service' && !i.service_id)
-  return item ? { name: item.description, price: centsToInput(item.unit_price_cents) } : null
-}
+/** Os "Outros" que já estão na OS, para alterar os serviços sem perdê-los. */
+export const othersOf = (items: Order['items']): OtherService[] =>
+  items.filter((i) => i.kind === 'service' && !i.service_id).map((i) => ({ name: i.description, price: centsToInput(i.unit_price_cents) }))
 
-/** Dá para seguir: um serviço de verdade (do catálogo ou "Outros") e o "Outros" sem nada faltando. */
-export const servicesReady = (selected: string[], other: OtherService | null, services: ServiceRef[]) =>
-  !otherMissing(other) && (!!other || hasRealService(selected, services))
+/** Dá para seguir: um serviço de verdade (do catálogo ou "Outros") e os "Outros" sem nada faltando. */
+export const servicesReady = (selected: string[], others: OtherService[], services: ServiceRef[]) =>
+  !others.some(otherMissing) && (others.length > 0 || hasRealService(selected, services))
 
 /** A taxa (ex.: barro) só soma: a OS precisa de pelo menos um serviço de verdade. */
 export const hasRealService = (selected: string[], services: ServiceRef[]) =>

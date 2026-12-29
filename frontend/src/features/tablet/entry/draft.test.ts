@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Order, VehicleCard } from '@/api/client'
-import { emptyDraft, otherMissing, otherOf, plateStepMissing, registering, serviceItems, servicesReady, withCard, type Draft } from './draft'
+import { emptyDraft, otherMissing, othersOf, plateStepMissing, registering, serviceItems, servicesReady, withCard, type Draft } from './draft'
 
 const newCar = (): Draft => ({ ...emptyDraft(), plate: 'ABC1D23', vehicle: { vehicle_type_id: 't', model: 'Onix', color: 'Prata' } })
 const card = (walk_in: boolean, open: number | null = null) =>
@@ -46,20 +46,20 @@ describe('serviço "Outros"', () => {
     expect(otherMissing({ name: '', price: '' })).toBe('Escreva o serviço e o valor')
     expect(otherMissing({ name: 'Tapete', price: '0' })).toBe('Coloque o valor')
     expect(otherMissing({ name: 'Tapete', price: '100000' })).toBe('Coloque o valor')
-    expect(servicesReady(['wash'], { name: 'Tapete', price: '' }, list)).toBe(false)
+    expect(servicesReady(['wash'], [{ name: 'Tapete', price: '' }], list)).toBe(false)
   })
   it('abre a OS sozinho, com lavagem ou com taxa', () => {
-    expect(servicesReady([], tapete, list)).toBe(true)
-    expect(servicesReady(['mud'], tapete, list)).toBe(true)
-    expect(servicesReady(['wash'], null, list)).toBe(true)
-    expect(servicesReady([], null, list)).toBe(false)
+    expect(servicesReady([], [tapete], list)).toBe(true)
+    expect(servicesReady(['mud'], [tapete], list)).toBe(true)
+    expect(servicesReady(['wash'], [], list)).toBe(true)
+    expect(servicesReady([], [], list)).toBe(false)
   })
   it('vai para a API em centavos e volta igual ao alterar a OS', () => {
-    expect(serviceItems(['wash'], tapete)).toEqual([
+    expect(serviceItems(['wash'], [tapete])).toEqual([
       { kind: 'service', service_id: 'wash', quantity: 1 },
       { kind: 'service', description: 'Lavar tapete', price_cents: 3550, quantity: 1 },
     ])
     const saved = [{ kind: 'service', service_id: null, description: 'Lavar tapete', unit_price_cents: 3550 }] as unknown as Order['items']
-    expect(otherOf(saved)).toEqual({ name: 'Lavar tapete', price: '35,50' })
+    expect(othersOf([...saved, ...saved])).toEqual([1, 2].map(() => ({ name: 'Lavar tapete', price: '35,50' })))
   })
 })

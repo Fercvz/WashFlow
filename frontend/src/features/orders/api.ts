@@ -154,7 +154,7 @@ export function useOrderActions() {
       onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: keys.order(v.orderId) }),
     }),
     proposeExtra: useMutation({
-      mutationFn: ({ id, ...body }: { id: string; service_id: string; note: string | null; media_id: string | null; acting_employee_id?: string | null }) =>
+      mutationFn: ({ id, ...body }: { id: string } & S['ExtraIn']) =>
         unwrap(api.POST('/api/orders/{order_id}/extras', { ...path(id), body })),
       onSuccess: (res) => {
         qc.setQueryData(keys.order(res.order.id), res.order)

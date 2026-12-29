@@ -3,6 +3,8 @@ import { Check, Clock3, MessageCircle, Sparkles, Trash2, Undo2, X } from 'lucide
 import { useMemo, useState } from 'react'
 import { uploadMedia, type Extra, type Order } from '@/api/client'
 import { money } from '@/lib/format'
+import { otherCents, otherMissing, type OtherService } from '@/features/tablet/entry/draft'
+import { OtherCard } from '@/features/tablet/entry/OtherCard'
 import { Button } from '@/shared/ui/Button'
 import { Badge, Card, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
@@ -121,6 +123,8 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
   const toast = useToast()
   const sendWhatsApp = useWhatsApp()
   const [serviceId, setServiceId] = useState<string | null>(null)
+  const [other, setOther] = useState<OtherService | null>(null) // digitado na hora, no lugar de um do catálogo
+  const ready = other ? !otherMissing(other) : !!serviceId
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState<Captured | null>(null)
   const [sending, setSending] = useState(false)
@@ -134,13 +138,13 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
   }, [catalog.data, order])
 
   const send = async () => {
-    if (!serviceId) return
+    if (!ready) return
     setSending(true)
     try {
       const media = photo ? await uploadMedia(order.id, photo.blob, photo.fileName, 'Serviço extra', null) : null
       const res = await actions.proposeExtra.mutateAsync({
         id: order.id,
-        service_id: serviceId,
+        ...(other ? { description: other.name.trim(), price_cents: otherCents(other) } : { service_id: serviceId }),
         note: note.trim() || null,
         media_id: media?.id ?? null,
       })
@@ -160,19 +164,28 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
       title="Sugerir serviço extra"
       wide
       footer={
-        <Button size="lg" block disabled={!serviceId} loading={sending} onClick={send} icon={order.customer_whatsapp ? <MessageCircle className="size-6" /> : <Check className="size-6" />}>
+        <Button size="lg" block disabled={!ready} loading={sending} onClick={send} icon={order.customer_whatsapp ? <MessageCircle className="size-6" /> : <Check className="size-6" />}>
           {order.customer_whatsapp ? 'Enviar para o cliente aprovar' : 'Salvar sugestão'}
         </Button>
       }
     >
-      {options.length === 0 ? (
-        <p className="text-muted">Todos os serviços oferecidos para este veículo já estão na OS.</p>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+      <OtherCard
+        other={other}
+        ready="Pronto para sugerir"
+        onChange={(next) => {
+          setOther(next)
+          setServiceId(null)
+        }}
+      />
+      {options.length > 0 && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {options.map((s) => (
             <button
               key={s.id}
-              onClick={() => setServiceId(s.id)}
+              onClick={() => {
+                setServiceId(s.id)
+                setOther(null)
+              }}
               className={clsx(
                 'flex min-h-16 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition',
                 serviceId === s.id ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-line hover:ring-brand-300',

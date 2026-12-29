@@ -32,7 +32,7 @@ Toque **Pago** e escolha a forma (Pix, Débito, Crédito, Dinheiro).
 - **Laranja**: a receber
 
 ## Achou algo a mais no carro?
-Na OS, toque **Serviço extra**, tire a foto e envie. O cliente aprova pelo link.
+Na OS, toque **Sugerir serviço**, escolha na lista ou em **Outros** (escreva o serviço e o valor), tire a foto e envie. O cliente aprova pelo link.
 
 ## Cliente tem código de indicação?
 Na entrada de cliente **novo**, preencha "Código de indicação". Os dois ganham desconto na próxima.

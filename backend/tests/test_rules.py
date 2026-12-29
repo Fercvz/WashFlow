@@ -139,6 +139,7 @@ def test_mask_cpf() -> None:
 
     assert mask_cpf("52998224725") == "***.982.247-**"
     assert mask_cpf("123") == "***"
+    assert mask_cpf("") == ""  # não informado
 
 
 def test_extra_message_drops_empty_note_line() -> None:

@@ -3,6 +3,7 @@
 ## Carro chegou
 1. Toque **Entrada**.
 2. Digite a **placa**. Carro conhecido aparece sozinho; carro novo pede modelo, cor e dados do cliente.
+   Do cliente, só **nome** e **WhatsApp** são obrigatórios; e-mail, CPF e aniversário podem ficar para depois.
    Lavagem única, sem cadastro? Toque **Não informar (lavagem única)**: entra como *Cliente avulso*.
 3. Escolha os **serviços**. Carro ou caminhonete com muito barro? Toque **Taxa de barro**.
 4. **Fotos**: tire as 4 fotos (frente, trás, lados) e marque riscos no desenho, se tiver.

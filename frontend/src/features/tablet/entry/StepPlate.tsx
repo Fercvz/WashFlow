@@ -8,7 +8,7 @@ import { cleanPlate, isValidPlate, plateKey } from '@/lib/plate'
 import { Field, PlateBadge } from '@/shared/ui/primitives'
 import { GenderPicker } from '@/shared/ui/ChoicePills'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
-import { maskCpf, maskPhone, withCard, type Draft } from './draft'
+import { cpfIssue, emailIssue, maskCpf, maskPhone, withCard, type Draft } from './draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
 import { SwitchRow } from '@/shared/ui/Switch'
 
@@ -89,9 +89,9 @@ function CustomerFields({ draft, set }: { draft: Draft; set: (fn: (d: Draft) => 
               value={draft.customer.whatsapp}
               onChange={(e) => setCustomer({ whatsapp: maskPhone(e.target.value) })}
             />
-            <Field label="E-mail" type="email" inputMode="email" value={draft.customer.email} onChange={(e) => setCustomer({ email: e.target.value })} />
-            <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={draft.customer.cpf} onChange={(e) => setCustomer({ cpf: maskCpf(e.target.value) })} />
-            <Field label="Data de aniversário" type="date" value={draft.customer.birth_date} onChange={(e) => setCustomer({ birth_date: e.target.value })} />
+            <Field label="E-mail (opcional)" error={emailIssue(draft.customer.email)} type="email" inputMode="email" value={draft.customer.email} onChange={(e) => setCustomer({ email: e.target.value })} />
+            <Field label="CPF (opcional)" error={cpfIssue(draft.customer.cpf)} inputMode="numeric" placeholder="000.000.000-00" value={draft.customer.cpf} onChange={(e) => setCustomer({ cpf: maskCpf(e.target.value) })} />
+            <Field label="Data de aniversário (opcional)" type="date" value={draft.customer.birth_date} onChange={(e) => setCustomer({ birth_date: e.target.value })} />
             <div className="sm:col-span-2">
               <GenderPicker value={draft.customer.gender ?? ''} onChange={(gender) => setCustomer({ gender })} />
             </div>

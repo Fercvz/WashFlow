@@ -2678,25 +2678,19 @@ export interface components {
         };
         /**
          * CustomerIn
-         * @description Todos os dados são obrigatórios já na entrada (decisão do projeto).
+         * @description Nome e WhatsApp são obrigatórios. E-mail, CPF e aniversário podem ficar para depois.
          */
         CustomerIn: {
             /** Name */
             name: string;
             /** Whatsapp */
             whatsapp: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
+            /** Email */
+            email?: string | null;
             /** Cpf */
-            cpf: string;
-            /**
-             * Birth Date
-             * Format: date
-             */
-            birth_date: string;
+            cpf?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
             /**
              * Accepts Marketing
              * @default false
@@ -2758,11 +2752,8 @@ export interface components {
             email: string;
             /** Cpf */
             cpf: string;
-            /**
-             * Birth Date
-             * Format: date
-             */
-            birth_date: string;
+            /** Birth Date */
+            birth_date: string | null;
             /** Accepts Marketing */
             accepts_marketing: boolean;
             /**
@@ -3913,11 +3904,8 @@ export interface components {
             whatsapp: string;
             /** Email */
             email: string;
-            /**
-             * Birth Date
-             * Format: date
-             */
-            birth_date: string;
+            /** Birth Date */
+            birth_date: string | null;
             /** Accepts Marketing */
             accepts_marketing: boolean;
             /** Cpf Masked */
@@ -3929,16 +3917,10 @@ export interface components {
             name: string;
             /** Whatsapp */
             whatsapp: string;
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /**
-             * Birth Date
-             * Format: date
-             */
-            birth_date: string;
+            /** Email */
+            email?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
             /** Accepts Marketing */
             accepts_marketing: boolean;
         };

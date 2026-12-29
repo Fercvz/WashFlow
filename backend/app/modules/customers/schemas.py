@@ -1,20 +1,21 @@
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
 from pydantic import EmailStr, Field, model_validator
 
-from app.core.schemas import Schema
+from app.core.schemas import BlankAsNone, Schema
 from app.modules.recurring.schemas import ClubFlags
 
 
 class CustomerIn(Schema):
-    """Todos os dados são obrigatórios já na entrada (decisão do projeto)."""
+    """Nome e WhatsApp são obrigatórios. E-mail, CPF e aniversário podem ficar para depois."""
 
     name: str = Field(min_length=2, max_length=120)
     whatsapp: str = Field(min_length=10, max_length=20)
-    email: EmailStr
-    cpf: str = Field(min_length=11, max_length=14)
-    birth_date: date
+    email: Annotated[EmailStr | None, BlankAsNone] = None
+    cpf: Annotated[str | None, Field(min_length=11, max_length=14), BlankAsNone] = None
+    birth_date: Annotated[date | None, BlankAsNone] = None
     accepts_marketing: bool = False
     gender: str | None = Field(default=None, pattern="^[FM]$")  # F, M ou não informado
 
@@ -55,9 +56,9 @@ class CustomerOut(Schema):
     id: uuid.UUID
     name: str
     whatsapp: str
-    email: str
-    cpf: str
-    birth_date: date
+    email: str  # vazio = não informado
+    cpf: str  # vazio = não informado
+    birth_date: date | None
     accepts_marketing: bool
     created_at: datetime
     erased_at: datetime | None = None  # LGPD: dados pessoais apagados

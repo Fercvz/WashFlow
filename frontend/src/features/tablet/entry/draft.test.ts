@@ -8,8 +8,13 @@ const card = (walk_in: boolean, open: number | null = null) =>
 
 describe('entrada sem os dados do cliente', () => {
   it('carro novo pede os dados, a não ser que seja lavagem única', () => {
-    expect(plateStepMissing(newCar())).toEqual(['nome', 'WhatsApp', 'e-mail', 'CPF', 'aniversário'])
+    expect(plateStepMissing(newCar())).toEqual(['nome', 'WhatsApp'])
     expect(plateStepMissing({ ...newCar(), walkIn: true })).toEqual([])
+  })
+  it('e-mail, CPF e aniversário são opcionais, mas não podem estar errados', () => {
+    const customer = { ...emptyDraft().customer, name: 'Ana', whatsapp: '(43) 99123-4501' }
+    expect(plateStepMissing({ ...newCar(), customer })).toEqual([])
+    expect(plateStepMissing({ ...newCar(), customer: { ...customer, email: 'ana@', cpf: '111' } })).toEqual(['corrigir o e-mail', 'corrigir o CPF'])
   })
   it('o carro continua obrigatório na lavagem única', () => {
     expect(plateStepMissing({ ...emptyDraft(), walkIn: true })).toEqual(['placa', 'tipo', 'modelo', 'cor'])

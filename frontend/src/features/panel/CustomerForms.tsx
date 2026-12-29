@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, unwrap } from '@/api/client'
 import { useCatalog } from '@/features/orders/api'
-import { cpfValid, maskCpf, maskPhone } from '@/features/tablet/entry/draft'
+import { cpfIssue, customerMissing, emailIssue, maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from '@/features/tablet/entry/vehicleCatalog'
 import { cleanPlate, isValidPlate } from '@/lib/plate'
 import { Button } from '@/shared/ui/Button'
@@ -60,13 +60,9 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
   const [car, setCar] = useState<Car>(emptyCar)
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }))
   const missing = [
-    form.name.trim().length < 2 && 'nome',
-    ![10, 11].includes(form.whatsapp.replace(/\D/g, '').length) && 'WhatsApp',
-    !/^\S+@\S+\.\S+$/.test(form.email.trim()) && 'e-mail',
-    !cpfValid(form.cpf) && 'CPF',
-    !form.birth_date && 'aniversário',
+    ...customerMissing(form),
     ...(carStarted(car) ? carMissing(car).map((m) => `${m} do carro`) : []),
-  ].filter(Boolean) as string[]
+  ]
 
   const save = useMutation({
     mutationFn: async () => {
@@ -108,9 +104,9 @@ export function NewCustomerSheet({ open, onClose }: { open: boolean; onClose: ()
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nome completo" className="sm:col-span-2" value={form.name} onChange={(e) => set({ name: e.target.value })} />
           <Field label="WhatsApp" inputMode="tel" placeholder="(43) 99999-0000" value={form.whatsapp} onChange={(e) => set({ whatsapp: maskPhone(e.target.value) })} />
-          <Field label="E-mail" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
-          <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
-          <Field label="Data de aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
+          <Field label="E-mail (opcional)" error={emailIssue(form.email)} type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
+          <Field label="CPF (opcional)" error={cpfIssue(form.cpf)} inputMode="numeric" placeholder="000.000.000-00" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
+          <Field label="Data de aniversário (opcional)" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
           <div className="sm:col-span-2">
             <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
           </div>

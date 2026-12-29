@@ -29,6 +29,8 @@ def link_url(base: str, slug: str, token: str) -> str:
 
 def mask_cpf(cpf: str) -> str:
     """O cliente confere o CPF sem que ele apareça inteiro na tela."""
+    if not cpf:
+        return ""  # não informado
     if len(cpf) != 11:
         return "***"
     return f"***.{cpf[3:6]}.{cpf[6:9]}-**"

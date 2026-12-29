@@ -69,23 +69,27 @@ export const registering = (d: Draft) => !d.walkIn && (!d.card || d.card.walk_in
 /** O que ainda falta para seguir do passo da placa (mensagens curtas para o tablet). */
 export function plateStepMissing(d: Draft): string[] {
   if (d.card?.open_order_number) return ['Este carro já está no pátio']
-  if (d.card) return registering(d) ? customerMissing(d) : []
+  if (d.card) return registering(d) ? customerMissing(d.customer) : []
   const miss: string[] = []
   if (!d.noPlate && !isValidPlate(d.plate)) miss.push('placa')
   if (!d.vehicle.vehicle_type_id) miss.push('tipo')
   if (!d.vehicle.model.trim()) miss.push('modelo')
   if (!d.vehicle.color.trim()) miss.push('cor')
-  return registering(d) ? [...miss, ...customerMissing(d)] : miss
+  return registering(d) ? [...miss, ...customerMissing(d.customer)] : miss
 }
 
-function customerMissing(d: Draft): string[] {
+/** Aviso embaixo do campo opcional que ficou pela metade ou errado (vazio = tudo certo). */
+export const emailIssue = (raw: string) => (raw.trim() && !/^\S+@\S+\.\S+$/.test(raw.trim()) ? 'Complete ou deixe em branco' : '')
+export const cpfIssue = (raw: string) =>
+  !raw.trim() || cpfValid(raw) ? '' : digits(raw).length < 11 ? 'Complete ou deixe em branco' : 'CPF inválido. Confira os números'
+
+/** Nome e WhatsApp são obrigatórios. E-mail e CPF podem ficar em branco, mas não errados. */
+export function customerMissing(c: Pick<Draft['customer'], 'name' | 'whatsapp' | 'email' | 'cpf'>): string[] {
   const miss: string[] = []
-  const c = d.customer
   if (c.name.trim().length < 2) miss.push('nome')
   if (![10, 11, 12, 13].includes(digits(c.whatsapp).length)) miss.push('WhatsApp')
-  if (!/^\S+@\S+\.\S+$/.test(c.email.trim())) miss.push('e-mail')
-  if (!cpfValid(c.cpf)) miss.push('CPF')
-  if (!c.birth_date) miss.push('aniversário')
+  if (emailIssue(c.email)) miss.push('corrigir o e-mail')
+  if (cpfIssue(c.cpf)) miss.push('corrigir o CPF')
   return miss
 }
 

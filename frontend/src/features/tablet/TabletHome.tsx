@@ -96,7 +96,8 @@ export function TabletHome() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-32 sm:px-5 lg:px-8">
-      <div className="mb-3 grid grid-cols-4 gap-2" role="tablist" aria-label="Situação dos carros">
+      {/* No celular "Em andamento" ganha um pouco mais de largura, para os quatro nomes ficarem numa linha só. */}
+      <div className="mb-3 grid grid-cols-[1fr_auto_1fr_1fr] gap-1.5 min-[390px]:gap-2 sm:grid-cols-4" role="tablist" aria-label="Situação dos carros">
         {LANES.map((l) => {
           const on = l.key === lane
           const Icon = l.icon
@@ -108,7 +109,7 @@ export function TabletHome() {
               aria-selected={on}
               onClick={() => setLane(l.key)}
               className={clsx(
-                'relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition active:scale-[0.98] sm:flex-row sm:gap-2',
+                'relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 transition active:scale-[0.98] sm:flex-row sm:gap-2',
                 on ? clsx(l.on, 'shadow-sm') : 'bg-white text-ink shadow-sm ring-1 ring-line',
               )}
             >
@@ -118,7 +119,7 @@ export function TabletHome() {
                   {counts[l.key]}
                 </span>
               </span>
-              <span className="w-full text-center text-xs leading-tight font-bold min-[400px]:text-sm sm:w-auto">{l.label}</span>
+              <span className="text-center text-[11px] leading-tight font-bold whitespace-nowrap min-[360px]:text-xs min-[400px]:text-[13px] sm:text-sm">{l.label}</span>
               {l.key === 'queue' && requests > 0 && <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" aria-label="Pedido de agendamento" />}
             </button>
           )
@@ -205,7 +206,7 @@ function Empty({ title, text }: { title: string; text: string }) {
 
 /**
  * Um carro no pátio. À direita, uma coluna de largura fixa: valor, telefone e o botão da próxima ação
- * começam na mesma linha. O cartão todo abre a OS; só o botão da ação fica por cima.
+ * terminam na mesma borda. O cartão todo abre a OS; só o botão da ação fica por cima.
  */
 function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; now: Date; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
   const services = o.services.join(' + ')
@@ -224,7 +225,7 @@ function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { orde
           <PlateBadge plate={o.plate} size="card" />
           <span className="tabular text-sm whitespace-nowrap font-semibold text-muted">OS {o.number}</span>
         </span>
-        <span className="tabular text-lg font-extrabold whitespace-nowrap">{money(o.total_cents)}</span>
+        <span className="tabular text-right text-lg font-extrabold whitespace-nowrap">{money(o.total_cents)}</span>
       </div>
       <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5">
         <span className="truncate font-bold">{o.vehicle_model}</span>
@@ -236,7 +237,7 @@ function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { orde
           <span className="truncate">{o.customer_name}</span>
         </span>
         {o.customer_whatsapp && (
-          <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             <Phone className="size-4 shrink-0 text-brand-500" />
             <span className="tabular">{phoneBR(o.customer_whatsapp)}</span>
           </span>
@@ -267,7 +268,7 @@ const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_9.125rem] items-center gap-x-2 mi
 
 /** O botão da próxima ação, com ícone e palavra: Iniciar → Pronto → Pago; depois só o resultado, do mesmo tamanho. */
 function NextAction({ order: o, onStart, onReady, onPay, busy }: { order: OrderCard; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
-  const base = 'flex h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-bold'
+  const base = 'flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-bold'
   const button = clsx(base, 'relative z-10 text-white shadow-sm transition active:scale-95 disabled:opacity-50')
   if (o.status === 'queued')
     return (

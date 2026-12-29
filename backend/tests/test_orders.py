@@ -1,7 +1,10 @@
 """Fluxo da OS de ponta a ponta, com banco real."""
 
 import uuid
+from datetime import timedelta
 
+from app.core.db import SessionLocal, set_tenant
+from app.modules.service_orders.models import ServiceOrder
 from tests.conftest import CUSTOMER, Shop, login, new_order_payload
 
 
@@ -228,6 +231,44 @@ def test_undo_payment_voids_it(shop: Shop) -> None:
     assert undone.status_code == 200, undone.text
     assert undone.json()["status"] == "ready" and undone.json()["payment"] is None
     assert login(shop.owner_email).get("/api/dashboard").json()["revenue_today_cents"] == 0
+
+
+def test_tablet_steps_back_one_stage_at_a_time(shop: Shop) -> None:
+    """Pronta → em andamento → na fila, no login do tablet."""
+    tablet = login(shop.tablet_email)
+    order = _create(tablet, shop)
+    url = f"/api/orders/{order['id']}"
+    started = tablet.post(f"{url}/start", json={"version": order["version"]}).json()
+    ready = tablet.post(f"{url}/ready", json={"version": started["version"]}).json()["order"]
+
+    working = tablet.post(f"{url}/ready/undo", json={"version": ready["version"]})
+    assert working.status_code == 200, working.text
+    assert working.json()["status"] == "in_progress" and working.json()["ready_at"] is None
+    queued = tablet.post(f"{url}/start/undo", json={"version": working.json()["version"]})
+    assert queued.status_code == 200, queued.text
+    assert queued.json()["status"] == "queued" and queued.json()["started_at"] is None
+
+
+def test_tablet_cannot_undo_payment_after_two_minutes(shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    order = _create(tablet, shop)
+    url = f"/api/orders/{order['id']}"
+    ready = tablet.post(f"{url}/ready", json={"version": order["version"]}).json()["order"]
+    pay = {"version": ready["version"], "idempotency_key": uuid.uuid4().hex, "method": "cash"}
+    assert tablet.post(f"{url}/pay", json=pay).status_code == 200
+    with SessionLocal() as db, db.begin():
+        set_tenant(db, shop.tenant_id)
+        saved = db.get(ServiceOrder, uuid.UUID(order["id"]))
+        assert saved is not None and saved.delivered_at is not None
+        saved.delivered_at -= timedelta(minutes=3)
+
+    paid = tablet.get(url).json()
+    late = tablet.post(f"{url}/pay/undo", json={"version": paid["version"]})
+    assert late.status_code == 409
+    assert late.json()["error"]["code"] == "undo_expired"
+    owner = login(shop.owner_email)
+    fixed = owner.post(f"{url}/pay/undo", json={"version": paid["version"]})
+    assert fixed.status_code == 200, fixed.text
 
 
 def test_tablet_requests_cancel_and_owner_approves(shop: Shop) -> None:

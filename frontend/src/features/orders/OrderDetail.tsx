@@ -33,7 +33,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
 import { isOwner, isStaff, useMe } from '@/features/auth/useMe'
@@ -51,6 +51,7 @@ import { CarDiagram } from './CarDiagram'
 import { ExtrasCard } from './extras'
 import { CaptureButton, DamageSheet } from './inspection'
 import { PaymentSheet } from './PaymentSheet'
+import { stepBack } from './stepBack'
 import { useUploads } from './uploads'
 import { useQuickActions } from './useQuickActions'
 
@@ -307,6 +308,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 )}
               </div>
             )}
+            <StepBack order={o} staff={staff} />
             {o.status === 'delivered' && o.customer_whatsapp && (
               <div className="p-4">
                 <Button size="lg" variant="secondary" block onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
@@ -463,11 +465,6 @@ export function OrderDetail({ backTo }: { backTo: string }) {
           )}
           {open && (
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              {o.status === 'ready' && (
-                <Button size="lg" variant="secondary" onClick={() => actions.undoReady.mutate({ id: o.id, version: o.version }, { onError: fail })} icon={<RotateCcw className="size-5" />}>
-                  Voltar para em andamento
-                </Button>
-              )}
               {!o.cancel_pending && (
                 <Button size="lg" variant="danger" onClick={() => setSheet('cancel')} icon={<Ban className="size-5" />}>
                   {staff ? 'Cancelar OS' : 'Pedir cancelamento'}
@@ -510,6 +507,41 @@ export function OrderDetail({ backTo }: { backTo: string }) {
       <DiscountSheet key={`d${o.version}`} order={o} open={sheet === 'discount'} onClose={() => setSheet(null)} employees={staff ? [] : (employees.data ?? [])} />
       <CancelSheet order={o} staff={staff} open={sheet === 'cancel'} onClose={() => setSheet(null)} />
       <DeleteSheet order={o} open={sheet === 'delete'} onClose={() => setSheet(null)} onDone={() => navigate(backTo)} />
+    </div>
+  )
+}
+
+/** Voltar uma etapa, para quem tocou no botão errado: um toque, sem "Tem certeza?". */
+function StepBack({ order: o, staff }: { order: Order; staff: boolean }) {
+  const actions = useOrderActions()
+  const toast = useToast()
+  const [now, setNow] = useState(() => Date.now())
+  const step = stepBack(o, staff, now)
+  // O tablet só volta uma OS finalizada por 2 minutos: quando o tempo acaba, o botão some.
+  const timed = step?.action === 'undoPay'
+  useEffect(() => {
+    if (!timed) return
+    const timer = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [timed])
+  if (!step) return null
+  return (
+    <div className="p-4">
+      <Button
+        size="lg"
+        variant="secondary"
+        block
+        loading={actions[step.action].isPending}
+        onClick={() =>
+          actions[step.action].mutate(
+            { id: o.id, version: o.version },
+            { onSuccess: () => toast.success(`OS ${o.number} voltou para ${step.to}.`, undefined, undefined, `order:${o.id}`), onError: (e) => toast.error(e.message) },
+          )
+        }
+        icon={<RotateCcw className="size-5" />}
+      >
+        Voltar para {step.to}
+      </Button>
     </div>
   )
 }

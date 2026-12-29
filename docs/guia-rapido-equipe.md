@@ -17,7 +17,8 @@ Na fila, cada carro mostra a **retirada** e quanto falta. Quem vem antes pode pa
 Faltando meia hora ou menos, a hora fica destacada. O cliente mudou a hora? Abra a OS e toque **Mudar**.
 
 ## Terminou a lavagem
-Toque **Pronto** no carro. O cliente recebe a mensagem pelo WhatsApp. Errou? Toque **Desfazer**.
+Toque **Pronto** no carro. O WhatsApp abre com a mensagem: toque em enviar. Não abriu?
+Toque **Avisar no WhatsApp**. Errou? Toque **Desfazer**.
 
 ## Cliente pagou
 Toque **Pago** e escolha a forma (Pix, Débito, Crédito, Dinheiro).

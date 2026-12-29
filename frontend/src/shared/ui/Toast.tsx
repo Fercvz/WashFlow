@@ -51,23 +51,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             role="status"
             className={clsx(
-              'pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-float animate-up',
+              'pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-float animate-up',
               t.kind === 'success' ? 'bg-slate-900' : 'bg-red-600',
             )}
           >
             {t.kind === 'success' ? <CheckCircle2 className="size-6 shrink-0 text-emerald-400" /> : <CircleAlert className="size-6 shrink-0" />}
-            <p className="flex-1 text-[15px] font-medium">{t.text}</p>
-            {t.action && (
-              <button
-                onClick={() => {
-                  t.action?.onClick()
-                  remove(t.id)
-                }}
-                className="flex h-11 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 font-bold text-white hover:bg-emerald-600"
-              >
-                {t.action.icon} {t.action.label}
-              </button>
-            )}
+            <p className="min-w-0 flex-1 text-[15px] font-medium">{t.text}</p>
             {t.undo && (
               <button
                 onClick={() => {
@@ -77,6 +66,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 className="flex h-11 items-center gap-1.5 rounded-xl bg-white/15 px-4 font-bold hover:bg-white/25"
               >
                 <Undo2 className="size-5" /> Desfazer
+              </button>
+            )}
+            {/* Próximo passo do aviso: botão grande, na largura toda, embaixo do texto. */}
+            {t.action && (
+              <button
+                onClick={() => {
+                  t.action?.onClick()
+                  remove(t.id)
+                }}
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-lg font-bold text-white hover:bg-emerald-800"
+              >
+                {t.action.icon} {t.action.label}
               </button>
             )}
           </div>

@@ -45,7 +45,8 @@ import { Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { StatusPill, type StatusKind } from '@/shared/ui/StatusPill'
 import { useToast } from '@/shared/ui/Toast'
-import { openWhatsApp, useCatalog, useEmployees, useOrder, useOrderActions } from './api'
+import { useCatalog, useEmployees, useOrder, useOrderActions } from './api'
+import { useWhatsApp } from './useWhatsApp'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
 import { CarDiagram } from './CarDiagram'
 import { ExtrasCard } from './extras'
@@ -172,6 +173,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const uploads = useUploads()
   const quick = useQuickActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [sheet, setSheet] = useState<null | 'services' | 'discount' | 'cancel' | 'settle' | 'delete'>(null)
   const [pickupOpen, setPickupOpen] = useState(false)
   const [damageAt, setDamageAt] = useState<{ x: number; y: number } | null>(null)
@@ -285,7 +287,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                     variant="secondary"
                     onClick={() =>
                       unwrap(api.GET('/api/orders/{order_id}/ready-message', { params: { path: { order_id: o.id } } }))
-                        .then((res) => openWhatsApp(res.whatsapp_url))
+                        .then((res) => sendWhatsApp(res.whatsapp_url))
                         .catch(fail)
                     }
                     icon={<MessageCircle className="size-6 text-emerald-600" />}

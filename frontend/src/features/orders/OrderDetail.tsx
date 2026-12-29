@@ -51,6 +51,8 @@ import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
 import { CarDiagram } from './CarDiagram'
 import { ExtrasCard } from './extras'
 import { CaptureButton, DamageSheet } from './inspection'
+import { pickupLabel } from './pickup'
+import { PickupSheet } from './PickupPicker'
 import { PaymentSheet } from './PaymentSheet'
 import { useUploads } from './uploads'
 import { useQuickActions } from './useQuickActions'
@@ -173,6 +175,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const toast = useToast()
   const sendWhatsApp = useWhatsApp()
   const [sheet, setSheet] = useState<null | 'services' | 'discount' | 'cancel' | 'settle' | 'delete'>(null)
+  const [pickupOpen, setPickupOpen] = useState(false)
   const [damageAt, setDamageAt] = useState<{ x: number; y: number } | null>(null)
 
   if (order.isLoading || !order.data) return <PageLoader />
@@ -203,6 +206,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
           )}
         </div>
       )}
+      {pickupOpen && <PickupSheet order={o} onClose={() => setPickupOpen(false)} />}
       <div className="mb-4 flex items-center gap-2">
         <button onClick={() => navigate(backTo)} aria-label="Voltar" className="-ml-2 grid size-12 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100">
           <ArrowLeft className="size-6" />
@@ -234,6 +238,17 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 <CalendarDays className="size-5 shrink-0 text-slate-400" />
                 <span className="tabular">{when}</span>
               </p>
+              {(open || o.pickup_at) && (
+                <div className="flex items-center gap-3">
+                  <Clock className="size-5 shrink-0 text-slate-400" />
+                  <span className="tabular flex-1">{o.pickup_at ? `Retirada: ${pickupLabel(o.pickup_at)}` : 'Retirada sem horário'}</span>
+                  {open && (
+                    <Button variant="ghost" className="min-h-14" onClick={() => setPickupOpen(true)} icon={<Pencil className="size-4" />}>
+                      {o.pickup_at ? 'Mudar' : 'Informar'}
+                    </Button>
+                  )}
+                </div>
+              )}
               <p className="flex items-center gap-3">
                 <UserCog className="size-5 shrink-0 text-slate-400" />
                 <span>Atendido por {o.employee_name}</span>

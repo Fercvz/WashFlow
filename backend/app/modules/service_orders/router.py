@@ -28,6 +28,7 @@ from app.modules.service_orders.schemas import (
     OrderCreate,
     OrderOut,
     PayIn,
+    PickupUpdate,
     ReadyOut,
     SettleIn,
     Versioned,
@@ -105,6 +106,11 @@ def update_details(order_id: uuid.UUID, body: DetailsUpdate, ctx: Ctx = Depends(
     order.notes, order.belongings, order.key_tag = body.notes, body.belongings, body.key_tag
     ctx.db.flush()
     return service.to_out(ctx.db, order)
+
+
+@router.put("/orders/{order_id}/pickup", response_model=OrderOut)
+def set_pickup(order_id: uuid.UUID, body: PickupUpdate, ctx: Ctx = Depends(op)) -> OrderOut:
+    return service.to_out(ctx.db, service.set_pickup(ctx, order_id, body.version, body.pickup_at))
 
 
 @router.post("/orders/{order_id}/start", response_model=OrderOut)

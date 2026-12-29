@@ -1,10 +1,11 @@
 import clsx from 'clsx'
 import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Play, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
-import { useState, type ComponentType, type SVGProps } from 'react'
+import { useEffect, useState, type ComponentType, type SVGProps } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
 import { useBoard } from '@/features/orders/api'
 import { PaymentSheet } from '@/features/orders/PaymentSheet'
+import { PickupLine } from '@/features/orders/PickupPicker'
 import { TabletAppointments, useAppointmentBeep } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
 import { money } from '@/lib/format'
@@ -58,6 +59,12 @@ export function TabletHome() {
   const quick = useQuickActions()
   const [query, setQuery] = useState('')
   const [lane, setLaneState] = useState<Lane>(() => readLane((location.state as { lane?: unknown } | null)?.lane))
+  // O tempo que falta para a retirada anda mesmo sem carro novo na lista.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
   const setLane = (l: Lane) => {
     setLaneState(l)
     try {
@@ -145,6 +152,7 @@ export function TabletHome() {
             <CarRow
               key={o.id}
               order={o}
+              now={now}
               onOpen={() => navigate(`/patio/os/${o.id}`)}
               busy={quick.startBusy || quick.readyBusy || quick.payBusy}
               onStart={() => quick.start(o)}
@@ -192,7 +200,7 @@ function Empty({ title, text }: { title: string; text: string }) {
 }
 
 /** Um carro numa linha: placa, carro e cliente, valor e o botão da próxima ação. */
-function CarRow({ order: o, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
+function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; now: Date; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
   const services = o.services.join(' + ')
   return (
     <div className="flex items-stretch gap-2 rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/[0.04]">
@@ -221,6 +229,7 @@ function CarRow({ order: o, onOpen, onStart, onReady, onPay, busy }: { order: Or
               <span className="truncate">{services}</span>
             </span>
           )}
+          <PickupLine order={o} now={now} />
           {o.extra_status === 'pending' && (
             <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
               <Sparkles className="size-4 shrink-0" /> Extra aguardando o cliente

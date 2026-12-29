@@ -1,5 +1,8 @@
 """Um lava-rápido nunca enxerga dados de outro — nem pela API, nem direto no banco."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from sqlalchemy import create_engine, text
 
 from tests.conftest import TEST_APP_URL, Shop, link_token_in, login, new_order_payload
@@ -131,3 +134,22 @@ def test_customer_link_and_extras_never_cross_tenants(shop: Shop, other_shop: Sh
         json={"approve": True},
     )
     assert res.status_code == 404
+
+
+def test_daily_wages_never_cross_tenants(shop: Shop, other_shop: Shop) -> None:
+    day = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    url = f"/api/daily-wages/days/{day}/{shop.employee_id}"
+    body = {"presence": "full", "amount_cents": 12000}
+    wage = login(shop.owner_email).put(url, json=body).json()
+
+    other = login(other_shop.owner_email)
+    assert other.put(url, json=body).status_code == 404
+    assert other.delete(url).status_code == 404
+    assert other.post("/api/daily-wages/settle", json={"ids": [wage["id"]]}).status_code == 404
+    rows = other.get(f"/api/daily-wages/days/{day}").json()["rows"]
+    assert [r["employee_id"] for r in rows] == [str(other_shop.employee_id)]
+    report = other.get("/api/daily-wages/report").json()
+    assert report["total_cents"] == 0 and report["wages"] == [] and report["due"] == []
+    params = {"employee_id": str(shop.employee_id)}
+    assert other.get("/api/daily-wages/report", params=params).status_code == 404
+    assert other.get("/api/insights").json()["current"]["daily_wages_cents"] == 0

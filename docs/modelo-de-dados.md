@@ -18,6 +18,7 @@ erDiagram
     customers ||--o{ service_orders : "cliente da época"
     vehicles ||--o{ service_orders : ""
     employees ||--o{ service_orders : "quem atendeu"
+    employees ||--o{ daily_wages : "presença e diária (só o dono vê)"
     service_orders ||--o{ service_order_items : "serviços e produtos"
     service_orders ||--o{ payments : "pagamento (anulável)"
     service_orders ||--o{ cancel_requests : "pedido do tablet"

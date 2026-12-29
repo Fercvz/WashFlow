@@ -1,7 +1,7 @@
 """cliente avulso
 
 Revision ID: b03df045ad8f
-Revises: 4c059673665d
+Revises: d2b8f6c1e453
 Create Date: 2026-12-29 12:10:06.337215
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'b03df045ad8f'
-down_revision: str | None = '4c059673665d'
+down_revision: str | None = 'd2b8f6c1e453'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

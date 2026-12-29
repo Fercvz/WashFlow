@@ -12,7 +12,7 @@ import { Button } from '@/shared/ui/Button'
 import { List } from '@/shared/ui/Layout'
 import { PageLoader } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
-import { emptyDraft, maskPhone, plateStepMissing, registering, toggleService, vehicleTypeOf, type Draft } from './draft'
+import { emptyDraft, hasRealService, maskPhone, offeredFor, plateStepMissing, registering, toggleService, vehicleTypeOf, type Draft } from './draft'
 import { StepPhotos } from './StepPhotos'
 import { StepPlate } from './StepPlate'
 import { StepServices } from './StepServices'
@@ -70,11 +70,12 @@ export function EntryWizard() {
   if (catalog.isLoading || employees.isLoading || !catalog.data) return <PageLoader />
 
   const missing = plateStepMissing(draft)
-  const canNext = step === 0 ? missing.length === 0 : step === 1 ? draft.services.length > 0 : true
+  const services = offeredFor(draft.services, catalog.data.services, typeId)
+  const canNext = step === 0 ? missing.length === 0 : step === 1 ? hasRealService(services, catalog.data.services) : true
 
   const submit = async (employeeId: string) => {
     const items: ItemIn[] = [
-      ...draft.services.map((id) => ({ kind: 'service' as const, service_id: id, quantity: 1 })),
+      ...services.map((id) => ({ kind: 'service' as const, service_id: id, quantity: 1 })),
       ...Object.entries(draft.products)
         .filter(([, q]) => q > 0)
         .map(([id, q]) => ({ kind: 'product' as const, product_id: id, quantity: q })),
@@ -163,9 +164,9 @@ export function EntryWizard() {
             catalog={catalog.data}
             vehicleTypeId={typeId}
             card={draft.card}
-            selected={draft.services}
+            selected={services}
             products={draft.products}
-            onToggle={(id) => set((d) => ({ ...d, services: toggleService(d.services, id, catalog.data.services) }))}
+            onToggle={(id) => set((d) => ({ ...d, services: toggleService(services, id, catalog.data.services) }))}
             onProduct={(id, qty) => set((d) => ({ ...d, products: { ...d.products, [id]: qty } }))}
           />
         )}

@@ -36,6 +36,9 @@ class Service(IdMixin, TenantMixin, TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(60), default="Lavagem")
     estimated_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    # Taxa que só a equipe marca na entrada (ex.: barro): soma com a lavagem, nunca vai sozinha
+    # e não aparece no agendamento.
+    is_fee: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Excluído pelo dono: some das listas, mas o histórico (OS, planos) continua apontando.

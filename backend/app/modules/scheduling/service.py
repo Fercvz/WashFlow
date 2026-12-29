@@ -154,7 +154,7 @@ def _build_items(
     items: list[AppointmentItem] = []
     for service_id in dict.fromkeys(service_ids):
         service = catalog.get_service(db, service_id)
-        if service is None or not service.active:
+        if service is None or not service.active or service.is_fee:
             raise DomainError("invalid_service", "Serviço indisponível.")
         price = catalog.price_of(db, service_id, vehicle_type_id)
         if price is None:

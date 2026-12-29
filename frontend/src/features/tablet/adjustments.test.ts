@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { audienceFilters } from '@/features/recurring/CampaignsTab'
 import { pointIn } from '@/features/orders/CarDiagram'
 import { shortName } from '@/lib/format'
-import { toggleService } from './entry/draft'
+import { hasRealService, offeredFor, toggleService } from './entry/draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './entry/vehicleCatalog'
 
 const services = [
@@ -35,6 +35,29 @@ describe('serviços na entrada', () => {
     expect(s).toEqual(['simples', 'lav-motor'])
     s = toggleService(s, 'completa', list)
     expect(s).toEqual(['lav-motor', 'completa'])
+  })
+  it('a taxa soma com a lavagem, mas não vai sozinha', () => {
+    const list = [...services, { id: 'barro', category: 'Lavagem', name: 'Taxa de barro', is_fee: true }]
+    let s = toggleService([], 'barro', list)
+    expect(hasRealService(s, list)).toBe(false)
+    s = toggleService(s, 'simples', list)
+    s = toggleService(s, 'completa', list)
+    expect(s).toEqual(['barro', 'completa'])
+    expect(hasRealService(s, list)).toBe(true)
+  })
+  it('trocar o tipo do veículo tira o que ele não oferece', () => {
+    const list: { id: string; prices: Record<string, number> }[] = [
+      { id: 'ducha', prices: { carro: 5000 } },
+      { id: 'lavagem-moto', prices: { moto: 4000 } },
+    ]
+    expect(offeredFor(['ducha', 'lavagem-moto'], list, 'moto')).toEqual(['lavagem-moto'])
+  })
+  it('a taxa fica depois da lavagem, mesmo marcada antes', () => {
+    const list = [
+      { id: 'ducha', prices: { carro: 5000 } },
+      { id: 'barro', is_fee: true, prices: { carro: 2000 } },
+    ]
+    expect(offeredFor(['barro', 'ducha'], list, 'carro')).toEqual(['ducha', 'barro'])
   })
 })
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Bike, CalendarCheck, CalendarDays, Car, Check, ChevronDown, Clock, MapPin, MessageCircle, Plus, Truck } from 'lucide-react'
+import { Bike, CalendarCheck, CalendarDays, Car, Check, ChevronDown, Clock, createLucideIcon, MapPin, MessageCircle, Plus, Truck } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, newKey, unwrap } from '@/api/client'
@@ -19,12 +19,13 @@ const dayParts = (day: string) => {
   return { week: week.charAt(0).toUpperCase() + week.slice(1), num: d.getDate(), weekday: (d.getDay() + 6) % 7 }
 }
 
-export type VehicleGroup = 'moto' | 'carro' | 'caminhonete' | 'outro'
+export type VehicleGroup = 'moto' | 'carro' | 'caminhonete' | 'bicicleta' | 'outro'
 
-/** Grupo do tipo de veículo pelo nome: a página mostra só Moto, Carro, Caminhonete e Outro. */
+/** Grupo do tipo de veículo pelo nome: a página mostra só Moto, Carro, Caminhonete, Bicicleta e Outro. */
 export function vehicleGroup(name: string): VehicleGroup {
   const n = name.toLowerCase()
   if (/moto/.test(n)) return 'moto'
+  if (/bicicleta|bike/.test(n)) return 'bicicleta'
   if (/van|ônibus|onibus|extra|caminhão|caminhao/.test(n)) return 'outro'
   if (/caminhonete|pick|suv|grande/.test(n)) return 'caminhonete'
   if (/carro|hatch|sed|pequeno|médio|medio|passeio/.test(n)) return 'carro'
@@ -35,10 +36,20 @@ export const GROUPS: { id: VehicleGroup; label: string }[] = [
   { id: 'moto', label: 'Moto' },
   { id: 'carro', label: 'Carro' },
   { id: 'caminhonete', label: 'Caminhonete' },
+  { id: 'bicicleta', label: 'Bicicleta' },
   { id: 'outro', label: 'Outro' },
 ]
 
-const groupIcon = { moto: Bike, carro: Car, caminhonete: Truck, outro: Plus }
+/** Moto (o ícone "Bike" é bicicleta; esta versão da biblioteca ainda não traz a moto). */
+const Motorbike = createLucideIcon('Motorbike', [
+  ['path', { d: 'm18 14-1-3', key: 'a' }],
+  ['path', { d: 'm3 9 6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81', key: 'b' }],
+  ['path', { d: 'M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5', key: 'c' }],
+  ['circle', { cx: '19', cy: '17', r: '3', key: 'd' }],
+  ['circle', { cx: '5', cy: '17', r: '3', key: 'e' }],
+])
+
+const groupIcon = { moto: Motorbike, bicicleta: Bike, carro: Car, caminhonete: Truck, outro: Plus }
 
 function Title({ children }: { children: ReactNode }) {
   return <h2 className="mt-4 mb-2 px-1 text-base font-bold text-ink first:mt-0">{children}</h2>
@@ -166,15 +177,19 @@ export function BookingPage() {
     }
   }
   const extraDay = !openDays.includes(day)
-  const groups = GROUPS.filter((g) => s.vehicle_types.some((t) => vehicleGroup(t.name) === g.id))
+  const typesIn = (g: VehicleGroup) => s.vehicle_types.filter((t) => vehicleGroup(t.name) === g)
+  const groups = GROUPS.filter((g) => typesIn(g.id).length > 0)
+  const motoTypes = group === 'moto' ? typesIn('moto') : []
   const pickType = (id: string) => {
     setTypeId(id)
     setServices([])
   }
   const pickGroup = (g: VehicleGroup) => {
-    // Sem escolher tamanho: usa o primeiro tipo cadastrado no grupo (preço dele).
+    // Sem escolher tamanho: usa o primeiro tipo cadastrado no grupo (preço dele). A moto é
+    // exceção: com mais de um tipo o preço muda muito, então o cliente escolhe qual.
     setGroup(g)
-    pickType(s.vehicle_types.find((t) => vehicleGroup(t.name) === g)?.id ?? '')
+    const types = typesIn(g)
+    pickType(g === 'moto' && types.length > 1 ? '' : (types[0]?.id ?? ''))
   }
 
   return (
@@ -266,7 +281,7 @@ export function BookingPage() {
             )}
 
             <Title>Qual é o seu veículo?</Title>
-            <div className="grid grid-cols-4 gap-2">
+            <div className={clsx('grid gap-2', groups.length > 4 ? 'grid-cols-5' : 'grid-cols-4')}>
               {groups.map((g) => {
                 const Icon = groupIcon[g.id]
                 const on = g.id === group
@@ -287,6 +302,24 @@ export function BookingPage() {
                 )
               })}
             </div>
+            {motoTypes.length > 1 && (
+              <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Qual moto?">
+                {motoTypes.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => pickType(t.id)}
+                    aria-pressed={t.id === typeId}
+                    className={clsx(
+                      'min-h-12 rounded-xl px-2 text-[15px] font-semibold transition',
+                      t.id === typeId ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-600' : 'bg-white text-slate-700 ring-1 ring-line',
+                    )}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <Card className="mt-3 flex flex-col gap-2 p-3">
               <Row label="Serviço">

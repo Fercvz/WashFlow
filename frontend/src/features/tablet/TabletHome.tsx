@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
 import { useBoard } from '@/features/orders/api'
 import { PaymentSheet } from '@/features/orders/PaymentSheet'
+import { showsPickup } from '@/features/orders/pickup'
 import { PickupLine } from '@/features/orders/PickupPicker'
 import { TabletAppointments, useAppointmentBeep } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
@@ -26,12 +27,13 @@ const LANES: {
   icon: LucideIcon | ComponentType<SVGProps<SVGSVGElement>>
   on: string
   iconTone: string
+  countTone: string
   empty: [string, string]
 }[] = [
-  { key: 'queue', label: 'Na fila', icon: Hourglass, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', empty: ['Nenhum carro na fila', 'Os carros que entram e os agendados de hoje aparecem aqui.'] },
-  { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', empty: ['Nenhum carro sendo lavado', 'Toque em Iniciar num carro da fila.'] },
-  { key: 'ready', label: 'Pronto', icon: Sparkles, on: 'bg-ready text-white', iconTone: 'text-ready', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
-  { key: 'delivered', label: 'Finalizado', icon: CircleCheckBig, on: 'bg-done text-white', iconTone: 'text-done', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
+  { key: 'queue', label: 'Na fila', icon: Hourglass, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', countTone: 'bg-slate-100 text-slate-700', empty: ['Nenhum carro na fila', 'Os carros que entram e os agendados de hoje aparecem aqui.'] },
+  { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', countTone: 'bg-brand-50 text-brand-700', empty: ['Nenhum carro sendo lavado', 'Toque em Iniciar num carro da fila.'] },
+  { key: 'ready', label: 'Pronto', icon: Sparkles, on: 'bg-ready text-white', iconTone: 'text-ready', countTone: 'bg-cyan-50 text-cyan-700', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
+  { key: 'delivered', label: 'Finalizado', icon: CircleCheckBig, on: 'bg-done text-white', iconTone: 'text-done', countTone: 'bg-green-50 text-green-700', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
 ]
 
 function readLane(asked?: unknown): Lane {
@@ -112,7 +114,7 @@ export function TabletHome() {
             >
               <span className="flex items-center gap-1.5">
                 <Icon className={clsx('size-6 shrink-0', !on && l.iconTone)} />
-                <span className={clsx('tabular grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-sm font-bold', on ? 'bg-white/25' : 'bg-slate-100 text-slate-700')}>
+                <span className={clsx('tabular grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-sm font-bold', on ? 'bg-white/25' : l.countTone)}>
                   {counts[l.key]}
                 </span>
               </span>
@@ -149,7 +151,7 @@ export function TabletHome() {
       {rows.length === 0 && !showAppointments ? (
         <Empty title={searching ? `Nada com “${query.trim()}” aqui` : current.empty[0]} text={searching ? 'Veja as outras abas.' : current.empty[1]} />
       ) : rows.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
+        <div className="grid gap-3 md:grid-cols-2 [&>*]:min-w-0">
           {rows.map((o) => (
             <CarRow
               key={o.id}
@@ -201,91 +203,97 @@ function Empty({ title, text }: { title: string; text: string }) {
   )
 }
 
-/** Um carro numa linha: placa, carro e cliente, valor e o botão da próxima ação. */
+/**
+ * Um carro no pátio. À direita, uma coluna de largura fixa: valor, telefone e o botão da próxima ação
+ * começam na mesma linha. O cartão todo abre a OS; só o botão da ação fica por cima.
+ */
 function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; now: Date; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
   const services = o.services.join(' + ')
+  const pickup = showsPickup(o)
+  const servicesLine = services && (
+    <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
+      <Droplets className="size-4 shrink-0 text-brand-500" />
+      {/* Ao lado do botão sobra menos espaço: o nome do serviço usa até duas linhas. */}
+      <span className={pickup ? 'truncate' : 'line-clamp-2'}>{services}</span>
+    </span>
+  )
   return (
-    <div className="flex items-stretch gap-2 rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/[0.04]">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="hidden shrink-0 flex-col items-center gap-1 sm:flex">
-          <PlateBadge plate={o.plate} size="sm" />
-          <span className="tabular text-xs font-semibold text-muted">OS {o.number}</span>
+    <div className="relative flex flex-col gap-1.5 rounded-2xl bg-white p-3.5 shadow-card ring-1 ring-slate-900/[0.04]">
+      <div className={COLUMNS}>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 min-[390px]:gap-x-2">
+          <PlateBadge plate={o.plate} size="card" />
+          <span className="tabular text-sm whitespace-nowrap font-semibold text-muted">OS {o.number}</span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:border-l sm:border-line sm:pl-3">
-          {/* No celular a placa sobe para a primeira linha, com a OS e o valor: sobra espaço para os nomes. */}
-          <span className="mb-1 flex items-center gap-2 sm:hidden">
-            <PlateBadge plate={o.plate} size="sm" />
-            <span className="tabular text-sm font-semibold whitespace-nowrap text-muted">OS {o.number}</span>
-            <span className="tabular ml-auto text-base font-extrabold">{money(o.total_cents)}</span>
-          </span>
-          <span className="truncate font-bold">
-            {o.vehicle_model} {o.vehicle_color && <span className="font-medium text-muted">· {o.vehicle_color}</span>}
-          </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
-            <User className="size-4 shrink-0 text-brand-500" />
-            <span className="truncate">{o.customer_name}</span>
-          </span>
-          {o.customer_whatsapp && (
-            <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
-              <Phone className="size-4 shrink-0 text-brand-500" />
-              <span className="tabular truncate">{phoneBR(o.customer_whatsapp)}</span>
-            </span>
-          )}
-          {services && (
-            <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
-              <Droplets className="size-4 shrink-0 text-brand-500" />
-              <span className="truncate">{services}</span>
-            </span>
-          )}
-          <PickupLine order={o} now={now} />
-          {o.extra_status === 'pending' && (
-            <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
-              <Sparkles className="size-4 shrink-0" /> Extra aguardando o cliente
-            </span>
-          )}
-          {o.cancel_pending && (
-            <span className="flex items-center gap-1.5 text-sm font-semibold text-orange-700">
-              <TriangleAlert className="size-4 shrink-0" /> Cancelamento pedido
-            </span>
-          )}
+        <span className="tabular text-lg font-extrabold whitespace-nowrap">{money(o.total_cents)}</span>
+      </div>
+      <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5">
+        <span className="truncate font-bold">{o.vehicle_model}</span>
+        {o.vehicle_color && <span className="shrink-0 text-sm font-medium text-muted">· {o.vehicle_color}</span>}
+      </span>
+      <div className={clsx(COLUMNS, 'text-sm text-slate-600')}>
+        <span className={clsx('flex min-w-0 items-center gap-1.5', !o.customer_whatsapp && 'col-span-2')}>
+          <User className="size-4 shrink-0 text-brand-500" />
+          <span className="truncate">{o.customer_name}</span>
         </span>
-      </button>
-      <div className="flex shrink-0 flex-col items-end justify-center gap-2 sm:justify-between">
-        <span className="tabular hidden text-lg font-extrabold sm:block">{money(o.total_cents)}</span>
+        {o.customer_whatsapp && (
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Phone className="size-4 shrink-0 text-brand-500" />
+            <span className="tabular">{phoneBR(o.customer_whatsapp)}</span>
+          </span>
+        )}
+      </div>
+      {pickup && servicesLine}
+      {o.extra_status === 'pending' && (
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
+          <Sparkles className="size-4 shrink-0" /> Extra aguardando o cliente
+        </span>
+      )}
+      {o.cancel_pending && (
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-orange-700">
+          <TriangleAlert className="size-4 shrink-0" /> Cancelamento pedido
+        </span>
+      )}
+      <div className={clsx(COLUMNS, 'mt-1 border-t border-line pt-2.5')}>
+        {pickup ? <PickupLine order={o} now={now} /> : <span className="min-w-0">{servicesLine}</span>}
         <NextAction order={o} onStart={onStart} onReady={onReady} onPay={onPay} busy={busy} />
       </div>
+      <button type="button" onClick={onOpen} aria-label={`Abrir OS ${o.number}, ${o.plate ?? 'sem placa'}, ${o.vehicle_model}`} className="absolute inset-0 rounded-2xl" />
     </div>
   )
 }
 
-/** O botão da próxima ação, com ícone e palavra: Iniciar → Pronto → Pago; depois só o resultado. */
+/** A coluna da direita tem a largura do telefone com o ícone, a mesma dos botões. */
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_9.125rem] items-center gap-x-2 min-[390px]:gap-x-3'
+
+/** O botão da próxima ação, com ícone e palavra: Iniciar → Pronto → Pago; depois só o resultado, do mesmo tamanho. */
 function NextAction({ order: o, onStart, onReady, onPay, busy }: { order: OrderCard; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
-  const base = 'flex h-14 w-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50'
+  const base = 'flex h-14 w-full items-center justify-center gap-2 rounded-xl text-base font-bold'
+  const button = clsx(base, 'relative z-10 text-white shadow-sm transition active:scale-95 disabled:opacity-50')
   if (o.status === 'queued')
     return (
-      <button type="button" onClick={onStart} disabled={busy} className={clsx(base, 'bg-progress text-white shadow-sm')}>
-        <Play className="size-6" /> Iniciar
+      <button type="button" onClick={onStart} disabled={busy} className={clsx(button, 'bg-progress')}>
+        <Play className="size-5 fill-current" /> Iniciar
       </button>
     )
   if (o.status === 'in_progress')
     return (
-      <button type="button" onClick={onReady} disabled={busy} className={clsx(base, 'bg-ready text-white shadow-sm')}>
-        <Sparkles className="size-6" /> Pronto
+      <button type="button" onClick={onReady} disabled={busy} className={clsx(button, 'bg-ready')}>
+        <Sparkles className="size-5" /> Pronto
       </button>
     )
   if (o.status === 'ready')
     return (
-      <button type="button" onClick={onPay} disabled={busy} className={clsx(base, 'bg-brand-600 text-white shadow-sm')}>
-        <HandCoins className="size-6" /> Pago
+      <button type="button" onClick={onPay} disabled={busy} className={clsx(button, 'bg-brand-600')}>
+        <HandCoins className="size-5" /> Pago
       </button>
     )
   return o.payment_status === 'receivable' ? (
     <span className={clsx(base, 'bg-orange-50 text-orange-700')}>
-      <Wallet className="size-6" /> Pendente
+      <Wallet className="size-5" /> Pendente
     </span>
   ) : (
     <span className={clsx(base, 'bg-green-50 text-green-700')}>
-      <CircleCheck className="size-6" /> Pago
+      <CircleCheck className="size-5" /> Pago
     </span>
   )
 }

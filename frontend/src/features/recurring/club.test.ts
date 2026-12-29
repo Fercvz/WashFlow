@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromFriendly, renderPreview, toFriendly } from '@/shared/ui/MessageEditor'
-import { applyClub, clearChip, EMPTY_FILTER, filterChips, matchesFilter, weekdaysText, type ClubRow } from './club'
+import { applyClub, clearChip, EMPTY_FILTER, filterChips, loyaltySaved, matchesFilter, weekdaysText, type ClubRow } from './club'
 
 const row = (name: string, extra: Partial<ClubRow> = {}, club: Partial<NonNullable<ClubRow['club']>> = {}): ClubRow => ({
   id: name,
@@ -70,5 +70,13 @@ describe('weekdaysText', () => {
     expect(weekdaysText([0, 2, 4])).toBe('Seg, qua e sex')
     expect(weekdaysText([0, 1, 2, 3, 4, 5, 6])).toBe('Todos os dias')
     expect(weekdaysText([5, 6])).toBe('Sáb e dom')
+  })
+})
+
+describe('aviso ao salvar a fidelidade', () => {
+  it('conta as lavagens que entraram nas cartelas', () => {
+    expect(loyaltySaved()).toBe('Fidelidade salva.')
+    expect(loyaltySaved(1)).toContain('1 lavagem já paga entrou')
+    expect(loyaltySaved(7)).toContain('7 lavagens já pagas entraram')
   })
 })

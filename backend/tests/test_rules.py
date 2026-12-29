@@ -346,6 +346,14 @@ def test_stamps_only_for_paid_or_package_washes() -> None:
     assert not r.earns_stamp(False, None, {"wash"}, counted)
 
 
+def test_stamp_expires_counting_from_payment() -> None:
+    from app.modules.recurring import rules as r
+
+    paid = datetime(2026, 12, 1, 9, tzinfo=SP)
+    assert r.stamp_expiry(paid, None) is None
+    assert r.stamp_expiry(paid, 30) == datetime(2026, 12, 31, 9, tzinfo=SP)
+
+
 def test_best_promotion_by_weekday_and_time() -> None:
     from app.modules.recurring import rules as r
 

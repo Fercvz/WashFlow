@@ -151,6 +151,10 @@ class LoyaltySettingsIO(Schema):
     counted_service_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
+class LoyaltySavedOut(LoyaltySettingsIO):
+    stamps_added: int = 0  # lavagens já pagas que entraram nas cartelas ao salvar
+
+
 class LoyaltyCard(Schema):
     enabled: bool
     stamps: int

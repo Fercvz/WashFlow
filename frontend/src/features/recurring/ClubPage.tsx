@@ -17,7 +17,7 @@ import { Collapsible } from '@/shared/ui/Collapsible'
 import { genderOf } from '@/shared/ui/ChoicePills'
 import { AudiencePicker, audienceText, type AudienceValue } from './AudiencePicker'
 import { CampaignsTab } from './CampaignsTab'
-import { weekdaysText } from './club'
+import { loyaltySaved, weekdaysText } from './club'
 import { clubPeopleHref } from './ClubPeoplePage'
 import { Sheet } from '@/shared/ui/Sheet'
 import { Switch, SwitchRow } from '@/shared/ui/Switch'
@@ -523,7 +523,7 @@ function LoyaltyTab({ part, canEdit }: { part: 'loyalty' | 'referral'; canEdit: 
     if (part === 'referral' && form.referral_enabled && !parseMoney(referral)) return toast.error('Coloque o valor do cupom.')
     actions.saveLoyalty.mutate(
       { ...form, referral_enabled: form.referral_enabled ?? form.referral_discount_cents > 0, referral_discount_cents: parseMoney(referral) ?? 0 },
-      { onSuccess: () => toast.success(part === 'loyalty' ? 'Fidelidade salva.' : 'Indicação salva.'), onError: (e) => toast.error(e.message) },
+      { onSuccess: (r) => toast.success(part === 'loyalty' ? loyaltySaved(r.stamps_added) : 'Indicação salva.'), onError: (e) => toast.error(e.message) },
     )
   }
   return (
@@ -699,7 +699,10 @@ function LoyaltyForm({
               })}
             </div>
             <p className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-800">
-              <Info className="size-5 shrink-0" /> Lavagens grátis e de assinatura não contam; as de pacote contam.
+              <Info className="size-5 shrink-0" />
+              <span>
+                Lavagens grátis e de assinatura não contam; as de pacote contam. Serviço marcado depois também vale para as lavagens já pagas.
+              </span>
             </p>
           </div>
         )}

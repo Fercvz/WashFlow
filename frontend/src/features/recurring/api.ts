@@ -63,6 +63,7 @@ export function useRecurringActions() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['recurring'] })
     qc.invalidateQueries({ queryKey: ['dashboard'] })
+    qc.invalidateQueries({ queryKey: ['customers'] })
   }
   const useAction = <V, R>(fn: (v: V) => Promise<R>) => useMutation({ mutationFn: fn, onSuccess: refresh })
   return {

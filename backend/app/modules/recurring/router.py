@@ -20,6 +20,7 @@ from app.modules.recurring.schemas import (
     ClubSubscriptionIn,
     CustomerPackageOut,
     LoyaltyMemberOut,
+    LoyaltySavedOut,
     LoyaltySettingsIO,
     OverdueOut,
     PackageHolderOut,
@@ -178,10 +179,11 @@ def get_loyalty(ctx: Ctx = Depends(staff)) -> LoyaltySettingsIO:
     return service.loyalty_settings_out(ctx.db)
 
 
-@router.put("/loyalty/settings", response_model=LoyaltySettingsIO)
-def put_loyalty(body: LoyaltySettingsIO, ctx: Ctx = Depends(owner)) -> LoyaltySettingsIO:
-    service.update_loyalty(ctx.db, body, ctx.me.name, ctx.me.user_id)
-    return service.loyalty_settings_out(ctx.db)
+@router.put("/loyalty/settings", response_model=LoyaltySavedOut)
+def put_loyalty(body: LoyaltySettingsIO, ctx: Ctx = Depends(owner)) -> LoyaltySavedOut:
+    added = service.update_loyalty(ctx.db, body, ctx.me.name, ctx.me.user_id)
+    saved = service.loyalty_settings_out(ctx.db)
+    return LoyaltySavedOut(**saved.model_dump(), stamps_added=added)
 
 
 @router.get("/customers/{customer_id}/benefits", response_model=BenefitsOut)

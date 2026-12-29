@@ -3,6 +3,7 @@ import { CarFront, History, Lightbulb, TriangleAlert, User, UserPlus, UserX, X }
 import { useEffect, useMemo } from 'react'
 import type { VehicleCard, VehicleType } from '@/api/client'
 import { useLookup } from '@/features/orders/api'
+import { PickupPicker } from '@/features/orders/PickupPicker'
 import { timeAgo } from '@/lib/format'
 import { cleanPlate, isValidPlate, plateKey } from '@/lib/plate'
 import { Field, PlateBadge } from '@/shared/ui/primitives'
@@ -54,6 +55,17 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
         ))}
       </div>
     </button>
+  )
+}
+
+/** Hora combinada para a retirada: logo depois do carro, antes dos dados do cliente, para ninguém pular sem ver. */
+function PickupField({ draft, set }: { draft: Draft; set: (fn: (d: Draft) => Draft) => void }) {
+  return (
+    <div>
+      <p className="text-xl font-extrabold">Que horas o cliente vem buscar?</p>
+      <p className="mb-3 text-muted">Sem hora combinada? Pode pular.</p>
+      <PickupPicker value={draft.pickupAt} onChange={(pickupAt) => set((d) => ({ ...d, pickupAt }))} />
+    </div>
   )
 }
 
@@ -205,6 +217,11 @@ export function StepPlate({
           <p className="rounded-2xl bg-white p-5 text-lg text-muted shadow-sm">Nenhum carro com essa placa ainda. Termine de digitar.</p>
         )}
 
+        {draft.card && !draft.card.open_order_number && (
+          <div className="rounded-3xl bg-white p-4 shadow-card animate-pop sm:p-6">
+            <PickupField draft={draft} set={set} />
+          </div>
+        )}
         {isNew && !draft.card && (
           <div className="flex flex-col gap-5 rounded-3xl bg-white p-4 shadow-card animate-pop sm:p-6">
             <p className="text-[15px] font-bold tracking-wide text-slate-500 uppercase">Carro novo</p>
@@ -249,6 +266,9 @@ export function StepPlate({
                 search={searchOptions}
                 onChange={(color) => setVehicle({ color })}
               />
+            </div>
+            <div className="border-t border-line pt-5">
+              <PickupField draft={draft} set={set} />
             </div>
             <div className="border-t border-line pt-5">
               <CustomerFields draft={draft} set={set} />

@@ -609,7 +609,8 @@ def loyalty_card(db: Session, customer_id: uuid.UUID) -> LoyaltyCard:
 
 def _order_services(db: Session, order: ServiceOrder) -> tuple[list[str], bool]:
     items = orders_repo.items_of(db, [order.id])
-    services = [str(i.service_id) for i in items if i.kind == ItemKind.SERVICE]
+    # Serviço digitado em "Outros" não tem id: nunca é coberto nem vira carimbo.
+    services = [str(i.service_id or "outros") for i in items if i.kind == ItemKind.SERVICE]
     has_products = any(i.kind == ItemKind.PRODUCT for i in items)
     return services, has_products
 

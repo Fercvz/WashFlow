@@ -267,7 +267,7 @@ function Report({ data }: { data: Insights }) {
               icon={Car}
               title="Serviços mais realizados"
               empty="Nenhum serviço no período."
-              rows={data.top_services.slice(0, 5).map((s) => ({ key: s.service_id, label: s.name, sub: `${s.count} ${s.count === 1 ? 'serviço' : 'serviços'}`, value: s.count, text: money(s.amount_cents) }))}
+              rows={data.top_services.slice(0, 5).map((s) => ({ key: s.service_id ?? 'outros', label: s.name, sub: `${s.count} ${s.count === 1 ? 'serviço' : 'serviços'}`, value: s.count, text: money(s.amount_cents) }))}
             />
             <RankList
               icon={PieChart}

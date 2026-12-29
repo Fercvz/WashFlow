@@ -167,8 +167,24 @@ def _build_items(
 ) -> list[ServiceOrderItem]:
     built: list[ServiceOrderItem] = []
     fees: list[bool] = []
+    rules.check_single_other(
+        sum(i.kind == ItemKind.SERVICE and i.service_id is None for i in items)
+    )
     for item in items:
-        if item.kind == ItemKind.SERVICE:
+        if item.kind == ItemKind.SERVICE and item.service_id is None:
+            # "Outros": sem serviço do catálogo, então não conta para clube nem fidelidade.
+            assert item.description is not None and item.price_cents is not None
+            fees.append(False)
+            built.append(
+                ServiceOrderItem(
+                    kind=ItemKind.SERVICE,
+                    description=item.description,
+                    unit_price_cents=item.price_cents,
+                    quantity=1,
+                    total_cents=item.price_cents,
+                )
+            )
+        elif item.kind == ItemKind.SERVICE:
             assert item.service_id is not None
             service = db.get(Service, item.service_id)
             if service is None or not service.active:

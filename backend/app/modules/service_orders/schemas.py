@@ -21,11 +21,19 @@ class ItemIn(Schema):
     service_id: uuid.UUID | None = None
     product_id: uuid.UUID | None = None
     quantity: int = Field(default=1, ge=1, le=99)
+    # "Outros": serviço fora do catálogo, com o nome e o valor digitados na entrada.
+    description: str | None = Field(default=None, max_length=80)
+    price_cents: int | None = Field(default=None, ge=1, le=9_999_999)
 
     @model_validator(mode="after")
     def _ref(self) -> "ItemIn":
+        typed = self.description is not None or self.price_cents is not None
+        if typed and (self.kind != ItemKind.SERVICE or self.service_id):
+            raise ValueError("Nome e valor digitados valem só para o serviço em Outros.")
         if self.kind == ItemKind.SERVICE and not self.service_id:
-            raise ValueError("Informe o serviço.")
+            self.description = (self.description or "").strip()
+            if len(self.description) < 2 or self.price_cents is None:
+                raise ValueError("Informe o serviço e o valor.")
         if self.kind == ItemKind.PRODUCT and not self.product_id:
             raise ValueError("Informe o produto.")
         return self

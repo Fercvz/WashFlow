@@ -28,7 +28,7 @@ class Numbers(Schema):
 
 
 class ServiceRank(Schema):
-    service_id: uuid.UUID
+    service_id: uuid.UUID | None  # vazio = serviços digitados em "Outros", somados
     name: str
     count: int
     amount_cents: int

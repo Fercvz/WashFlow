@@ -12,6 +12,7 @@ from app.modules.campaigns import repository as campaigns
 from app.modules.campaigns.models import ContactLog
 from app.modules.catalog import repository as catalog
 from app.modules.customers import repository as customers
+from app.modules.daily_wages import repository as daily_wages
 from app.modules.insights import repository as repo
 from app.modules.insights import rules
 from app.modules.insights.schemas import (
@@ -68,6 +69,7 @@ def _numbers(db: Session, p: rules.Period, tz: ZoneInfo, visits: Visits, now: da
         revenue_cents=paid + other,
         order_revenue_cents=paid,
         recurring_revenue_cents=other,
+        daily_wages_cents=daily_wages.total(db, p.start, p.end),
         washes=len(orders),
         average_ticket_cents=paid // paid_count if paid_count else 0,
         new_customers=new,

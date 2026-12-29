@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, ClipboardList, Crown, Home, Settings, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarDays, ClipboardList, Crown, HardHat, Home, Settings, Users, type LucideIcon } from 'lucide-react'
 
 /** Sub-opção de uma área (vira ?aba=<slug> no endereço). A primeira é a padrão. */
 export type SubTab<K extends string = string> = { key: K; slug: string; label: string; ownerOnly?: boolean }
@@ -27,6 +27,11 @@ export const SETTINGS_TABS = [
   { key: 'users', slug: 'logins', label: 'Logins', ownerOnly: true },
 ] as const satisfies readonly SubTab[]
 
+export const INSIGHTS_TABS = [
+  { key: 'overview', slug: 'geral', label: 'Visão geral' },
+  { key: 'wages', slug: 'diarias', label: 'Diárias' },
+] as const satisfies readonly SubTab[]
+
 export type NavSection = {
   to: string
   label: string
@@ -44,7 +49,8 @@ export const NAV: NavSection[] = [
   { to: '/painel/ordens', label: 'Ordens', icon: ClipboardList, also: ['/painel/os'] },
   { to: '/painel/clientes', label: 'Clientes', icon: Users },
   { to: '/painel/clube', label: 'Clube', icon: Crown, tabs: CLUB_TABS },
-  { to: '/painel/numeros', label: 'Indicadores', icon: BarChart3, ownerOnly: true },
+  { to: '/painel/equipe', label: 'Equipe', icon: HardHat, ownerOnly: true },
+  { to: '/painel/numeros', label: 'Indicadores', icon: BarChart3, ownerOnly: true, tabs: INSIGHTS_TABS },
   { to: '/painel/ajustes', label: 'Ajustes', icon: Settings, tabs: SETTINGS_TABS },
 ]
 

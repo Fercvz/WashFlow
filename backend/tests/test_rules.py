@@ -9,6 +9,7 @@ import pytest
 from app.core import totp
 from app.core.errors import DomainError
 from app.modules.customers import rules as c
+from app.modules.daily_wages import rules as dw
 from app.modules.insights import rules as ins
 from app.modules.messaging.rules import format_brl, render, whatsapp_link
 from app.modules.privacy import rules as lgpd
@@ -703,3 +704,18 @@ def test_pickup_time_must_be_ahead() -> None:
         o.check_pickup(now - timedelta(hours=1), now)
     with pytest.raises(DomainError):
         o.check_pickup(now + timedelta(days=90), now)
+
+
+def test_daily_wage_rules() -> None:
+    today = date(2026, 12, 30)  # quarta-feira
+    dw.check_day(today, today)
+    dw.check_day(date(2026, 1, 1), today)  # corrigir dias passados pode
+    with pytest.raises(DomainError):
+        dw.check_day(date(2026, 12, 31), today)
+    dw.check_total(10000, -10000)
+    with pytest.raises(DomainError):
+        dw.check_total(10000, -10001)
+    assert dw.week_start(today) == date(2026, 12, 28)
+    assert dw.week_start(date(2026, 12, 28)) == date(2026, 12, 28)
+    assert dw.week_start(date(2027, 1, 3)) == date(2026, 12, 28)  # domingo fecha a semana
+    assert dw.month_start(today) == date(2026, 12, 1)

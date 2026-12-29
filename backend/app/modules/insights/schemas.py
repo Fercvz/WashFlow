@@ -8,6 +8,7 @@ class Numbers(Schema):
     revenue_cents: int  # tudo o que entrou: OS + mensalidades + pacotes
     order_revenue_cents: int
     recurring_revenue_cents: int  # mensalidades e pacotes
+    daily_wages_cents: int  # diárias da equipe no período, pagas ou a pagar
     washes: int
     average_ticket_cents: int
     new_customers: int

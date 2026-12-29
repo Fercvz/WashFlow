@@ -1936,6 +1936,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/daily-wages/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Day */
+        get: operations["get_day_api_daily_wages_days__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/daily-wages/days/{day}/{employee_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Wage */
+        put: operations["save_wage_api_daily_wages_days__day___employee_id__put"];
+        post?: never;
+        /** Clear Wage */
+        delete: operations["clear_wage_api_daily_wages_days__day___employee_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/daily-wages/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle
+         * @description Marca como pagas (ou desfaz) as diárias escolhidas.
+         */
+        post: operations["settle_api_daily_wages_settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/daily-wages/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report
+         * @description Gasto com diárias no período e histórico, com filtro por funcionário.
+         */
+        get: operations["report_api_daily_wages_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/preview": {
         parameters: {
             query?: never;
@@ -2989,6 +3064,20 @@ export interface components {
             /** Discount Cents */
             discount_cents: number;
         };
+        /** DuePerson */
+        DuePerson: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Ids */
+            ids: string[];
+        };
         /** EmployeeIn */
         EmployeeIn: {
             /** Name */
@@ -2998,6 +3087,8 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /** Phone */
+            phone?: string | null;
         };
         /** EmployeeOut */
         EmployeeOut: {
@@ -3008,6 +3099,8 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /** Phone */
+            phone?: string | null;
             /**
              * Id
              * Format: uuid
@@ -3395,6 +3488,8 @@ export interface components {
             order_revenue_cents: number;
             /** Recurring Revenue Cents */
             recurring_revenue_cents: number;
+            /** Daily Wages Cents */
+            daily_wages_cents: number;
             /** Washes */
             washes: number;
             /** Average Ticket Cents */
@@ -3856,6 +3951,34 @@ export interface components {
             /** Pending */
             pending: components["schemas"]["AppointmentOut"][];
         };
+        /** PersonOption */
+        PersonOption: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PersonTotal */
+        PersonTotal: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Name */
+            name: string;
+            /** Full Days */
+            full_days: number;
+            /** Half Days */
+            half_days: number;
+            /** Absences */
+            absences: number;
+            /** Total Cents */
+            total_cents: number;
+        };
         /** PickupUpdate */
         PickupUpdate: {
             /** Version */
@@ -4016,6 +4139,11 @@ export interface components {
             /** Color */
             color: string;
         };
+        /**
+         * Presence
+         * @enum {string}
+         */
+        Presence: "full" | "half" | "absent";
         /** PriceIn */
         PriceIn: {
             /**
@@ -4932,6 +5060,124 @@ export interface components {
             version: number;
             /** Acting Employee Id */
             acting_employee_id?: string | null;
+        };
+        /** WageDayOut */
+        WageDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Rows */
+            rows: components["schemas"]["WageDayRow"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Due Cents */
+            due_cents: number;
+        };
+        /** WageDayRow */
+        WageDayRow: {
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Name */
+            name: string;
+            wage: components["schemas"]["WageOut"] | null;
+        };
+        /** WageIn */
+        WageIn: {
+            presence: components["schemas"]["Presence"];
+            /**
+             * Amount Cents
+             * @default 0
+             */
+            amount_cents: number;
+            /**
+             * Extra Cents
+             * @default 0
+             */
+            extra_cents: number;
+            /** Extra Note */
+            extra_note?: string | null;
+            /**
+             * Paid
+             * @default false
+             */
+            paid: boolean;
+        };
+        /** WageOut */
+        WageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Employee Id
+             * Format: uuid
+             */
+            employee_id: string;
+            /** Employee Name */
+            employee_name: string;
+            /**
+             * Work Date
+             * Format: date
+             */
+            work_date: string;
+            presence: components["schemas"]["Presence"];
+            /** Amount Cents */
+            amount_cents: number;
+            /** Extra Cents */
+            extra_cents: number;
+            /** Extra Note */
+            extra_note: string | null;
+            /** Total Cents */
+            total_cents: number;
+            /** Paid */
+            paid: boolean;
+        };
+        /** WageSettleIn */
+        WageSettleIn: {
+            /** Ids */
+            ids: string[];
+            /**
+             * Paid
+             * @default true
+             */
+            paid: boolean;
+        };
+        /** WagesReportOut */
+        WagesReportOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Today Cents */
+            today_cents: number;
+            /** Week Cents */
+            week_cents: number;
+            /** Month Cents */
+            month_cents: number;
+            /** Due */
+            due: components["schemas"]["DuePerson"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /** People */
+            people: components["schemas"]["PersonTotal"][];
+            /** Wages */
+            wages: components["schemas"]["WageOut"][];
+            /** Options */
+            options: components["schemas"]["PersonOption"][];
         };
     };
     responses: never;
@@ -8901,6 +9147,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_day_api_daily_wages_days__day__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WageDayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_wage_api_daily_wages_days__day___employee_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_wage_api_daily_wages_days__day___employee_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+                employee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settle_api_daily_wages_settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WageSettleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_api_daily_wages_report_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                employee_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WagesReportOut"];
                 };
             };
             /** @description Validation Error */

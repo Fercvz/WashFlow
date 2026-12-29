@@ -13,6 +13,8 @@ class Employee(IdMixin, TenantMixin, TimestampMixin, Base):
     __table_args__ = (tenant_unique(),)
 
     name: Mapped[str] = mapped_column(String(80))
+    # Só o dono vê o telefone. Sai do cadastro quando o funcionário é excluído.
+    phone: Mapped[str | None] = mapped_column(String(13))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Excluído pelo dono: some das listas; as OS antigas guardam o nome.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

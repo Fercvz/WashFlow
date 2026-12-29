@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { CarFront, Check, ChevronDown, MessageCircle, Plus, RotateCcw, ShoppingBag, UserRound } from 'lucide-react'
 import { IconTile, List, ListRow } from '@/shared/ui/Layout'
 import { useState } from 'react'
-import { api, unwrap, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
+import { api, unwrap, type Employee, type Establishment, type Product, type Service, type User, type VehicleType } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { keys, useCatalog, useEmployees } from '@/features/orders/api'
 import { centsToInput, money, parseMoney, phoneBR } from '@/lib/format'
@@ -12,6 +12,7 @@ import { Badge, Card, Field, PageLoader } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { MessageEditor } from '@/shared/ui/MessageEditor'
 import { useToast } from '@/shared/ui/Toast'
+import { EmployeeSheet } from './EmployeeSheet'
 import { SETTINGS_TABS } from './nav'
 import { PageHeader, usePageTab } from './PageTabs'
 import { BottomBar } from '@/shared/ui/BottomBar'
@@ -270,7 +271,7 @@ function TypesTab() {
 
 function EmployeesTab() {
   const employees = useEmployees(true)
-  const [editing, setEditing] = useState<{ id: string; name: string; active: boolean } | 'new' | null>(null)
+  const [editing, setEditing] = useState<Employee | 'new' | null>(null)
   return (
     <>
       <BottomBar>
@@ -284,23 +285,12 @@ function EmployeesTab() {
             muted={!e.active}
             leading={<IconTile icon={UserRound} size="sm" />}
             title={e.name}
+            subtitle={e.phone ? phoneBR(e.phone) : undefined}
             trailing={<Badge tone={e.active ? 'done' : 'neutral'}>{e.active ? 'Ativo' : 'Inativo'}</Badge>}
           />
         ))}
       </Card>
-      {editing && <SimpleSheet
-        title={editing === 'new' ? 'Novo funcionário' : 'Editar funcionário'}
-        initial={{ name: editing === 'new' ? '' : editing.name, price: '', active: editing === 'new' ? true : editing.active }}
-        onClose={() => setEditing(null)}
-        save={(v) => {
-          const body = { name: v.name, active: v.active }
-          return editing === 'new'
-            ? unwrap(api.POST('/api/employees', { body }))
-            : unwrap(api.PUT('/api/employees/{employee_id}', { params: { path: { employee_id: editing.id } }, body }))
-        }}
-        invalidate={['employees']}
-        remove={editing === 'new' ? undefined : { what: 'Funcionário', fn: () => unwrap(api.DELETE('/api/employees/{employee_id}', { params: { path: { employee_id: editing.id } } })) }}
-      />}
+      {editing && <EmployeeSheet employee={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   )
 }

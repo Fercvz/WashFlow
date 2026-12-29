@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CirclePlus,
   Clock,
+  HardHat,
   Megaphone,
   Percent,
   PieChart,
@@ -21,19 +22,34 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { money } from '@/lib/format'
 import { Stat } from '@/shared/ui/Layout'
 import { Card, PageLoader, SectionTitle } from '@/shared/ui/primitives'
+import { INSIGHTS_TABS } from '@/features/panel/nav'
+import { usePageTab } from '@/features/panel/PageTabs'
+import { WagesReport } from '@/features/wages/WagesReport'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
 import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
 
 /** Indicadores do dono: faturamento, clube, clientes e operação do período. */
 export function InsightsPage() {
+  const [tab] = usePageTab(INSIGHTS_TABS)
+  const [preset, setPreset] = useState<Preset | 'custom'>('30d')
+  const [range, setRange] = useState<[string, string]>(() => presetRange('30d'))
+  // As duas abas usam o mesmo período: trocar de aba não perde a escolha.
+  const picker = (compare?: ReactNode) => <PeriodPicker preset={preset} range={range} onChange={(p, r) => (setPreset(p), setRange(r))} compare={compare} />
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
-      <NumbersTab />
+      {tab === 'wages' ? (
+        <div className="mx-auto flex max-w-3xl flex-col gap-4">
+          {picker()}
+          <WagesReport start={range[0]} end={range[1]} />
+        </div>
+      ) : (
+        <NumbersTab range={range} picker={picker} />
+      )}
     </div>
   )
 }
@@ -47,22 +63,32 @@ const PRESETS: { key: Preset; label: string }[] = [
 
 const fmtDay = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 
-function NumbersTab() {
-  const [preset, setPreset] = useState<Preset | 'custom'>('30d')
-  const [range, setRange] = useState<[string, string]>(() => presetRange('30d'))
-  const [picking, setPicking] = useState(false)
+function NumbersTab({ range, picker }: { range: [string, string]; picker: (compare?: ReactNode) => ReactNode }) {
   const q = useInsights(range[0], range[1])
-  const pick = (p: Preset) => {
-    setPreset(p)
-    setRange(presetRange(p))
-  }
   return (
     <div className="flex flex-col gap-4">
+      {picker(
+        q.data && (
+          <span className="block text-sm text-muted">
+            Comparado com {fmtDay(q.data.previous_start)} a {fmtDay(q.data.previous_end)}
+          </span>
+        ),
+      )}
+      {q.isError && <Card className="p-5 text-red-700">{(q.error as Error).message}</Card>}
+      {q.isLoading || !q.data ? !q.isError && <PageLoader /> : <Report data={q.data} />}
+    </div>
+  )
+}
+
+function PeriodPicker({ preset, range, onChange, compare }: { preset: Preset | 'custom'; range: [string, string]; onChange: (p: Preset | 'custom', r: [string, string]) => void; compare?: ReactNode }) {
+  const [picking, setPicking] = useState(false)
+  return (
+    <>
       <div className="grid grid-cols-4 gap-2 sm:flex">
         {PRESETS.map((p) => (
           <button
             key={p.key}
-            onClick={() => pick(p.key)}
+            onClick={() => onChange(p.key, presetRange(p.key))}
             className={clsx(
               'h-12 min-w-0 rounded-2xl px-1 text-sm leading-tight font-semibold sm:px-5 sm:text-base',
               preset === p.key ? 'bg-brand-600 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-line',
@@ -79,11 +105,7 @@ function NumbersTab() {
             <span className="tabular block font-semibold">
               {fmtFull(range[0])} – {fmtFull(range[1])}
             </span>
-            {q.data && (
-              <span className="block text-sm text-muted">
-                Comparado com {fmtDay(q.data.previous_start)} a {fmtDay(q.data.previous_end)}
-              </span>
-            )}
+            {compare}
           </span>
           <ChevronDown className={clsx('size-5 shrink-0 text-slate-500 transition', picking && 'rotate-180')} />
         </button>
@@ -95,7 +117,7 @@ function NumbersTab() {
                 type="date"
                 value={range[0]}
                 max={range[1]}
-                onChange={(e) => e.target.value && (setPreset('custom'), setRange([e.target.value, range[1]]))}
+                onChange={(e) => e.target.value && onChange('custom', [e.target.value, range[1]])}
                 className="h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
               />
             </label>
@@ -105,16 +127,14 @@ function NumbersTab() {
                 type="date"
                 value={range[1]}
                 min={range[0]}
-                onChange={(e) => e.target.value && (setPreset('custom'), setRange([range[0], e.target.value]))}
+                onChange={(e) => e.target.value && onChange('custom', [range[0], e.target.value])}
                 className="h-12 w-full min-w-0 rounded-xl bg-white px-3 text-base text-ink ring-1 ring-line"
               />
             </label>
           </div>
         )}
       </Card>
-      {q.isError && <Card className="p-5 text-red-700">{(q.error as Error).message}</Card>}
-      {q.isLoading || !q.data ? !q.isError && <PageLoader /> : <Report data={q.data} />}
-    </div>
+    </>
   )
 }
 
@@ -163,6 +183,7 @@ function Report({ data }: { data: Insights }) {
   return (
     <>
       <Revenue c={c} p={p} />
+      <TeamCost c={c} />
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Stat centered icon={Car} tone="brand" label="Lavagens" value={String(c.washes)} note={<Delta cur={c.washes} prev={p.washes} />} />
         <Stat centered icon={ReceiptText} tone="subscription" label="Ticket médio" value={money(c.average_ticket_cents)} note={<Delta cur={c.average_ticket_cents} prev={p.average_ticket_cents} />} />
@@ -332,6 +353,29 @@ function Revenue({ c, p }: { c: Insights['current']; p: Insights['previous'] }) 
         ))}
       </div>
     </div>
+  )
+}
+
+/** Quanto custou a equipe e quanto sobra do faturamento depois das diárias. */
+function TeamCost({ c }: { c: Insights['current'] }) {
+  const left = c.revenue_cents - c.daily_wages_cents
+  return (
+    <Card>
+      <Link to="/painel/numeros?aba=diarias" className="flex items-center gap-3 rounded-2xl p-4 active:bg-slate-50">
+        <IconTile icon={HardHat} tone={TONE.orange} />
+        <span className="grid min-w-0 flex-1 grid-cols-2 gap-3">
+          <span className="min-w-0">
+            <span className="block text-sm text-slate-600">Diárias da equipe</span>
+            <span className="tabular block text-lg font-extrabold">{money(c.daily_wages_cents)}</span>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm text-slate-600">Sobra após diárias</span>
+            <span className={clsx('tabular block text-lg font-extrabold', left < 0 ? 'text-red-700' : 'text-emerald-700')}>{money(left)}</span>
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-slate-300" />
+      </Link>
+    </Card>
   )
 }
 

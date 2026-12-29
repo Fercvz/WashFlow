@@ -7,6 +7,7 @@ from app.modules.campaigns.models import Campaign, CampaignRecipient, ContactLog
 from app.modules.catalog.models import Product, Service, ServicePrice, VehicleType
 from app.modules.customer_portal.models import CustomerLink
 from app.modules.customers.models import Customer, Vehicle
+from app.modules.daily_wages.models import DailyWage
 from app.modules.employees.models import Employee
 from app.modules.inspections.models import DamagePoint, InspectionMedia
 from app.modules.messaging.models import MessageTemplate
@@ -61,6 +62,7 @@ __all__ = [
     "Customer",
     "CustomerLink",
     "CustomerPackage",
+    "DailyWage",
     "DamagePoint",
     "Employee",
     "InspectionMedia",

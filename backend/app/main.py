@@ -15,6 +15,7 @@ from app.modules.campaigns.router import router as campaigns_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.customer_portal.router import router as portal_router
 from app.modules.customers.router import router as customers_router
+from app.modules.daily_wages.router import router as daily_wages_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.employees.router import router as employees_router
 from app.modules.insights.router import router as insights_router
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
         scheduling_router,
         recurring_router,
         insights_router,
+        daily_wages_router,
         campaigns_router,
         privacy_router,
         admin_router,

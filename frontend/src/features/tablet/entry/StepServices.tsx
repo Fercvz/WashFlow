@@ -1,10 +1,11 @@
 import clsx from 'clsx'
-import { useState } from 'react'
-import { Check, ChevronDown, CirclePlus, Gift, Lightbulb, Minus, Package, Plus, Repeat } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, CirclePlus, Gift, Lightbulb, Minus, Package, PenLine, Plus, Repeat } from 'lucide-react'
 import type { Catalog, VehicleCard } from '@/api/client'
 import { useEntryBenefits } from '@/features/recurring/api'
 import { money } from '@/lib/format'
-import { isSingleChoice } from './draft'
+import { Field } from '@/shared/ui/primitives'
+import { isSingleChoice, otherMissing, type OtherService } from './draft'
 
 /** Serviços já com o preço do tipo do veículo. Serviços não oferecidos para o tipo não aparecem. */
 export function StepServices({
@@ -12,6 +13,8 @@ export function StepServices({
   vehicleTypeId,
   card,
   selected,
+  other,
+  onOther,
   products,
   onToggle,
   onProduct,
@@ -20,6 +23,8 @@ export function StepServices({
   vehicleTypeId: string
   card: VehicleCard | null
   selected: string[]
+  other: OtherService | null
+  onOther: (other: OtherService | null) => void
   products: Record<string, number>
   onToggle: (id: string) => void
   onProduct: (id: string, qty: number) => void
@@ -155,6 +160,8 @@ export function StepServices({
         )
       })}
 
+      <OtherCard other={other} onChange={onOther} />
+
       {/* Taxas opcionais (ex.: barro): sempre à vista, um toque marca e outro desmarca. */}
       {fees.map((s) => {
         const on = selected.includes(s.id)
@@ -216,5 +223,61 @@ export function StepServices({
         </section>
       )}
     </div>
+  )
+}
+
+/** "Outros": serviço que não está no catálogo. Um toque abre os campos, outro desmarca. */
+function OtherCard({ other, onChange }: { other: OtherService | null; onChange: (other: OtherService | null) => void }) {
+  // Ao marcar, sobe a tela para os campos não ficarem atrás da barra do total.
+  const box = useRef<HTMLElement>(null)
+  const justOpened = !!other && !other.name && !other.price
+  useEffect(() => {
+    if (justOpened) box.current?.scrollIntoView({ block: 'center' })
+  }, [justOpened])
+  return (
+    <section ref={box} className={clsx('rounded-2xl bg-white shadow-sm', other ? 'ring-2 ring-brand-600' : 'ring-1 ring-slate-900/[0.06]')}>
+      <button
+        type="button"
+        onClick={() => onChange(other ? null : { name: '', price: '' })}
+        aria-pressed={!!other}
+        className={clsx(
+          'flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left transition active:scale-[0.98]',
+          other ? 'rounded-t-xl bg-brand-600 text-white' : 'rounded-2xl',
+        )}
+      >
+        {other ? <Check className="size-6 shrink-0" strokeWidth={3} /> : <PenLine className="size-6 shrink-0 text-slate-400" />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg leading-tight font-bold">Outros</span>
+          <span className={clsx('block text-sm font-semibold', other ? 'text-white/90' : 'text-muted')}>
+            {other ? otherMissing(other) || 'Somado ao total' : 'Escreva o serviço e o valor'}
+          </span>
+        </span>
+      </button>
+      {other && (
+        <div className="grid gap-3 p-4 sm:grid-cols-[1fr_12rem]">
+          <Field
+            label="Qual serviço?"
+            big
+            autoFocus={!other.name}
+            maxLength={80}
+            autoComplete="off"
+            autoCapitalize="sentences"
+            placeholder="Ex.: Lavar tapete"
+            value={other.name}
+            onChange={(e) => onChange({ ...other, name: e.target.value })}
+          />
+          <Field
+            label="Valor (R$)"
+            big
+            inputMode="decimal"
+            maxLength={10}
+            autoComplete="off"
+            placeholder="0,00"
+            value={other.price}
+            onChange={(e) => onChange({ ...other, price: e.target.value })}
+          />
+        </div>
+      )}
+    </section>
   )
 }

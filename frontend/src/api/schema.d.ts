@@ -3171,6 +3171,10 @@ export interface components {
              * @default 1
              */
             quantity: number;
+            /** Description */
+            description?: string | null;
+            /** Price Cents */
+            price_cents?: number | null;
         };
         /**
          * ItemKind
@@ -4335,11 +4339,8 @@ export interface components {
         };
         /** ServiceRank */
         ServiceRank: {
-            /**
-             * Service Id
-             * Format: uuid
-             */
-            service_id: string;
+            /** Service Id */
+            service_id: string | null;
             /** Name */
             name: string;
             /** Count */

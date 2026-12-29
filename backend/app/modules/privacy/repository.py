@@ -22,6 +22,7 @@ from app.modules.recurring.models import (
 from app.modules.recurring.rules import SubscriptionStatus
 from app.modules.scheduling.models import Appointment
 from app.modules.service_orders.models import (
+    ItemKind,
     OrderStatus,
     Payment,
     PaymentStatus,
@@ -160,6 +161,19 @@ def anonymize_snapshots(
         update(ServiceOrder)
         .where(ServiceOrder.customer_id == customer_id)
         .values(customer_name=name, customer_whatsapp="", plate=None, notes=None, belongings=None)
+    )
+    # O serviço digitado em "Outros" é texto livre: pode citar a pessoa. O valor fica.
+    db.execute(
+        update(ServiceOrderItem)
+        .where(
+            ServiceOrderItem.order_id.in_(
+                select(ServiceOrder.id).where(ServiceOrder.customer_id == customer_id)
+            ),
+            ServiceOrderItem.kind == ItemKind.SERVICE,
+            ServiceOrderItem.service_id.is_(None),
+        )
+        .values(description="Outros")
+        .execution_options(synchronize_session=False)
     )
     cond = Appointment.customer_id == customer_id
     if vehicle_ids:

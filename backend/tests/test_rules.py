@@ -684,3 +684,10 @@ def test_fee_needs_a_service() -> None:
     o.check_fee_has_service([])  # OS só com produtos segue como antes
     with pytest.raises(DomainError):
         o.check_fee_has_service([True])
+
+
+def test_only_one_typed_service_per_order() -> None:
+    o.check_single_other(0)
+    o.check_single_other(1)
+    with pytest.raises(DomainError):
+        o.check_single_other(2)

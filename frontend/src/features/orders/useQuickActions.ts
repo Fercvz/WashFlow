@@ -30,7 +30,7 @@ export function useQuickActions() {
     try {
       const res = await actions.ready.mutateAsync({ id: o.id, version: o.version })
       openWhatsApp(res.whatsapp_url)
-      toast.success(`OS ${o.number} pronta. Toque em enviar no WhatsApp.`, () =>
+      toast.success(res.whatsapp_url ? `OS ${o.number} pronta. Toque em enviar no WhatsApp.` : `OS ${o.number} pronta.`, () =>
         actions.undoReady.mutate(
           { id: o.id, version: res.order.version },
           { onError: (e) => toast.error(e.message) },

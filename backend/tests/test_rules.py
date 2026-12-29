@@ -54,6 +54,14 @@ def test_whatsapp_normalization() -> None:
         c.normalize_whatsapp("99123-4501")
 
 
+def test_walk_in_needs_registration_for_club_and_has_no_whatsapp() -> None:
+    c.check_registered(False)
+    with pytest.raises(DomainError):
+        c.check_registered(True)
+    assert whatsapp_link("", "Oi") == ""
+    assert whatsapp_link("5543991234501", "Oi") == "https://wa.me/5543991234501?text=Oi"
+
+
 def test_cpf() -> None:
     assert c.normalize_cpf("529.982.247-25") == "52998224725"
     for bad in ("529.982.247-24", "111.111.111-11", "123"):

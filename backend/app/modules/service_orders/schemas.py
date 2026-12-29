@@ -32,13 +32,17 @@ class ItemIn(Schema):
 
 
 class OrderCreate(Schema):
-    """Entrada do carro. Ou um veículo já cadastrado, ou um novo (com cliente novo ou existente)."""
+    """Entrada do carro. Ou um veículo já cadastrado, ou um novo (com cliente novo ou existente).
+
+    Lavagem única: `walk_in` abre a OS sem os dados do cliente. Se o carro avulso voltar e a
+    pessoa quiser se cadastrar, vão `vehicle_id` e `customer` juntos."""
 
     idempotency_key: str = Field(min_length=8, max_length=64)
     vehicle_id: uuid.UUID | None = None
     customer_id: uuid.UUID | None = None
     customer: CustomerIn | None = None
     vehicle: VehicleIn | None = None
+    walk_in: bool = False
     items: list[ItemIn] = Field(min_length=1)
     employee_id: uuid.UUID
     notes: str | None = Field(default=None, max_length=1000)
@@ -53,7 +57,10 @@ class OrderCreate(Schema):
             return self
         if not self.vehicle:
             raise ValueError("Informe o veículo.")
-        if not (self.customer_id or self.customer):
+        identified = bool(self.customer_id or self.customer)
+        if self.walk_in and identified:
+            raise ValueError("Informe o cliente ou marque 'não informar', não os dois.")
+        if not (self.walk_in or identified):
             raise ValueError("Informe o cliente.")
         return self
 

@@ -259,9 +259,14 @@ def create(ctx: Ctx, data: OrderCreate) -> ServiceOrder:
         vehicle = db.get(Vehicle, data.vehicle_id)
         if vehicle is None:
             raise NotFound("Veículo")
+        if data.customer is not None and customers.is_walk_in(db, vehicle.customer_id):
+            owner, is_new = customers.identify_walk_in(db, vehicle, data.customer)
+            new_customer_id = owner.id if is_new else None
     else:
         assert data.vehicle is not None
-        if data.customer_id:
+        if data.walk_in:
+            customer_id = customers.create_walk_in(db).id
+        elif data.customer_id:
             if db.get(Customer, data.customer_id) is None:
                 raise NotFound("Cliente")
             customer_id = data.customer_id
@@ -436,6 +441,13 @@ def _first_name(order: ServiceOrder) -> str:
     return order.customer_name.split()[0]
 
 
+def _personal_link(db: Session, order: ServiceOrder, tenant: Tenant, base: str) -> str | None:
+    """Cliente avulso não tem link pessoal: a linha do link sai da mensagem."""
+    if customers.is_walk_in(db, order.customer_id):
+        return None
+    return portal.link_url(db, tenant, order.customer_id, base)
+
+
 def ready_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, str]:
     tenant = _tenant(db, order.tenant_id)
     return messaging.whatsapp_message(
@@ -448,7 +460,7 @@ def ready_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, str
             "placa": order.plate,
             "lava-rápido": tenant.name,
             "valor": format_brl(order.total_cents) if order.total_cents else None,
-            "link": portal.link_url(db, tenant, order.customer_id, base),
+            "link": _personal_link(db, order, tenant, base),
         },
     )
 
@@ -468,7 +480,7 @@ def thanks_message(db: Session, order: ServiceOrder, base: str) -> tuple[str, st
             "lava-rápido": tenant.name,
             "avaliação": tenant.google_review_url,
             "instagram": instagram_text(tenant.instagram),
-            "link": portal.link_url(db, tenant, order.customer_id, base),
+            "link": _personal_link(db, order, tenant, base),
         },
     )
 
@@ -821,7 +833,7 @@ def _extra_message(
             "serviço": extra.description,
             "valor": format_brl(extra.price_cents),
             "observação": extra.note,
-            "link": portal.link_url(db, tenant, order.customer_id, base),
+            "link": _personal_link(db, order, tenant, base),
         },
     )
 

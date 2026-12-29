@@ -179,8 +179,9 @@ export function useOrderActions() {
   }
 }
 
-/** Abre o WhatsApp do aparelho com a mensagem pronta. */
+/** Abre o WhatsApp do aparelho com a mensagem pronta. Sem telefone (cliente avulso), não abre nada. */
 export function openWhatsApp(url: string) {
+  if (!url) return
   window.open(url, '_blank', 'noopener')
 }
 

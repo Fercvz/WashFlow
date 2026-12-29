@@ -9,6 +9,7 @@ export type Draft = {
   plate: string
   noPlate: boolean
   card: VehicleCard | null
+  walkIn: boolean // lavagem única: entra sem os dados do cliente
   vehicle: { vehicle_type_id: string; model: string; color: string }
   customer: {
     name: string
@@ -33,6 +34,7 @@ export const emptyDraft = (): Draft => ({
   plate: '',
   noPlate: false,
   card: null,
+  walkIn: false,
   vehicle: { vehicle_type_id: '', model: '', color: '' },
   customer: { name: '', whatsapp: '', email: '', cpf: '', birth_date: '', accepts_marketing: true },
   services: [],
@@ -58,14 +60,26 @@ export function cpfValid(raw: string): boolean {
   return true
 }
 
+/** Escolhe (ou desmarca) o carro. O carro que veio como avulso continua avulso, sem perguntar nada. */
+export const withCard = (d: Draft, card: VehicleCard | null): Draft => ({ ...d, card, walkIn: card?.walk_in ?? false })
+
+/** Vai cadastrar o cliente agora: carro novo, ou carro que só tinha vindo como avulso. */
+export const registering = (d: Draft) => !d.walkIn && (!d.card || d.card.walk_in)
+
 /** O que ainda falta para seguir do passo da placa (mensagens curtas para o tablet). */
 export function plateStepMissing(d: Draft): string[] {
-  if (d.card) return d.card.open_order_number ? ['Este carro já está no pátio'] : []
+  if (d.card?.open_order_number) return ['Este carro já está no pátio']
+  if (d.card) return registering(d) ? customerMissing(d) : []
   const miss: string[] = []
   if (!d.noPlate && !isValidPlate(d.plate)) miss.push('placa')
   if (!d.vehicle.vehicle_type_id) miss.push('tipo')
   if (!d.vehicle.model.trim()) miss.push('modelo')
   if (!d.vehicle.color.trim()) miss.push('cor')
+  return registering(d) ? [...miss, ...customerMissing(d)] : miss
+}
+
+function customerMissing(d: Draft): string[] {
+  const miss: string[] = []
   const c = d.customer
   if (c.name.trim().length < 2) miss.push('nome')
   if (![10, 11, 12, 13].includes(digits(c.whatsapp).length)) miss.push('WhatsApp')

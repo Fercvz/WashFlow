@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record
 from app.core.errors import Conflict, DomainError, NotFound
 from app.modules.catalog import repository as catalog
+from app.modules.customers import rules as customer_rules
 from app.modules.customers.models import Customer, Vehicle
 from app.modules.messaging import service as messaging
 from app.modules.messaging.rules import (
@@ -202,6 +203,12 @@ def subscription_out(db: Session, sub: Subscription) -> SubscriptionOut:
     )
 
 
+def _is_walk_in(db: Session, customer_id: uuid.UUID) -> bool:
+    """Avulso (lavagem única, sem dados) não participa do clube."""
+    customer = db.get(Customer, customer_id)
+    return customer is not None and customer.is_walk_in
+
+
 def create_subscription(
     db: Session, data: ClubSubscriptionIn, actor: str, user_id: uuid.UUID
 ) -> Subscription:
@@ -219,6 +226,7 @@ def create_subscription(
     vehicle = db.get(Vehicle, data.vehicle_id)
     if vehicle is None:
         raise NotFound("Veículo")
+    customer_rules.check_registered(_is_walk_in(db, vehicle.customer_id))
     if repo.active_subscription_for_vehicle(db, vehicle.id) is not None:
         raise Conflict("already_subscribed", "Este carro já tem uma assinatura ativa.")
     price = next(
@@ -476,6 +484,7 @@ def sell_package(
         raise DomainError("invalid_package", "Pacote indisponível.")
     if db.get(Customer, data.customer_id) is None:
         raise NotFound("Cliente")
+    customer_rules.check_registered(_is_walk_in(db, data.customer_id))
     today = datetime.now(_tz(db, tenant_id)).date()
     sold = CustomerPackage(
         package_plan_id=plan.id,
@@ -607,6 +616,8 @@ def _order_services(db: Session, order: ServiceOrder) -> tuple[list[str], bool]:
 
 def on_paid(db: Session, order: ServiceOrder, zero_method: str | None) -> None:
     """Depois de pago: lavagem paga (ou de pacote) que tem serviço que conta vira carimbo."""
+    if _is_walk_in(db, order.customer_id):
+        return
     s = loyalty_of(db)
     services, _ = _order_services(db, order)
     counted = {str(x) for x in repo.loyalty_services(db)}
@@ -770,6 +781,7 @@ def benefits(db: Session, customer_id: uuid.UUID, vehicle_id: uuid.UUID | None) 
         referral_code=(
             referral_code(db, customer_id)
             if rules.referral_value(s.referral_enabled, s.referral_discount_cents)
+            and not _is_walk_in(db, customer_id)
             else None
         ),
         referral_rewards=[

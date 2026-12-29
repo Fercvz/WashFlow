@@ -225,7 +225,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 <User className="mt-0.5 size-5 shrink-0 text-slate-400" />
                 <span className="min-w-0">
                   {o.customer_name}
-                  {staff && <span className="block text-sm text-muted">{phoneBR(o.customer_whatsapp)}</span>}
+                  {staff && o.customer_whatsapp && <span className="block text-sm text-muted">{phoneBR(o.customer_whatsapp)}</span>}
                 </span>
               </p>
               <p className="flex items-center gap-3">
@@ -264,18 +264,20 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 <Button size="xl" className="sm:flex-1" onClick={() => quick.openPay(o)} icon={<HandCoins className="size-7" />}>
                   Pago e retirado
                 </Button>
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() =>
-                    unwrap(api.GET('/api/orders/{order_id}/ready-message', { params: { path: { order_id: o.id } } }))
-                      .then((res) => openWhatsApp(res.whatsapp_url))
-                      .catch(fail)
-                  }
-                  icon={<MessageCircle className="size-6 text-emerald-600" />}
-                >
-                  Reenviar aviso
-                </Button>
+                {o.customer_whatsapp && (
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() =>
+                      unwrap(api.GET('/api/orders/{order_id}/ready-message', { params: { path: { order_id: o.id } } }))
+                        .then((res) => openWhatsApp(res.whatsapp_url))
+                        .catch(fail)
+                    }
+                    icon={<MessageCircle className="size-6 text-emerald-600" />}
+                  >
+                    Reenviar aviso
+                  </Button>
+                )}
               </div>
             )}
             {o.status === 'delivered' && (
@@ -305,7 +307,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 )}
               </div>
             )}
-            {o.status === 'delivered' && (
+            {o.status === 'delivered' && o.customer_whatsapp && (
               <div className="p-4">
                 <Button size="lg" variant="secondary" block onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
                   Agradecer no WhatsApp

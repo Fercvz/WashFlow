@@ -2,9 +2,13 @@
 
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from app.core.errors import DomainError
+
+# Cadastro de quem não informou os dados (lavagem única).
+WALK_IN_NAME = "Cliente avulso"
+WALK_IN_BIRTH = date(1900, 1, 1)
 
 # Ligações que ficam minúsculas no meio do nome: "Maria da Silva", "João dos Santos".
 NAME_PARTICLES = frozenset({"da", "das", "de", "di", "do", "dos", "du", "e"})
@@ -82,6 +86,12 @@ def normalize_cpf(raw: str) -> str:
         if digit != int(cpf[size]):
             raise DomainError("invalid_cpf", "CPF inválido.")
     return cpf
+
+
+def check_registered(is_walk_in: bool) -> None:
+    """Assinatura, pacote e link pessoal precisam de um cliente com dados."""
+    if is_walk_in:
+        raise DomainError("walk_in", "Cadastre os dados do cliente primeiro.")
 
 
 def service_suggestions(

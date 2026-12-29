@@ -97,24 +97,37 @@ def marketing_customers(db: Session) -> list[Customer]:
     """Só quem aceitou receber promoções."""
     return list(
         db.scalars(
-            select(Customer).where(Customer.accepts_marketing.is_(True)).order_by(Customer.name)
+            select(Customer)
+            .where(Customer.accepts_marketing.is_(True), Customer.is_walk_in.is_(False))
+            .order_by(Customer.name)
         )
     )
 
 
 def contactable_customers(db: Session) -> list[Customer]:
-    """Clientes de verdade, com contato (fora o registro dos excluídos e os apagados pela LGPD)."""
+    """Clientes de verdade, com contato (fora o registro dos excluídos, os apagados pela LGPD
+    e os avulsos)."""
     return list(
         db.scalars(
             select(Customer)
-            .where(Customer.is_deleted_bucket.is_(False), Customer.erased_at.is_(None))
+            .where(
+                Customer.is_deleted_bucket.is_(False),
+                Customer.erased_at.is_(None),
+                Customer.is_walk_in.is_(False),
+            )
             .order_by(Customer.name)
         )
     )
 
 
 def search_customers(db: Session, q: str | None, limit: int, offset: int) -> list[Customer]:
-    stmt = select(Customer).order_by(Customer.name).limit(limit).offset(offset)
+    stmt = (
+        select(Customer)
+        .where(Customer.is_walk_in.is_(False))
+        .order_by(Customer.name)
+        .limit(limit)
+        .offset(offset)
+    )
     if q:
         like = f"%{q.strip()}%"
         digits = "".join(c for c in q if c.isdigit())

@@ -53,7 +53,7 @@ def _numbers(db: Session, p: rules.Period, tz: ZoneInfo, visits: Visits, now: da
     paid, paid_count = repo.paid_revenue(db, start, end)
     other = recurring.other_revenue(db, start, end)
     orders = repo.orders_between(db, start, end)
-    people = {o.customer_id for o in orders}
+    people = {o.customer_id for o in orders if o.customer_id in visits}  # sem os avulsos
     new = sum(1 for c in people if visits[c] and visits[c][0] >= start)
     minutes = [
         (o.ready_at - (o.started_at or o.created_at)).total_seconds() / 60
@@ -107,7 +107,8 @@ def indicators(db: Session, shop: Tenant, period: rules.Period, now: datetime) -
 
     washes_by: dict[uuid.UUID, int] = defaultdict(int)
     for o in orders:
-        washes_by[o.customer_id] += 1
+        if o.customer_id in visits:  # sem os avulsos
+            washes_by[o.customer_id] += 1
     top = sorted(washes_by.items(), key=lambda kv: -kv[1])[:5]
     names = repo.customers_by_id(db, [c for c, _ in top])
     stats = customers.stats_for(db, [c for c, _ in top])

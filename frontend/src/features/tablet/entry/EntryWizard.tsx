@@ -153,7 +153,7 @@ export function EntryWizard() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-5 sm:py-6 lg:px-8">
+      <div className={clsx('mx-auto w-full max-w-[1400px] flex-1 px-4 sm:px-5 sm:py-6 lg:px-8', step === 2 ? 'py-3' : 'py-5')}>
         {appointment.data && (
           <p className="mb-5 flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-lg font-semibold text-brand-800">
             <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { Check, Trash2 } from 'lucide-react'
+import { Check, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { CarDiagram } from '@/features/orders/CarDiagram'
+import { CarTopView } from '@/features/orders/CarTopView'
 import { BELONGINGS, CaptureButton, DamageSheet } from '@/features/orders/inspection'
 import type { Draft } from './draft'
 
@@ -15,11 +15,13 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
       return { ...d, belongings: next.join(', ') }
     })
 
+  const removeDamage = (index: number) => set((d) => ({ ...d, damages: d.damages.filter((_, j) => j !== index) }))
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
-      <div className="flex flex-col gap-6">
+    <div className="grid gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-3 sm:gap-6">
         <section>
-          <h3 className="mb-2 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Fotos do carro</h3>
+          <h3 className="mb-1.5 text-sm font-bold tracking-wide text-slate-500 uppercase">Fotos do carro</h3>
           <div className="grid grid-cols-2 gap-2">
             <CaptureButton
               label={draft.photos.some((p) => !p.isVideo) ? 'Mais fotos' : 'Fotos'}
@@ -31,9 +33,9 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
             <CaptureButton label="Vídeo (60 s)" video compact onCaptured={(c) => set((d) => ({ ...d, photos: [...d.photos, c] }))} />
           </div>
           {draft.photos.length > 0 && (
-            <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
+            <div className="mt-2 flex gap-2 overflow-x-auto sm:mt-4 sm:grid sm:grid-cols-4 sm:gap-3">
               {draft.photos.map((p, i) => (
-                <div key={p.preview} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-200 animate-pop">
+                <div key={p.preview} className="group relative h-12 w-24 shrink-0 overflow-hidden sm:aspect-[4/3] sm:h-auto sm:w-auto rounded-xl bg-slate-200 animate-pop">
                   {p.isVideo ? (
                     <video src={p.preview} className="size-full object-cover" muted />
                   ) : (
@@ -58,7 +60,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
         </section>
 
         <section>
-          <h3 className="mb-2 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Pertences deixados no carro</h3>
+          <h3 className="mb-1.5 text-sm font-bold tracking-wide text-slate-500 uppercase">Pertences deixados no carro</h3>
           {/* Grade de 3 colunas: os 6 itens cabem em duas linhas. */}
           <div className="grid grid-cols-3 gap-1.5">
             {BELONGINGS.map((b) => {
@@ -69,7 +71,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
                   onClick={() => toggleBelonging(b)}
                   aria-pressed={on}
                   className={clsx(
-                    'flex h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-sm font-semibold transition active:scale-[0.97]',
+                    'flex h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 text-sm sm:h-14 font-semibold transition active:scale-[0.97]',
                     on ? 'bg-brand-600 text-white' : 'bg-white text-slate-700 ring-1 ring-line',
                   )}
                 >
@@ -83,37 +85,45 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
 
         <section>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-bold tracking-wide text-slate-500 uppercase">Observações</span>
+            <span className="text-sm font-bold tracking-wide text-slate-500 uppercase">Observações</span>
             <textarea
               value={draft.notes}
               onChange={(e) => set((d) => ({ ...d, notes: e.target.value }))}
-              placeholder="Ex.: cliente pediu atenção ao banco traseiro"
-              rows={3}
-              className="w-full rounded-xl bg-white px-4 py-3 text-base shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
+              placeholder="Ex.: atenção ao banco traseiro"
+              rows={1}
+              className="field-sizing-content min-h-12 w-full resize-none rounded-xl bg-white px-4 py-3 text-base shadow-sm sm:min-h-24 ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
             />
           </label>
         </section>
       </div>
 
-      <section className="flex flex-col rounded-3xl bg-white p-4 shadow-card sm:p-5">
-        <h3 className="text-[15px] font-bold tracking-wide text-slate-500 uppercase">Danos que o carro já tem</h3>
-        <p className="mb-3 text-muted">Toque no desenho onde está o dano.</p>
-        <div className="flex flex-1 items-center justify-center">
-          <CarDiagram
+      <section className="rounded-2xl bg-white p-3 shadow-card sm:p-5">
+        <h3 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Danos que o carro já tem</h3>
+        <p className="mb-2 text-sm text-muted">Toque no desenho onde está o dano.</p>
+        {/* O mesmo carro deitado da OS: cabe na tela sem rolar. */}
+        <div className="mx-auto max-w-2xl rounded-2xl bg-surface p-1.5 ring-1 ring-line">
+          <CarTopView
             marks={draft.damages}
             onTap={(x, y) => setPending({ x, y })}
-            onMarkTap={(i) => set((d) => ({ ...d, damages: d.damages.filter((_, j) => j !== i) }))}
+            onMarkTap={removeDamage}
           />
         </div>
         {draft.damages.length > 0 && (
-          <ol className="mt-3 flex flex-col gap-1.5">
+          <ol className="mt-2 flex flex-wrap gap-1.5">
             {draft.damages.map((m, i) => (
-              <li key={i} className="flex items-center gap-2 text-[15px]">
-                <span className="grid size-6 place-items-center rounded-full bg-red-600 text-xs font-bold text-white">{i + 1}</span>
-                {m.description}
+              <li key={i} className="max-w-full">
+                <button
+                  type="button"
+                  onClick={() => removeDamage(i)}
+                  aria-label={`Remover dano ${i + 1}: ${m.description}`}
+                  className="flex min-h-11 max-w-full items-center gap-2 rounded-xl px-2.5 py-1 text-left text-sm font-semibold ring-1 ring-line active:bg-slate-50"
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-red-600 text-xs font-bold text-white">{i + 1}</span>
+                  <span className="min-w-0 break-words">{m.description}</span>
+                  <X className="size-4 shrink-0 text-slate-400" />
+                </button>
               </li>
             ))}
-            <li className="text-sm text-muted">Toque num ponto vermelho para removê-lo.</li>
           </ol>
         )}
       </section>

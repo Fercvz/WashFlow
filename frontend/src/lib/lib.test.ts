@@ -45,6 +45,6 @@ describe('cadastro na entrada', () => {
   })
   it('lista o que falta para seguir', () => {
     const d = { ...emptyDraft(), plate: 'ABC1234' }
-    expect(plateStepMissing(d)).toEqual(['tipo', 'modelo', 'cor', 'nome', 'WhatsApp', 'e-mail', 'CPF', 'aniversário'])
+    expect(plateStepMissing(d)).toEqual(['tipo', 'modelo', 'cor', 'nome', 'WhatsApp'])
   })
 })

@@ -291,11 +291,11 @@ function ProfileCard({ portal, slug, token, onDone }: { portal: Portal; slug: st
         <dt className="text-muted">WhatsApp</dt>
         <dd className="font-medium">{phoneBR(p.whatsapp)}</dd>
         <dt className="text-muted">E-mail</dt>
-        <dd className="truncate font-medium">{p.email}</dd>
+        <dd className="truncate font-medium">{p.email || 'Não informado'}</dd>
         <dt className="text-muted">Aniversário</dt>
-        <dd className="font-medium">{dateBR(p.birth_date)}</dd>
+        <dd className="font-medium">{p.birth_date ? dateBR(p.birth_date) : 'Não informado'}</dd>
         <dt className="text-muted">CPF</dt>
-        <dd className="font-medium">{p.cpf_masked}</dd>
+        <dd className="font-medium">{p.cpf_masked || 'Não informado'}</dd>
       </dl>
       <ProfileSheet key={String(editing)} portal={portal} open={editing} onClose={() => setEditing(false)} slug={slug} token={token} onDone={onDone} />
     </Card>
@@ -354,8 +354,8 @@ function ProfileSheet({
       <div className="flex flex-col gap-4">
         <Field label="Nome completo" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" />
         <Field label="WhatsApp" inputMode="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} autoComplete="tel" />
-        <Field label="E-mail" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
-        <Field label="Data de nascimento" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+        <Field label="E-mail (opcional)" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
+        <Field label="Data de nascimento (opcional)" type="date" value={form.birth_date ?? ''} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
         <SwitchRow label="Quero receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => setForm({ ...form, accepts_marketing })} />
         <p className="text-sm text-muted">O CPF só pode ser corrigido no lava-rápido.</p>
       </div>

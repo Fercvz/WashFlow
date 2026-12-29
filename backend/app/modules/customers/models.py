@@ -22,9 +22,9 @@ class Customer(IdMixin, TenantMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String(120))
     whatsapp: Mapped[str] = mapped_column(String(13))  # só dígitos, com DDI 55
-    email: Mapped[str] = mapped_column(String(160))
-    cpf: Mapped[str] = mapped_column(String(11))  # só dígitos
-    birth_date: Mapped[date] = mapped_column(Date)
+    email: Mapped[str] = mapped_column(String(160))  # vazio = não informado
+    cpf: Mapped[str] = mapped_column(String(11))  # só dígitos; vazio = não informado
+    birth_date: Mapped[date | None] = mapped_column(Date)
     accepts_marketing: Mapped[bool] = mapped_column(Boolean, default=False)
     # LGPD: dados pessoais apagados a pedido do cliente (o histórico de dinheiro fica, anônimo).
     erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

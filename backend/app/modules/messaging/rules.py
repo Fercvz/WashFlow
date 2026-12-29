@@ -222,6 +222,9 @@ def render(body: str, values: dict[str, str | None]) -> str:
 
 
 def whatsapp_link(phone_digits: str, text: str) -> str:
+    """Endereço que abre o WhatsApp. Sem telefone (cliente avulso), fica vazio."""
+    if not phone_digits:
+        return ""
     return f"https://wa.me/{phone_digits}?text={quote(text)}"
 
 

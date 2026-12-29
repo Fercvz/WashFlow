@@ -56,6 +56,7 @@ def apply_customer(customer: Customer, data: CustomerIn) -> None:
     customer.birth_date = data.birth_date
     customer.accepts_marketing = data.accepts_marketing
     customer.gender = data.gender
+    customer.is_walk_in = False  # quem era avulso e informou os dados vira cliente
 
 
 def check_editable(customer: Customer) -> None:
@@ -86,6 +87,44 @@ def create_customer(db: Session, data: CustomerIn) -> Customer:
     return customer
 
 
+def create_walk_in(db: Session) -> Customer:
+    """Lavagem única: o carro entra sem os dados da pessoa."""
+    customer = Customer(
+        name=rules.WALK_IN_NAME,
+        whatsapp="",
+        email="",
+        cpf="",
+        birth_date=rules.WALK_IN_BIRTH,
+        accepts_marketing=False,
+        is_walk_in=True,
+    )
+    db.add(customer)
+    db.flush()
+    return customer
+
+
+def is_walk_in(db: Session, customer_id: uuid.UUID) -> bool:
+    customer = db.get(Customer, customer_id)
+    return customer is not None and customer.is_walk_in
+
+
+def identify_walk_in(db: Session, vehicle: Vehicle, data: CustomerIn) -> tuple[Customer, bool]:
+    """O carro avulso voltou e o cliente informou os dados. Devolve o dono e se é cliente novo.
+
+    CPF já cadastrado: o carro passa para esse cliente. Senão, o próprio registro avulso
+    recebe os dados e as lavagens anteriores continuam nele."""
+    known = repo.customer_by_cpf(db, rules.normalize_cpf(data.cpf))
+    if known is not None:
+        vehicle.customer_id = known.id
+        db.flush()
+        return known, False
+    owner = db.get(Customer, vehicle.customer_id)
+    assert owner is not None
+    apply_customer(owner, data)
+    db.flush()
+    return owner, True
+
+
 def _check_type(db: Session, vehicle_type_id: uuid.UUID) -> None:
     vtype = db.get(VehicleType, vehicle_type_id)
     if vtype is None or not vtype.active:
@@ -108,7 +147,16 @@ def create_vehicle(db: Session, customer_id: uuid.UUID, data: VehicleIn) -> Vehi
     else:
         assert data.plate is not None
         key = rules.plate_key(data.plate)
-        if repo.vehicle_by_key(db, key) is not None:
+        existing = repo.vehicle_by_key(db, key)
+        if existing is not None:
+            # Carro que só veio como avulso: passa para o cliente que está sendo cadastrado.
+            if is_walk_in(db, existing.customer_id) and not (owner and owner.is_walk_in):
+                existing.customer_id = customer_id
+                existing.model = vehicle.model
+                existing.color = vehicle.color
+                existing.vehicle_type_id = vehicle.vehicle_type_id
+                db.flush()
+                return existing
             raise Conflict("plate_exists", "Este carro já está cadastrado. Busque pela placa.")
         vehicle.plate_key = key
         vehicle.plate_display = rules.plate_display(data.plate)
@@ -165,6 +213,7 @@ def card(db: Session, vehicle: Vehicle) -> VehicleCard:
         vehicle=VehicleOut.model_validate(vehicle),
         customer_id=customer.id,
         customer_name=customer.name,
+        walk_in=customer.is_walk_in,
         whatsapp_end=customer.whatsapp[-4:],
         last_visit=stats.last_visit,
         washes=stats.washes,

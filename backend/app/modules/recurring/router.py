@@ -199,7 +199,12 @@ def club_messages(customer_id: uuid.UUID, ctx: Ctx = Depends(owner)) -> list[Rea
     """Cobrança, lembrete da assinatura, do pacote e da fidelidade, e ofertas para este cliente.
     Só o dono: a equipe manda apenas as mensagens do carro (pronto, extra, agradecimento)."""
     customer = ctx.db.get(Customer, customer_id)
-    if customer is None or customer.is_deleted_bucket or customer.erased_at is not None:
+    if (
+        customer is None
+        or customer.is_deleted_bucket
+        or customer.is_walk_in
+        or customer.erased_at is not None
+    ):
         raise NotFound("Cliente")
     shop = ctx.db.get(Tenant, ctx.tenant_id)
     assert shop is not None

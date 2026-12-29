@@ -27,8 +27,14 @@ _REAL_MONEY = (Payment.voided_at.is_(None), Payment.amount_cents > 0)
 
 
 def visits(db: Session, until: datetime | None = None) -> list[tuple[uuid.UUID, datetime]]:
-    """Todas as visitas (OS não canceladas), por cliente; opcionalmente só até uma data."""
-    stmt = select(ServiceOrder.customer_id, ServiceOrder.created_at).where(_COUNTED)
+    """Todas as visitas (OS não canceladas), por cliente; opcionalmente só até uma data.
+
+    Avulsos ficam de fora: sem os dados, não são clientes novos, inativos nem a chamar de volta."""
+    stmt = (
+        select(ServiceOrder.customer_id, ServiceOrder.created_at)
+        .join(Customer, Customer.id == ServiceOrder.customer_id)
+        .where(_COUNTED, Customer.is_walk_in.is_(False))
+    )
     if until is not None:
         stmt = stmt.where(ServiceOrder.created_at < until)
     rows = db.execute(stmt).all()

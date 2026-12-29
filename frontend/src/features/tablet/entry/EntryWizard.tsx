@@ -12,7 +12,7 @@ import { Button } from '@/shared/ui/Button'
 import { List } from '@/shared/ui/Layout'
 import { PageLoader } from '@/shared/ui/primitives'
 import { useToast } from '@/shared/ui/Toast'
-import { emptyDraft, hasRealService, maskPhone, offeredFor, plateStepMissing, toggleService, vehicleTypeOf, type Draft } from './draft'
+import { emptyDraft, hasRealService, maskPhone, offeredFor, plateStepMissing, registering, toggleService, vehicleTypeOf, type Draft } from './draft'
 import { StepPhotos } from './StepPhotos'
 import { StepPlate } from './StepPlate'
 import { StepServices } from './StepServices'
@@ -88,13 +88,15 @@ export function EntryWizard() {
       belongings: draft.belongings || null,
       key_tag: draft.key_tag || null,
       appointment_id: appointment.data?.id ?? null,
-      referral_code: draft.card ? null : draft.referral || null,
+      walk_in: draft.walkIn,
+      referral_code: registering(draft) ? draft.referral || null : null,
     }
+    const customer = registering(draft) ? { ...draft.customer, gender: draft.customer.gender || null } : null
     const body = draft.card
-      ? { ...base, vehicle_id: draft.card.vehicle.id }
+      ? { ...base, vehicle_id: draft.card.vehicle.id, customer }
       : {
           ...base,
-          customer: { ...draft.customer, gender: draft.customer.gender || null },
+          customer,
           vehicle: {
             plate: draft.noPlate ? null : draft.plate,
             no_plate: draft.noPlate,

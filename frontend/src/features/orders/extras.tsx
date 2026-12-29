@@ -59,14 +59,16 @@ export function ExtrasCard({ order }: { order: Order }) {
               {e.note && <p className="text-sm text-slate-600">{e.note}</p>}
               {e.status === 'pending' && editable && (
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={() => messages.extra(e.id).then((m) => openWhatsApp(m.whatsapp_url)).catch(fail)}
-                    icon={<MessageCircle className="size-5 text-emerald-600" />}
-                  >
-                    Reenviar
-                  </Button>
+                  {order.customer_whatsapp && (
+                    <Button
+                      size="lg"
+                      variant="secondary"
+                      onClick={() => messages.extra(e.id).then((m) => openWhatsApp(m.whatsapp_url)).catch(fail)}
+                      icon={<MessageCircle className="size-5 text-emerald-600" />}
+                    >
+                      Reenviar
+                    </Button>
+                  )}
                   <Button
                     size="lg"
                     variant="success"
@@ -141,7 +143,7 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
       })
       openWhatsApp(res.whatsapp_url)
       onClose()
-      toast.success('Pedido aberto no WhatsApp. Toque em enviar.')
+      toast.success(res.whatsapp_url ? 'Pedido aberto no WhatsApp. Toque em enviar.' : 'Sugestão salva. Pergunte ao cliente e registre a resposta.')
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -156,8 +158,8 @@ function ExtraSheet({ order, open, onClose }: { order: Order; open: boolean; onC
       title="Sugerir serviço extra"
       wide
       footer={
-        <Button size="lg" block disabled={!serviceId} loading={sending} onClick={send} icon={<MessageCircle className="size-6" />}>
-          Enviar para o cliente aprovar
+        <Button size="lg" block disabled={!serviceId} loading={sending} onClick={send} icon={order.customer_whatsapp ? <MessageCircle className="size-6" /> : <Check className="size-6" />}>
+          {order.customer_whatsapp ? 'Enviar para o cliente aprovar' : 'Salvar sugestão'}
         </Button>
       }
     >

@@ -3443,6 +3443,9 @@ export interface components {
         /**
          * OrderCreate
          * @description Entrada do carro. Ou um veículo já cadastrado, ou um novo (com cliente novo ou existente).
+         *
+         *     Lavagem única: `walk_in` abre a OS sem os dados do cliente. Se o carro avulso voltar e a
+         *     pessoa quiser se cadastrar, vão `vehicle_id` e `customer` juntos.
          */
         OrderCreate: {
             /** Idempotency Key */
@@ -3453,6 +3456,11 @@ export interface components {
             customer_id?: string | null;
             customer?: components["schemas"]["CustomerIn"] | null;
             vehicle?: components["schemas"]["VehicleIn"] | null;
+            /**
+             * Walk In
+             * @default false
+             */
+            walk_in: boolean;
             /** Items */
             items: components["schemas"]["ItemIn"][];
             /**
@@ -4760,6 +4768,8 @@ export interface components {
             customer_id: string;
             /** Customer Name */
             customer_name: string;
+            /** Walk In */
+            walk_in: boolean;
             /** Whatsapp End */
             whatsapp_end: string;
             /** Last Visit */

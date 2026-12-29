@@ -31,6 +31,9 @@ class Customer(IdMixin, TenantMixin, TimestampMixin, Base):
     gender: Mapped[str | None] = mapped_column(String(1))  # F, M ou vazio (não informado)
     # "Cliente excluído": um por lava-rápido, guarda anônimo o histórico de quem foi excluído.
     is_deleted_bucket: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # "Cliente avulso": lavagem única sem informar os dados. Um registro por carro, fora das listas
+    # e do clube; se um dia o cliente se cadastrar, este mesmo registro recebe os dados.
+    is_walk_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class Vehicle(IdMixin, TenantMixin, TimestampMixin, Base):

@@ -40,7 +40,7 @@ def ensure_link(db: Session, customer_id: uuid.UUID) -> CustomerLink:
     link = repo.active_link(db, customer_id)
     if link is None:
         customer = db.get(Customer, customer_id)
-        if customer is not None and customer.is_deleted_bucket:
+        if customer is not None and (customer.is_deleted_bucket or customer.is_walk_in):
             raise NotFound("Link do cliente")
         link = CustomerLink(id=uuid.uuid4(), customer_id=customer_id)
         link.token_hash = rules.token_hash(_token(link))

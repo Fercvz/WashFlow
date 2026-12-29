@@ -134,6 +134,7 @@ class VehicleCard(Schema):
     vehicle: VehicleOut
     customer_id: uuid.UUID
     customer_name: str
+    walk_in: bool  # lavagem única: os dados do cliente não foram informados
     whatsapp_end: str  # só os 4 últimos dígitos: o tablet não expõe a base
     last_visit: datetime | None
     washes: int

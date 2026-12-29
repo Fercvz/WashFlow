@@ -3,6 +3,7 @@
 ## Carro chegou
 1. Toque **Entrada**.
 2. Digite a **placa**. Carro conhecido aparece sozinho; carro novo pede modelo, cor e dados do cliente.
+   Lavagem única, sem cadastro? Toque **Não informar (lavagem única)**: entra como *Cliente avulso*.
 3. Escolha os **serviços**. Carro ou caminhonete com muito barro? Toque **Taxa de barro**.
 4. **Fotos**: tire as 4 fotos (frente, trás, lados) e marque riscos no desenho, se tiver.
 5. Toque **no seu nome**. Pronto: a OS está aberta.

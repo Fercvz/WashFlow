@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CarFront, History, Lightbulb, TriangleAlert, User, X } from 'lucide-react'
+import { CarFront, History, Lightbulb, TriangleAlert, User, UserPlus, UserX, X } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import type { VehicleCard, VehicleType } from '@/api/client'
 import { useLookup } from '@/features/orders/api'
@@ -8,7 +8,7 @@ import { cleanPlate, isValidPlate, plateKey } from '@/lib/plate'
 import { Field, PlateBadge } from '@/shared/ui/primitives'
 import { GenderPicker } from '@/shared/ui/ChoicePills'
 import { SearchSelect } from '@/shared/ui/SearchSelect'
-import { maskCpf, maskPhone, type Draft } from './draft'
+import { maskCpf, maskPhone, withCard, type Draft } from './draft'
 import { searchOptions, VEHICLE_COLORS, VEHICLE_MODELS } from './vehicleCatalog'
 import { SwitchRow } from '@/shared/ui/Switch'
 
@@ -43,7 +43,7 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
           </span>
         ) : (
           <span className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600">
-            <History className="size-4" /> {card.washes} lavagens
+            <History className="size-4" /> {card.washes} {card.washes === 1 ? 'lavagem' : 'lavagens'}
             {card.last_visit ? ` · última ${timeAgo(card.last_visit)}` : ''}
           </span>
         )}
@@ -54,6 +54,68 @@ function KnownCar({ card, selected, onSelect }: { card: VehicleCard; selected: b
         ))}
       </div>
     </button>
+  )
+}
+
+/** Dados do cliente, com a opção de não informar (lavagem única). */
+function CustomerFields({ draft, set }: { draft: Draft; set: (fn: (d: Draft) => Draft) => void }) {
+  const setCustomer = (p: Partial<Draft['customer']>) => set((d) => ({ ...d, customer: { ...d.customer, ...p } }))
+  return (
+    <>
+      <p className="mb-4 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Cliente</p>
+      <button
+        type="button"
+        onClick={() => set((d) => ({ ...d, walkIn: !d.walkIn }))}
+        className={clsx(
+          'flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-3 text-base font-semibold transition active:scale-[0.98]',
+          draft.walkIn ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-300' : 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-300',
+        )}
+      >
+        {draft.walkIn ? <UserPlus className="size-5 shrink-0" /> : <UserX className="size-5 shrink-0" />}
+        {draft.walkIn ? 'Informar os dados do cliente' : 'Não informar (lavagem única)'}
+      </button>
+      {draft.walkIn ? (
+        <p className="mt-3 text-slate-600">
+          Entra como <strong>Cliente avulso</strong>, sem aviso no WhatsApp nem fidelidade.
+        </p>
+      ) : (
+        <div className="mt-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nome completo" className="sm:col-span-2" value={draft.customer.name} onChange={(e) => setCustomer({ name: e.target.value })} />
+            <Field
+              label="WhatsApp"
+              inputMode="tel"
+              placeholder="(43) 99999-0000"
+              value={draft.customer.whatsapp}
+              onChange={(e) => setCustomer({ whatsapp: maskPhone(e.target.value) })}
+            />
+            <Field label="E-mail" type="email" inputMode="email" value={draft.customer.email} onChange={(e) => setCustomer({ email: e.target.value })} />
+            <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={draft.customer.cpf} onChange={(e) => setCustomer({ cpf: maskCpf(e.target.value) })} />
+            <Field label="Data de aniversário" type="date" value={draft.customer.birth_date} onChange={(e) => setCustomer({ birth_date: e.target.value })} />
+            <div className="sm:col-span-2">
+              <GenderPicker value={draft.customer.gender ?? ''} onChange={(gender) => setCustomer({ gender })} />
+            </div>
+          </div>
+          <div className="mt-4">
+            <SwitchRow
+              label="Aceita receber promoções"
+              hint="Pelo WhatsApp"
+              checked={draft.customer.accepts_marketing}
+              onChange={(accepts_marketing) => setCustomer({ accepts_marketing })}
+            />
+          </div>
+          <Field
+            label="Código de indicação (se alguém indicou)"
+            className="mt-4"
+            placeholder="Ex.: ANA7K2"
+            autoCapitalize="characters"
+            value={draft.referral}
+            onChange={(e) => set((d) => ({ ...d, referral: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))}
+          />
+          <p className="mt-3 text-sm text-muted">Se o CPF já estiver cadastrado, o carro entra no cadastro desse cliente.</p>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -76,15 +138,14 @@ export function StepPlate({
 
   // Placa completa e já conhecida: seleciona o carro sozinho.
   useEffect(() => {
-    if (exact && draft.card?.vehicle.id !== exact.vehicle.id) set((d) => ({ ...d, card: exact }))
+    if (exact && draft.card?.vehicle.id !== exact.vehicle.id) set((d) => withCard(d, exact))
     // Mudou a placa e o carro escolhido não aparece mais na busca: desmarca.
     if (draft.card && lookup.isFetched && !lookup.isFetching && !matches.some((m) => m.vehicle.id === draft.card?.vehicle.id)) {
-      set((d) => ({ ...d, card: null }))
+      set((d) => withCard(d, null))
     }
   }, [exact, draft.card, matches, lookup.isFetched, lookup.isFetching, set])
 
   const setVehicle = (p: Partial<Draft['vehicle']>) => set((d) => ({ ...d, vehicle: { ...d.vehicle, ...p } }))
-  const setCustomer = (p: Partial<Draft['customer']>) => set((d) => ({ ...d, customer: { ...d.customer, ...p } }))
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-8">
@@ -113,7 +174,7 @@ export function StepPlate({
           {(plate || draft.noPlate) && (
             <button
               type="button"
-              onClick={() => set((d) => ({ ...d, plate: '', noPlate: false, card: null }))}
+              onClick={() => set((d) => ({ ...withCard(d, null), plate: '', noPlate: false }))}
               className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-slate-100 text-slate-500 sm:bottom-6 sm:size-12"
               aria-label="Limpar placa"
             >
@@ -122,7 +183,7 @@ export function StepPlate({
           )}
         </label>
         <button
-          onClick={() => set((d) => ({ ...d, noPlate: !d.noPlate, plate: '', card: null }))}
+          onClick={() => set((d) => ({ ...withCard(d, null), noPlate: !d.noPlate, plate: '' }))}
           className={clsx(
             'flex h-14 items-center justify-center gap-2 rounded-xl text-base font-semibold transition active:scale-[0.98]',
             // No celular, com a placa já digitada, o botão sai para os carros encontrados caberem acima do teclado.
@@ -138,7 +199,7 @@ export function StepPlate({
         {!draft.noPlate &&
           plate.length >= 3 &&
           matches.map((m) => (
-            <KnownCar key={m.vehicle.id} card={m} selected={draft.card?.vehicle.id === m.vehicle.id} onSelect={() => set((d) => ({ ...d, card: m }))} />
+            <KnownCar key={m.vehicle.id} card={m} selected={draft.card?.vehicle.id === m.vehicle.id} onSelect={() => set((d) => withCard(d, m))} />
           ))}
         {!draft.noPlate && plate.length >= 3 && !isNew && matches.length === 0 && !lookup.isFetching && (
           <p className="rounded-2xl bg-white p-5 text-lg text-muted shadow-sm">Nenhum carro com essa placa ainda. Termine de digitar.</p>
@@ -190,41 +251,14 @@ export function StepPlate({
               />
             </div>
             <div className="border-t border-line pt-5">
-              <p className="mb-4 text-[15px] font-bold tracking-wide text-slate-500 uppercase">Cliente</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nome completo" className="sm:col-span-2" value={draft.customer.name} onChange={(e) => setCustomer({ name: e.target.value })} />
-                <Field
-                  label="WhatsApp"
-                  inputMode="tel"
-                  placeholder="(43) 99999-0000"
-                  value={draft.customer.whatsapp}
-                  onChange={(e) => setCustomer({ whatsapp: maskPhone(e.target.value) })}
-                />
-                <Field label="E-mail" type="email" inputMode="email" value={draft.customer.email} onChange={(e) => setCustomer({ email: e.target.value })} />
-                <Field label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={draft.customer.cpf} onChange={(e) => setCustomer({ cpf: maskCpf(e.target.value) })} />
-                <Field label="Data de aniversário" type="date" value={draft.customer.birth_date} onChange={(e) => setCustomer({ birth_date: e.target.value })} />
-                <div className="sm:col-span-2">
-                  <GenderPicker value={draft.customer.gender ?? ''} onChange={(gender) => setCustomer({ gender })} />
-                </div>
-              </div>
-              <div className="mt-4">
-                <SwitchRow
-                  label="Aceita receber promoções"
-                  hint="Pelo WhatsApp"
-                  checked={draft.customer.accepts_marketing}
-                  onChange={(accepts_marketing) => setCustomer({ accepts_marketing })}
-                />
-              </div>
-              <Field
-                label="Código de indicação (se alguém indicou)"
-                className="mt-4"
-                placeholder="Ex.: ANA7K2"
-                autoCapitalize="characters"
-                value={draft.referral}
-                onChange={(e) => set((d) => ({ ...d, referral: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))}
-              />
-              <p className="mt-3 text-sm text-muted">Se o CPF já estiver cadastrado, o carro entra no cadastro desse cliente.</p>
+              <CustomerFields draft={draft} set={set} />
             </div>
+          </div>
+        )}
+        {/* Carro que só veio como avulso: segue sem perguntar nada, ou cadastra o cliente agora. */}
+        {draft.card?.walk_in && !draft.card.open_order_number && (
+          <div className="rounded-3xl bg-white p-4 shadow-card animate-pop sm:p-6">
+            <CustomerFields draft={draft} set={set} />
           </div>
         )}
       </div>

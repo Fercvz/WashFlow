@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/api/client'
 import { ToastProvider } from '@/shared/ui/Toast'
 import { useQuickActions } from './useQuickActions'
+import { useWhatsApp } from './useWhatsApp'
 
 const LINK = 'https://wa.me/5543999990000?text=oi'
 
@@ -41,7 +42,7 @@ describe('aviso de carro pronto', () => {
     expect(screen.getByRole('button', { name: /Desfazer/ })).toBeTruthy()
     open.mockClear()
     fireEvent.click(button)
-    expect(open).toHaveBeenCalledWith(LINK, '_blank', 'noopener')
+    expect(open).toHaveBeenCalledWith(LINK, '_blank')
   })
 
   it('cliente sem telefone: não oferece o WhatsApp', async () => {
@@ -49,5 +50,40 @@ describe('aviso de carro pronto', () => {
     await screen.findByText('OS 7 pronta.')
     expect(screen.queryByRole('button', { name: /Avisar no WhatsApp/ })).toBeNull()
     expect(open).not.toHaveBeenCalled()
+  })
+})
+
+function Resend() {
+  const send = useWhatsApp()
+  return <button onClick={() => send(LINK)}>Reenviar aviso</button>
+}
+
+describe('mensagem que abre depois de esperar o servidor', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+  const click = (result: Window | null) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(result)
+    render(
+      <ToastProvider>
+        <Resend />
+      </ToastProvider>,
+    )
+    fireEvent.click(screen.getByText('Reenviar aviso'))
+    return open
+  }
+
+  it('bloqueada pelo navegador: aparece o botão para abrir no toque', () => {
+    const open = click(null)
+    fireEvent.click(screen.getByRole('button', { name: /Abrir WhatsApp/ }))
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+
+  it('abriu: não mostra aviso e corta o vínculo com a janela', () => {
+    const win = { opener: window } as unknown as Window
+    click(win)
+    expect(win.opener).toBeNull()
+    expect(screen.queryByRole('button', { name: /Abrir WhatsApp/ })).toBeNull()
   })
 })

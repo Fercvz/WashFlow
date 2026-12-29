@@ -179,10 +179,14 @@ export function useOrderActions() {
   }
 }
 
-/** Abre o WhatsApp do aparelho com a mensagem pronta. Sem telefone (cliente avulso), não abre nada. */
-export function openWhatsApp(url: string) {
-  if (!url) return
-  window.open(url, '_blank', 'noopener')
+/** Abre o WhatsApp do aparelho com a mensagem pronta. Sem telefone (cliente avulso), não abre nada.
+ * Devolve se abriu: depois de esperar o servidor, o navegador pode bloquear (use `useWhatsApp`). */
+export function openWhatsApp(url: string): boolean {
+  if (!url) return false
+  // Sem 'noopener' aqui: com ele o navegador nunca conta se bloqueou. O vínculo é cortado logo abaixo.
+  const opened = window.open(url, '_blank')
+  if (opened) opened.opener = null
+  return !!opened
 }
 
 /** Mensagens prontas que abrem no WhatsApp. */

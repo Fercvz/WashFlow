@@ -1,8 +1,8 @@
-import { MessageCircle } from 'lucide-react'
-import { createElement, useState } from 'react'
+import { useState } from 'react'
 import type { OrderCard, PaymentMethod } from '@/api/client'
 import { useToast } from '@/shared/ui/Toast'
 import { messages, openWhatsApp, useOrderActions } from './api'
+import { useWhatsApp, whatsAppAction } from './useWhatsApp'
 
 type Target = Pick<OrderCard, 'id' | 'number' | 'plate' | 'total_cents' | 'version'>
 
@@ -10,6 +10,7 @@ type Target = Pick<OrderCard, 'id' | 'number' | 'plate' | 'total_cents' | 'versi
 export function useQuickActions() {
   const actions = useOrderActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [paying, setPaying] = useState<Target | null>(null)
 
   // Iniciar: o carro sai da fila e vai para em andamento, com "Desfazer" no aviso.
@@ -31,7 +32,7 @@ export function useQuickActions() {
     try {
       const res = await actions.ready.mutateAsync({ id: o.id, version: o.version })
       openWhatsApp(res.whatsapp_url)
-      // Com internet lenta, o navegador bloqueia a abertura acima sem avisar (já passou tempo demais
+      // No iPhone ou com internet lenta, o navegador bloqueia a abertura acima sem avisar (já passou tempo demais
       // desde o toque). O botão do aviso abre direto no toque, então sempre funciona.
       toast.success(
         `OS ${o.number} pronta.`,
@@ -40,9 +41,7 @@ export function useQuickActions() {
             { id: o.id, version: res.order.version },
             { onError: (e) => toast.error(e.message) },
           ),
-        res.whatsapp_url
-          ? { label: 'Avisar no WhatsApp', icon: createElement(MessageCircle, { className: 'size-6' }), onClick: () => openWhatsApp(res.whatsapp_url) }
-          : undefined,
+        res.whatsapp_url ? whatsAppAction(res.whatsapp_url, 'Avisar no WhatsApp') : undefined,
         `order:${o.id}`,
       )
     } catch (e) {
@@ -66,7 +65,7 @@ export function useQuickActions() {
   const thank = (orderId: string) =>
     messages
       .thanks(orderId)
-      .then((m) => openWhatsApp(m.whatsapp_url))
+      .then((m) => sendWhatsApp(m.whatsapp_url))
       .catch((e: Error) => toast.error(e.message))
 
   return {

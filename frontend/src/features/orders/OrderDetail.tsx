@@ -40,7 +40,7 @@ import { othersOf, serviceItems, servicesReady, toggleService } from '@/features
 import { centsToInput, dayBR, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
 import { BottomBar } from '@/shared/ui/BottomBar'
 import { Button } from '@/shared/ui/Button'
-import { Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
+import { Card, PageLoader, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { STATUS_STYLE, StatusPill, type StatusKind } from '@/shared/ui/StatusPill'
 import { useToast } from '@/shared/ui/Toast'
@@ -56,6 +56,7 @@ import { PickupSheet } from './PickupPicker'
 import { Section } from './Section'
 import { PaymentSheet } from './PaymentSheet'
 import { TimesCard } from './TimesCard'
+import { VehicleHeader } from './VehicleHeader'
 import { stepBack } from './stepBack'
 import { useUploads } from './uploads'
 import { useQuickActions } from './useQuickActions'
@@ -210,13 +211,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
               <StepBack order={o} staff={staff} />
             </div>
             <div className="divide-y divide-line px-4">
-              <div className="flex items-center gap-4 py-4">
-                <PlateBadge plate={o.plate} size="card" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-lg leading-snug font-bold break-words">{o.vehicle_model}</p>
-                  {o.vehicle_color && <p className="text-muted">{o.vehicle_color}</p>}
-                </div>
-              </div>
+              <VehicleHeader order={o} />
               <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3">
                 <p className="flex min-w-0 items-center gap-2.5 py-2 font-bold">
                   <User className="size-5 shrink-0 text-slate-500" />

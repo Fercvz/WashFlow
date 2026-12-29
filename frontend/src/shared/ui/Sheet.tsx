@@ -11,6 +11,7 @@ export function Sheet({
   children,
   footer,
   wide,
+  full,
 }: {
   open: boolean
   onClose: () => void
@@ -18,6 +19,8 @@ export function Sheet({
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
+  /** Ocupa a tela inteira em qualquer aparelho. */
+  full?: boolean
 }) {
   useEffect(() => {
     if (!open) return
@@ -27,23 +30,34 @@ export function Sheet({
   }, [open, onClose])
 
   if (!open) return null
+  // Tela inteira no tablet/computador: o conteúdo fica numa coluna no meio.
+  const inner = full ? 'mx-auto w-full max-w-2xl' : undefined
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className={clsx(
-          'relative flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white shadow-float animate-up sm:rounded-3xl',
-          wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
+          'relative flex w-full flex-col bg-white animate-up',
+          full ? 'h-full pt-[env(safe-area-inset-top)]' : 'max-h-[92vh] rounded-t-3xl shadow-float sm:rounded-3xl',
+          !full && (wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'),
         )}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
-          <h2 className="text-xl font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Fechar" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
-            <X className="size-6" />
-          </button>
+        <div className={clsx('border-b border-line', full ? 'px-4 py-3' : 'px-6 py-4')}>
+          <div className={clsx('flex items-center justify-between gap-4', inner)}>
+            <h2 className="text-xl font-bold">{title}</h2>
+            <button onClick={onClose} aria-label="Fechar" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
+              <X className="size-6" />
+            </button>
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="border-t border-line px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>}
+        <div className={clsx('flex-1 overflow-y-auto', full ? 'overscroll-contain p-4' : 'px-6 py-5')}>
+          <div className={inner}>{children}</div>
+        </div>
+        {footer && (
+          <div className={clsx('border-t border-line py-4 pb-[max(1rem,env(safe-area-inset-bottom))]', full ? 'px-4' : 'px-6')}>
+            <div className={inner}>{footer}</div>
+          </div>
+        )}
       </div>
     </div>,
     document.body,

@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, ChevronRight, ClipboardList } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarDays, Car, ChevronRight, CircleDollarSign, ClipboardList, Droplets, ListChecks, User, UserCheck } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, unwrap, type OrderCard } from '@/api/client'
+import { useCatalog } from '@/features/orders/api'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { dateTime, money } from '@/lib/format'
 import { DataTable, type Column } from '@/shared/ui/DataTable'
@@ -27,13 +28,14 @@ export const dayStart = (day: string, plusDays = 0) => {
   return d.toISOString()
 }
 
-const columns: Column<OrderCard>[] = [
-  { key: 'number', title: 'OS', value: (o) => o.number, filter: { kind: 'text' }, minWidth: 56, render: (o) => <span className="font-bold">{o.number}</span> },
+const baseColumns: Column<OrderCard>[] = [
+  { key: 'number', title: 'OS', value: (o) => o.number, minWidth: 56, render: (o) => <span className="font-bold">{o.number}</span> },
   {
     key: 'created_at',
     title: 'Entrada',
     value: (o) => o.created_at,
     filter: { kind: 'dateRange' },
+    filterTitle: 'Data de entrada',
     remote: true,
     minWidth: 124,
     render: (o) => <span className="whitespace-nowrap">{dateTime(o.created_at)}</span>,
@@ -43,6 +45,8 @@ const columns: Column<OrderCard>[] = [
     title: 'Placa e carro',
     value: (o) => `${o.plate ?? ''} ${o.vehicle_model} ${o.vehicle_color}`,
     filter: { kind: 'text', placeholder: 'Placa ou modelo' },
+    filterIcon: <Car />,
+    filterOrder: 3,
     minWidth: 150,
     render: (o) => (
       <span className="flex items-center gap-2 whitespace-nowrap">
@@ -51,15 +55,16 @@ const columns: Column<OrderCard>[] = [
       </span>
     ),
   },
-  { key: 'customer', title: 'Cliente', value: (o) => o.customer_name, filter: { kind: 'text' }, minWidth: 130, render: (o) => <span className="font-semibold">{o.customer_name}</span> },
-  { key: 'services', title: 'Serviços', value: (o) => o.services.join(' + '), filter: { kind: 'text' }, minWidth: 140, render: (o) => <span className="text-slate-700">{o.services.join(' + ')}</span> },
-  { key: 'employee', title: 'Atendido por', value: (o) => o.employee_name, filter: { kind: 'text' }, minWidth: 100 },
+  { key: 'customer', title: 'Cliente', value: (o) => o.customer_name, filter: { kind: 'text', placeholder: 'Nome do cliente' }, filterIcon: <User />, filterOrder: 2, minWidth: 130, render: (o) => <span className="font-semibold">{o.customer_name}</span> },
+  { key: 'services', title: 'Serviços', value: (o) => o.services.join(' + '), list: (o) => o.services, filter: { kind: 'multi', options: [], all: 'Todos os serviços' }, filterIcon: <Droplets />, filterOrder: 1, minWidth: 140, render: (o) => <span className="text-slate-700">{o.services.join(' + ')}</span> },
+  { key: 'employee', title: 'Atendido por', value: (o) => o.employee_name, filter: { kind: 'text', placeholder: 'Nome do funcionário' }, filterIcon: <UserCheck />, filterOrder: 5, minWidth: 100 },
   {
     key: 'situation',
     title: 'Situação',
     value: situation,
     filter: {
       kind: 'select',
+      all: 'Todas as situações',
       options: [
         { value: 'queued', label: 'Na fila' },
         { value: 'in_progress', label: 'Em andamento' },
@@ -69,6 +74,8 @@ const columns: Column<OrderCard>[] = [
         { value: 'cancelled', label: 'Cancelada' },
       ],
     },
+    filterIcon: <ListChecks />,
+    filterOrder: 4,
     minWidth: 120,
     render: (o) => <StatusBadge order={o} />,
   },
@@ -77,11 +84,18 @@ const columns: Column<OrderCard>[] = [
     title: 'Total',
     value: (o) => o.total_cents / 100,
     filter: { kind: 'numberRange' },
+    filterIcon: <CircleDollarSign />,
+    filterOrder: 6,
     align: 'right',
     minWidth: 96,
     render: (o) => <span className="tabular font-bold whitespace-nowrap">{money(o.total_cents)}</span>,
   },
 ]
+
+/** Serviços da lista do filtro: os do cadastro e os que aparecem nas OS (ex.: "Outros", desativados). */
+export function serviceOptions(orders: Pick<OrderCard, 'services'>[], catalog: string[]): string[] {
+  return [...new Set([...catalog, ...orders.flatMap((o) => o.services)])].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+}
 
 /** OS no celular: placa, número e total; carro e situação; cliente; data e serviços. */
 function OrderCardRow({ o }: { o: OrderCard }) {
@@ -145,6 +159,12 @@ export function OrdersPage() {
       ),
     placeholderData: (prev) => prev,
   })
+  const catalog = useCatalog()
+  const columns = useMemo(() => {
+    const names = (catalog.data?.services ?? []).filter((s) => s.active).map((s) => s.name)
+    const options = serviceOptions(query.data ?? [], names)
+    return baseColumns.map((c) => (c.filter?.kind === 'multi' ? { ...c, filter: { ...c.filter, options } } : c))
+  }, [catalog.data, query.data])
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:px-8 lg:py-8">
@@ -159,7 +179,7 @@ export function OrdersPage() {
               onChange: setSearch,
               placeholder: 'Placa, cliente ou OS',
               count: (n) => (n === 1 ? '1 ordem de serviço' : `${n} ordens de serviço`),
-              apply: (n) => `Ver ${n} OS`,
+              apply: (n) => (n === null ? 'Ver ordens' : `Ver ${n} OS`),
             }}
             columns={columns}
             rowKey={(o) => o.id}

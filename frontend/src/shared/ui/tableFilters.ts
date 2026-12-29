@@ -1,12 +1,14 @@
 /** Filtros e ordenação das tabelas do painel (Clientes, Ordens). Funções puras. */
 
 export type Range = { from?: string; to?: string }
-export type FilterValue = string | Range
+export type FilterValue = string | Range | string[]
 export type Filters = Record<string, FilterValue | undefined>
 
 export type ColumnFilter =
   | { kind: 'text'; placeholder?: string }
-  | { kind: 'select'; options: { value: string; label: string }[] }
+  | { kind: 'select'; options: { value: string; label: string }[]; all?: string }
+  /** Várias opções: vale a linha que tiver qualquer uma das escolhidas (usa `list` da coluna). */
+  | { kind: 'multi'; options: string[]; all: string }
   | { kind: 'dateRange' }
   | { kind: 'numberRange' }
 
@@ -16,6 +18,8 @@ export interface FilterColumn<T> {
   key: string
   /** Valor usado para filtrar e ordenar (datas em ISO; dinheiro já em reais). */
   value: (row: T) => Cell
+  /** Itens da linha, para o filtro de várias opções (ex.: os serviços da OS). */
+  list?: (row: T) => string[]
   filter?: ColumnFilter
   /** O filtro desta coluna é aplicado pelo servidor (ex.: datas das OS). */
   remote?: boolean
@@ -44,14 +48,17 @@ const toNumber = (text?: string) => {
 export function isActive(value: FilterValue | undefined): boolean {
   if (value === undefined) return false
   if (typeof value === 'string') return value.trim() !== ''
+  if (Array.isArray(value)) return value.length > 0
   return Boolean(value.from || value.to)
 }
 
-export function matches(filter: ColumnFilter, cell: Cell, value: FilterValue | undefined): boolean {
+export function matches(filter: ColumnFilter, cell: Cell | string[], value: FilterValue | undefined): boolean {
   if (!isActive(value)) return true
   switch (filter.kind) {
     case 'text':
       return normalize(String(cell ?? '')).includes(normalize(value as string))
+    case 'multi':
+      return Array.isArray(cell) && (value as string[]).some((v) => cell.includes(v))
     case 'select':
       return String(cell ?? '') === value
     case 'dateRange': {
@@ -73,7 +80,7 @@ export function matches(filter: ColumnFilter, cell: Cell, value: FilterValue | u
 export function applyFilters<T>(rows: T[], columns: FilterColumn<T>[], filters: Filters): T[] {
   const active = columns.filter((c) => c.filter && !c.remote && isActive(filters[c.key]))
   if (!active.length) return rows
-  return rows.filter((row) => active.every((c) => matches(c.filter!, c.value(row), filters[c.key])))
+  return rows.filter((row) => active.every((c) => matches(c.filter!, c.filter!.kind === 'multi' ? c.list?.(row) : c.value(row), filters[c.key])))
 }
 
 export type Sort = { key: string; dir: 'asc' | 'desc' } | null
@@ -107,6 +114,10 @@ export function filterLabel(title: string, filter: ColumnFilter, value: FilterVa
   if (!isActive(value)) return null
   if (filter.kind === 'text') return `${title}: ${(value as string).trim()}`
   if (filter.kind === 'select') return `${title}: ${filter.options.find((o) => o.value === value)?.label ?? value}`
+  if (filter.kind === 'multi') {
+    const chosen = value as string[]
+    return `${title}: ${chosen.length > 1 ? `${chosen.length} escolhidos` : chosen[0]}`
+  }
   const { from, to } = value as Range
   const show = filter.kind === 'dateRange' ? shortDay : (v: string) => v
   if (from && to) return from === to ? `${title}: ${show(from)}` : `${title}: de ${show(from)} a ${show(to)}`

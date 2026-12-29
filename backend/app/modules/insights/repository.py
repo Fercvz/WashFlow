@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog.models import Service, VehicleType
@@ -62,17 +62,20 @@ def orders_between(db: Session, start: datetime, end: datetime) -> list[ServiceO
 
 def service_ranking(
     db: Session, start: datetime, end: datetime, limit: int = 8
-) -> list[tuple[uuid.UUID, str, int, int]]:
-    """Serviços feitos no período: (id, nome, quantidade, valor de tabela somado)."""
+) -> list[tuple[uuid.UUID | None, str, int, int]]:
+    """Serviços feitos no período: (id, nome, quantidade, valor de tabela somado).
+
+    Os digitados em "Outros" entram juntos numa linha só, sem id."""
+    name = func.coalesce(Service.name, literal_column("'Outros'"))
     rows = db.execute(
         select(
             Service.id,
-            Service.name,
+            name,
             func.sum(ServiceOrderItem.quantity),
             func.sum(ServiceOrderItem.total_cents),
         )
         .join(ServiceOrder, ServiceOrder.id == ServiceOrderItem.order_id)
-        .join(Service, Service.id == ServiceOrderItem.service_id)
+        .outerjoin(Service, Service.id == ServiceOrderItem.service_id)
         .where(
             _COUNTED,
             ServiceOrderItem.kind == ItemKind.SERVICE,
@@ -80,7 +83,7 @@ def service_ranking(
             ServiceOrder.created_at < end,
         )
         .group_by(Service.id, Service.name)
-        .order_by(func.sum(ServiceOrderItem.quantity).desc(), Service.name)
+        .order_by(func.sum(ServiceOrderItem.quantity).desc(), name)
         .limit(limit)
     ).all()
     return [(r[0], r[1], int(r[2] or 0), int(r[3] or 0)) for r in rows]

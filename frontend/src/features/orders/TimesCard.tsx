@@ -1,10 +1,10 @@
 import clsx from 'clsx'
-import { LogIn } from 'lucide-react'
+import { Clock, LogIn } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Order } from '@/api/client'
 import { clock, dateTime, dayBR } from '@/lib/format'
-import { Card } from '@/shared/ui/primitives'
 import { STATUS_STYLE } from '@/shared/ui/StatusPill'
+import { Section } from './Section'
 import { durationLabel, stageTimes, type StageTime } from './stageTimes'
 
 /** Bloco da OS com a entrada e o tempo em cada etapa, que se preenche conforme o carro avança. */
@@ -27,9 +27,8 @@ export function TimesCard({ order: o }: { order: Order }) {
   }
 
   return (
-    <Card className="p-4">
-      <h2 className="text-lg font-bold">Tempos</h2>
-      <ul className="mt-1 divide-y divide-line">
+    <Section id="os.tempos" icon={Clock} title="Tempos">
+      <ul className="-mt-2 divide-y divide-line">
         <li className="flex items-center gap-3 py-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
             <LogIn className="size-5" />
@@ -60,6 +59,6 @@ export function TimesCard({ order: o }: { order: Order }) {
           )
         })}
       </ul>
-    </Card>
+    </Section>
   )
 }

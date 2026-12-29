@@ -1,12 +1,12 @@
 import clsx from 'clsx'
-import { Check, Clock3, MessageCircle, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { Check, Clock3, MessageCircle, Plus, Trash2, Undo2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { uploadMedia, type Extra, type Order } from '@/api/client'
 import { money } from '@/lib/format'
 import { otherCents, otherMissing, type OtherService } from '@/features/tablet/entry/draft'
 import { OtherCard } from '@/features/tablet/entry/OtherCard'
 import { Button } from '@/shared/ui/Button'
-import { Badge, Card, TextArea } from '@/shared/ui/primitives'
+import { Badge, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import { messages, useCatalog, useOrderActions } from './api'
@@ -30,90 +30,94 @@ export function ExtraStatusBadge({ status }: { status: Extra['status'] }) {
   return <Badge tone="neutral">Retirado</Badge>
 }
 
+const editableOrder = (order: Order) => order.status === 'queued' || order.status === 'in_progress' || order.status === 'ready'
+
 /** Serviço a mais: o lavador sugere, o cliente aprova pelo link e o valor entra sozinho na OS. */
-export function ExtrasCard({ order }: { order: Order }) {
+export function SuggestExtra({ order, className }: { order: Order; className: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        <Plus className="size-5 shrink-0" /> Sugerir serviço extra
+      </button>
+      <ExtraSheet key={order.version} order={order} open={open} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** Os serviços sugeridos e a resposta do cliente. */
+export function ExtrasList({ order }: { order: Order }) {
   const actions = useOrderActions()
   const toast = useToast()
   const sendWhatsApp = useWhatsApp()
-  const [open, setOpen] = useState(false)
-  const editable = order.status === 'queued' || order.status === 'in_progress' || order.status === 'ready'
+  const editable = editableOrder(order)
   const visible = order.extras.filter((e) => e.status !== 'withdrawn')
-  if (!editable && visible.length === 0) return null
+  if (visible.length === 0) return null
   const fail = (e: Error) => toast.error(e.message)
 
   return (
-    <Card className="p-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">Serviço extra</h2>
-        {editable && (
-          <Button variant="secondary" onClick={() => setOpen(true)} icon={<Sparkles className="size-5 text-brand-600" />}>
-            Sugerir serviço
-          </Button>
-        )}
-      </div>
-      {visible.length > 0 && (
-        <ul className="divide-y divide-line">
-          {visible.map((e) => (
-            <li key={e.id} className="flex flex-col gap-3 py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="flex-1 font-semibold">{e.description}</span>
-                <span className="tabular font-bold">{money(e.price_cents)}</span>
-                <ExtraStatusBadge status={e.status} />
+    <div className="mt-2 border-t border-line pt-3">
+      <h3 className="text-sm font-semibold text-muted">Serviço extra</h3>
+      <ul className="divide-y divide-line">
+        {visible.map((e) => (
+          <li key={e.id} className="flex flex-col gap-3 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex-1 font-semibold">{e.description}</span>
+              <span className="tabular font-bold">{money(e.price_cents)}</span>
+              <ExtraStatusBadge status={e.status} />
+            </div>
+            {e.note && <p className="text-sm text-slate-600">{e.note}</p>}
+            {e.status === 'pending' && editable && (
+              <div className="grid grid-cols-2 gap-2 [&>*]:!gap-1.5 [&>*]:!px-1.5 [&>*]:!text-sm [&_svg]:shrink-0">
+                {order.customer_whatsapp && (
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => messages.extra(e.id).then((m) => sendWhatsApp(m.whatsapp_url)).catch(fail)}
+                    icon={<MessageCircle className="size-5 text-emerald-600" />}
+                  >
+                    Reenviar
+                  </Button>
+                )}
+                <Button
+                  size="lg"
+                  variant="success"
+                  loading={actions.decideExtra.isPending}
+                  onClick={() =>
+                    actions.decideExtra.mutate(
+                      { id: order.id, extraId: e.id, approve: true },
+                      { onSuccess: () => toast.success(`${e.description} entrou na OS.`), onError: fail },
+                    )
+                  }
+                  icon={<Check className="size-5" />}
+                >
+                  Cliente aprovou
+                </Button>
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  onClick={() =>
+                    actions.decideExtra.mutate({ id: order.id, extraId: e.id, approve: false }, { onError: fail })
+                  }
+                  icon={<X className="size-5" />}
+                >
+                  Recusou
+                </Button>
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  onClick={() => actions.withdrawExtra.mutate({ id: order.id, extraId: e.id }, { onError: fail })}
+                  icon={<Undo2 className="size-5" />}
+                >
+                  Desistir
+                </Button>
               </div>
-              {e.note && <p className="text-sm text-slate-600">{e.note}</p>}
-              {e.status === 'pending' && editable && (
-                <div className="flex flex-wrap gap-2">
-                  {order.customer_whatsapp && (
-                    <Button
-                      size="lg"
-                      variant="secondary"
-                      onClick={() => messages.extra(e.id).then((m) => sendWhatsApp(m.whatsapp_url)).catch(fail)}
-                      icon={<MessageCircle className="size-5 text-emerald-600" />}
-                    >
-                      Reenviar
-                    </Button>
-                  )}
-                  <Button
-                    size="lg"
-                    variant="success"
-                    loading={actions.decideExtra.isPending}
-                    onClick={() =>
-                      actions.decideExtra.mutate(
-                        { id: order.id, extraId: e.id, approve: true },
-                        { onSuccess: () => toast.success(`${e.description} entrou na OS.`), onError: fail },
-                      )
-                    }
-                    icon={<Check className="size-5" />}
-                  >
-                    Cliente aprovou
-                  </Button>
-                  <Button
-                    size="lg"
-                    variant="ghost"
-                    onClick={() =>
-                      actions.decideExtra.mutate({ id: order.id, extraId: e.id, approve: false }, { onError: fail })
-                    }
-                    icon={<X className="size-5" />}
-                  >
-                    Recusou
-                  </Button>
-                  <Button
-                    size="lg"
-                    variant="ghost"
-                    onClick={() => actions.withdrawExtra.mutate({ id: order.id, extraId: e.id }, { onError: fail })}
-                    icon={<Undo2 className="size-5" />}
-                  >
-                    Desistir
-                  </Button>
-                </div>
-              )}
-              {e.decided_by && e.status !== 'pending' && <p className="text-xs text-muted">Respondido por {e.decided_by}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <ExtraSheet key={order.version} order={order} open={open} onClose={() => setOpen(false)} />
-    </Card>
+            )}
+            {e.decided_by && e.status !== 'pending' && <p className="text-xs text-muted">Respondido por {e.decided_by}</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

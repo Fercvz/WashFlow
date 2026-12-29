@@ -6,18 +6,13 @@ import {
   Banknote,
   Camera,
   CalendarDays,
-  Car,
   Check,
-  ChevronDown,
-  CircleCheck,
   ClipboardList,
   Clock,
-  Download,
-  FileText,
+  FileDown,
   ShieldAlert,
   Play,
   Sparkles,
-  UserCog,
   type LucideIcon,
   HandCoins,
   Heart,
@@ -26,34 +21,39 @@ import {
   Package,
   Percent,
   Pencil,
-  RotateCcw,
+  Phone,
   Trash2,
   TriangleAlert,
+  Undo2,
   User,
+  UserCheck,
+  Video,
   Wallet,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
 import { isOwner, isStaff, useMe } from '@/features/auth/useMe'
 import { StepServices } from '@/features/tablet/entry/StepServices'
 import { othersOf, serviceItems, servicesReady, toggleService } from '@/features/tablet/entry/draft'
 import { centsToInput, dayBR, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
+import { BottomBar } from '@/shared/ui/BottomBar'
 import { Button } from '@/shared/ui/Button'
 import { Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
-import { StatusPill, type StatusKind } from '@/shared/ui/StatusPill'
+import { STATUS_STYLE, StatusPill, type StatusKind } from '@/shared/ui/StatusPill'
 import { useToast } from '@/shared/ui/Toast'
 import { useCatalog, useEmployees, useOrder, useOrderActions, messages } from './api'
 import { useReadyLinks } from './useReadyLinks'
 import { useWhatsApp } from './useWhatsApp'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
-import { CarDiagram } from './CarDiagram'
-import { ExtrasCard } from './extras'
+import { CarTopView } from './CarTopView'
+import { ExtrasList, SuggestExtra } from './extras'
 import { CaptureButton, DamageSheet } from './inspection'
 import { pickupLabel } from './pickup'
 import { PickupSheet } from './PickupPicker'
+import { Section } from './Section'
 import { PaymentSheet } from './PaymentSheet'
 import { TimesCard } from './TimesCard'
 import { stepBack } from './stepBack'
@@ -92,57 +92,6 @@ function paymentLook(o: Order): { icon: LucideIcon; label: string; color: string
   return { icon: Clock, label: 'Na retirada', color: 'text-slate-500' }
 }
 
-/** Bloco da OS que recolhe: ícone colorido, título e a seta. O aparelho lembra se estava aberto. */
-function Section({
-  id,
-  icon: Icon,
-  tone,
-  title,
-  action,
-  divider = true,
-  children,
-}: {
-  id: string
-  icon: LucideIcon
-  tone: string
-  title: string
-  action?: ReactNode
-  divider?: boolean
-  children: ReactNode
-}) {
-  const key = `washflow.aberto.${id}`
-  const [isOpen, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(key) !== '0'
-    } catch {
-      return true
-    }
-  })
-  const toggle = () => {
-    try {
-      localStorage.setItem(key, isOpen ? '0' : '1')
-    } catch {
-      /* sem armazenamento: só não lembra */
-    }
-    setOpen(!isOpen)
-  }
-  return (
-    <Card>
-      <div className="flex items-center gap-2 p-4">
-        <button type="button" onClick={toggle} aria-expanded={isOpen} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left">
-          <span className={clsx('grid size-12 shrink-0 place-items-center rounded-xl', tone)}>
-            <Icon className="size-6" />
-          </span>
-          <span className="min-w-0 flex-1 text-lg font-bold">{title}</span>
-          <ChevronDown className={clsx('size-5 shrink-0 text-slate-500 transition', isOpen && 'rotate-180')} />
-        </button>
-        {isOpen && action}
-      </div>
-      {isOpen && <div className={clsx('px-4 pb-4', divider && 'border-t border-line pt-1')}>{children}</div>}
-    </Card>
-  )
-}
-
 /** Nome do arquivo que o servidor mandou ("ABC1D23 10-12-2026.pdf"). */
 export function fileNameFrom(disposition: string | null, fallback: string) {
   const star = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
@@ -162,6 +111,12 @@ async function sharePdf(order: Order) {
     window.open(URL.createObjectURL(blob), '_blank')
   }
 }
+
+/** Ação em texto azul, com área de toque de 56 px. */
+const LINK = 'flex min-h-14 shrink-0 items-center gap-1.5 rounded-xl px-2 font-bold text-brand-700 active:bg-brand-50'
+/** Botões lado a lado dentro dos blocos; se não couber, o segundo desce. */
+const ACTION = 'flex h-14 flex-auto items-center justify-center gap-1.5 rounded-2xl px-1.5 text-[13px] font-semibold whitespace-nowrap ring-1 transition active:scale-[0.98] min-[380px]:text-sm sm:text-base'
+const CAPTURE = 'h-14 flex-1 gap-1.5 px-1.5 text-[13px] min-[380px]:text-sm sm:text-base'
 
 export function OrderDetail({ backTo }: { backTo: string }) {
   const { id = '' } = useParams()
@@ -185,7 +140,6 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   if (order.isLoading || !order.data) return <PageLoader />
   const o = order.data
   const open = o.status === 'queued' || o.status === 'in_progress' || o.status === 'ready'
-  const working = o.status === 'queued' || o.status === 'in_progress'
   const pendingUploads = uploads.tasks.filter((t) => t.orderId === o.id && t.status !== 'done')
   const fail = (e: Error) => toast.error(e.message)
 
@@ -194,226 +148,212 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const when = `${dayBR(o.created_at)} · ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
   const hasMedia = o.media.length + pendingUploads.length > 0
 
+  const [kind, label] = orderStatusKind(o)
+  const { className: statusTone, icon: StatusIcon } = STATUS_STYLE[kind]
+  // O mesmo nome da etapa no pátio.
+  const statusLabel = kind === 'progress' ? 'Lavando' : label
+
+  // Próxima ação no rodapé, na largura toda: fácil de alcançar com o polegar.
+  const footer =
+    o.status === 'queued' ? (
+      <Button size="lg" loading={quick.startBusy} onClick={() => quick.start(o)} icon={<Play className="size-6" />}>
+        Iniciar lavagem
+      </Button>
+    ) : o.status === 'in_progress' ? (
+      <Button size="lg" variant="ready" loading={quick.readyBusy} onClick={() => quick.markReady(o, readyLink)} icon={<Sparkles className="size-6" />}>
+        Pronto
+      </Button>
+    ) : o.status === 'ready' ? (
+      <>
+        {o.customer_whatsapp && (
+          <Button
+            size="lg"
+            variant="secondary"
+            className="!gap-2 !text-[15px]"
+            onClick={() => (readyLink ? sendWhatsApp(readyLink) : messages.ready(o.id).then((res) => sendWhatsApp(res.whatsapp_url)).catch(fail))}
+            icon={<MessageCircle className="size-5 shrink-0 text-emerald-600" />}
+          >
+            Reenviar aviso
+          </Button>
+        )}
+        <Button size="lg" className="!gap-2 !text-[15px] sm:!text-lg" onClick={() => quick.openPay(o)} icon={<HandCoins className="size-6 shrink-0" />}>
+          Pago e retirado
+        </Button>
+      </>
+    ) : staff && o.status === 'delivered' && o.payment_status === 'receivable' && !o.deleted_at ? (
+      <Button size="lg" variant="warning" onClick={() => setSheet('settle')} icon={<Wallet className="size-6" />}>
+        Receber pagamento
+      </Button>
+    ) : null
+
   return (
-    <div className={clsx('mx-auto max-w-6xl px-4 py-4 sm:px-5 sm:py-6 lg:px-8', working && 'pb-28 sm:pb-28')}>
-      {working && (
-        // Próxima ação no rodapé, na largura toda: fácil de alcançar com o polegar.
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-5">
-          {o.status === 'queued' ? (
-            <Button size="lg" block className="mx-auto max-w-3xl" loading={quick.startBusy} onClick={() => quick.start(o)} icon={<Play className="size-6" />}>
-              Iniciar lavagem
-            </Button>
-          ) : (
-            <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o, readyLink)} icon={<Sparkles className="size-6" />}>
-              Pronto
-            </Button>
-          )}
-        </div>
-      )}
+    <div className={clsx('mx-auto max-w-6xl px-4 py-4 sm:px-5 sm:py-6 lg:px-8', footer && 'pb-28 sm:pb-28')}>
+      {footer && <BottomBar>{footer}</BottomBar>}
       {pickupOpen && <PickupSheet order={o} onClose={() => setPickupOpen(false)} />}
       <div className="mb-4 flex items-center gap-2">
         <button onClick={() => navigate(backTo)} aria-label="Voltar" className="-ml-2 grid size-12 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100">
           <ArrowLeft className="size-6" />
         </button>
         <h1 className="tabular flex-1 text-2xl font-extrabold whitespace-nowrap sm:text-3xl">OS #{String(o.number).padStart(3, '0')}</h1>
-        <StatusBadge order={o} />
+        <p className="tabular flex items-center gap-2 text-sm whitespace-nowrap text-slate-600 min-[380px]:text-[15px]">
+          <CalendarDays className="hidden size-5 shrink-0 min-[380px]:block text-slate-500" /> {when}
+        </p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr] lg:gap-6 [&>*]:min-w-0">
         <div className="flex flex-col gap-4">
-          <Card className="divide-y divide-line">
-            <div className="flex items-center gap-3 p-4">
-              <PlateBadge plate={o.plate} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-lg font-bold">{o.vehicle_model}</p>
-                {o.vehicle_color && <p className="truncate text-muted">{o.vehicle_color}</p>}
-              </div>
-              <Car className="size-6 shrink-0 text-slate-400" />
+          <Card className="overflow-hidden">
+            <div className={clsx('flex min-h-14 items-center justify-between gap-2 pr-1 pl-4', statusTone)}>
+              <p className="flex items-center gap-2 text-[17px] font-bold">
+                <StatusIcon className="size-5 shrink-0" /> {statusLabel}
+              </p>
+              <StepBack order={o} staff={staff} />
             </div>
-            <div className="flex flex-col gap-2.5 p-4 text-slate-700">
-              <p className="flex items-start gap-3">
-                <User className="mt-0.5 size-5 shrink-0 text-slate-400" />
-                <span className="min-w-0">
-                  {o.customer_name}
-                  {o.customer_whatsapp && <span className="block text-sm text-muted">{phoneBR(o.customer_whatsapp)}</span>}
-                </span>
-              </p>
-              <p className="flex items-center gap-3">
-                <CalendarDays className="size-5 shrink-0 text-slate-400" />
-                <span className="tabular">{when}</span>
-              </p>
-              {(open || o.pickup_at) && (
-                <div className="flex items-center gap-3">
-                  <Clock className="size-5 shrink-0 text-slate-400" />
-                  <span className="tabular flex-1">{o.pickup_at ? `Retirada: ${pickupLabel(o.pickup_at)}` : 'Retirada sem horário'}</span>
-                  {open && (
-                    <Button variant="ghost" className="min-h-14" onClick={() => setPickupOpen(true)} icon={<Pencil className="size-4" />}>
-                      {o.pickup_at ? 'Mudar' : 'Informar'}
-                    </Button>
-                  )}
+            <div className="divide-y divide-line px-4">
+              <div className="flex items-center gap-4 py-4">
+                <PlateBadge plate={o.plate} size="card" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg leading-snug font-bold break-words">{o.vehicle_model}</p>
+                  {o.vehicle_color && <p className="text-muted">{o.vehicle_color}</p>}
+                </div>
+              </div>
+              <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3">
+                <p className="flex min-w-0 items-center gap-2.5 py-2 font-bold">
+                  <User className="size-5 shrink-0 text-slate-500" />
+                  <span className="min-w-0 break-words">{o.customer_name}</span>
+                </p>
+                {o.customer_whatsapp && (
+                  <a href={`tel:+${o.customer_whatsapp}`} className="tabular flex min-h-14 items-center gap-2 whitespace-nowrap text-brand-700">
+                    <Phone className="size-5 shrink-0" /> {phoneBR(o.customer_whatsapp)}
+                  </a>
+                )}
+              </div>
+              <div className="flex items-stretch gap-3 py-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <UserCheck className="size-5 shrink-0 text-slate-500" />
+                  <p className="min-w-0">
+                    <span className="block text-sm text-muted">Atendido por</span>
+                    <span className="block font-bold break-words">{o.employee_name}</span>
+                  </p>
+                </div>
+                {(open || o.pickup_at) && (
+                  <div className="flex min-h-14 items-center gap-2.5 border-l border-line pl-3">
+                    <Clock className="size-5 shrink-0 text-slate-500" />
+                    <p>
+                      <span className="block text-sm text-muted">Retirada</span>
+                      <span className="tabular block font-bold">{o.pickup_at ? pickupLabel(o.pickup_at) : 'Sem hora'}</span>
+                    </p>
+                    {open && (
+                      <button type="button" onClick={() => setPickupOpen(true)} className={clsx(LINK, '-mr-2')}>
+                        <Pencil className="size-4" /> {o.pickup_at ? 'Mudar' : 'Informar'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {o.status === 'delivered' && o.customer_whatsapp && (
+                <div className="py-3">
+                  <Button size="lg" variant="secondary" block onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
+                    Agradecer no WhatsApp
+                  </Button>
                 </div>
               )}
-              <p className="flex items-center gap-3">
-                <UserCog className="size-5 shrink-0 text-slate-400" />
-                <span>Atendido por {o.employee_name}</span>
-              </p>
               {o.cancel_pending && (
-                <p className="flex items-center gap-2 rounded-xl bg-orange-50 px-3 py-2 font-semibold text-orange-800">
+                <p className="flex items-center gap-2 py-3 font-semibold text-orange-800">
                   <TriangleAlert className="size-5 shrink-0" /> Cancelamento pedido, aguardando o dono
                 </p>
               )}
+              {o.status === 'cancelled' && !o.deleted_at && <p className="py-3 font-medium text-red-700">Cancelada: {o.cancel_reason}</p>}
+              {o.deleted_at && <p className="py-3 font-medium text-red-700">Excluída em {dayBR(o.deleted_at)}</p>}
             </div>
           </Card>
-
-          <Card className="divide-y divide-line">
-            <div className="grid grid-cols-2 gap-3 p-4">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-slate-600">
-                  <Wallet className="size-5 shrink-0 text-brand-600" /> Valor total
-                </p>
-                <p className="tabular mt-1 truncate text-2xl font-extrabold min-[380px]:text-3xl">{money(o.total_cents)}</p>
-              </div>
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-slate-600">
-                  <pay.icon className={clsx('size-5 shrink-0', pay.color)} /> Pagamento
-                </p>
-                <p className={clsx('mt-1 truncate text-xl font-bold min-[380px]:text-2xl', pay.color)}>{pay.label}</p>
-              </div>
-            </div>
-            {o.status === 'ready' && (
-              <div className="flex flex-col gap-3 p-4 sm:flex-row">
-                <Button size="xl" className="sm:flex-1" onClick={() => quick.openPay(o)} icon={<HandCoins className="size-7" />}>
-                  Pago e retirado
-                </Button>
-                {o.customer_whatsapp && (
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    onClick={() =>
-                      readyLink ? sendWhatsApp(readyLink) : messages.ready(o.id).then((res) => sendWhatsApp(res.whatsapp_url)).catch(fail)
-                    }
-                    icon={<MessageCircle className="size-6 text-emerald-600" />}
-                  >
-                    Reenviar aviso
-                  </Button>
-                )}
-              </div>
-            )}
-            {o.status === 'delivered' && (
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
-                {o.payment_status === 'receivable' ? (
-                  <p className="flex items-center gap-2 font-semibold text-receivable">
-                    <Wallet className="size-5" /> Levou sem pagar
-                  </p>
-                ) : (
-                  <p className="flex items-center gap-2 font-semibold text-done">
-                    <CircleCheck className="size-5" /> Pago
-                  </p>
-                )}
-                {staff && o.payment_status === 'receivable' && (
-                  <Button variant="warning" onClick={() => setSheet('settle')} icon={<Wallet className="size-5" />}>
-                    Receber
-                  </Button>
-                )}
-                {staff && o.payment_status !== 'receivable' && (
-                  <button
-                    type="button"
-                    onClick={() => actions.undoPay.mutate({ id: o.id, version: o.version }, { onSuccess: () => toast.success('Pagamento desfeito. A OS voltou para Pronta.'), onError: fail })}
-                    className="flex h-11 items-center gap-2 rounded-xl px-2 font-semibold text-brand-700 hover:bg-brand-50"
-                  >
-                    <RotateCcw className="size-5" /> Corrigir pagamento
-                  </button>
-                )}
-              </div>
-            )}
-            <StepBack order={o} staff={staff} />
-            {o.status === 'delivered' && o.customer_whatsapp && (
-              <div className="p-4">
-                <Button size="lg" variant="secondary" block onClick={() => quick.thank(o.id)} icon={<Heart className="size-5 text-rose-500" />}>
-                  Agradecer no WhatsApp
-                </Button>
-              </div>
-            )}
-            {o.status === 'cancelled' && !o.deleted_at && <p className="p-4 font-medium text-red-700">Cancelada: {o.cancel_reason}</p>}
-            {o.deleted_at && <p className="p-4 font-medium text-red-700">Excluída em {dayBR(o.deleted_at)}</p>}
-          </Card>
-
-          <TimesCard order={o} />
 
           <Section
             id="os.servicos"
             icon={ClipboardList}
-            tone="bg-brand-50 text-brand-700"
-            title={`Serviços e produtos (${o.items.length})`}
+            title="Serviços"
+            summary={<span className="tabular font-bold">{money(o.total_cents)}</span>}
             action={
               open && (
-                <button onClick={() => setSheet('services')} className="grid size-11 place-items-center rounded-xl text-brand-700 hover:bg-brand-50" aria-label="Alterar serviços">
-                  <Pencil className="size-5" />
+                <button type="button" onClick={() => setSheet('services')} className={LINK}>
+                  <Pencil className="size-4" /> Editar
                 </button>
               )
             }
           >
-            <ul className="divide-y divide-line">
+            <ul>
               {o.items.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="flex items-center gap-2">
-                    {i.kind === 'product' && <Package className="size-4 text-slate-400" />}
-                    {i.quantity > 1 && <span className="text-muted">{i.quantity}×</span>} {i.description}
+                <li key={i.id} className="flex items-start justify-between gap-3 py-1.5">
+                  <span className="flex min-w-0 items-start gap-2 text-slate-700">
+                    {i.kind === 'product' && <Package className="mt-1 size-4 shrink-0 text-slate-400" />}
+                    {i.quantity > 1 && <span className="text-muted">{i.quantity}×</span>} <span className="min-w-0 break-words">{i.description}</span>
                   </span>
-                  <span className="tabular font-semibold">{money(i.total_cents)}</span>
+                  <span className="tabular font-bold whitespace-nowrap">{money(i.total_cents)}</span>
                 </li>
               ))}
-            </ul>
-            <div className="mt-1 flex flex-col gap-1.5 border-t border-line pt-3">
               {o.discount_cents > 0 && (
-                <p className="flex justify-between text-orange-700">
+                <li className="flex justify-between gap-3 py-1.5 text-orange-700">
                   <span>Desconto (por {o.discount_by})</span>
-                  <span className="tabular font-semibold">− {money(o.discount_cents)}</span>
-                </p>
+                  <span className="tabular font-bold whitespace-nowrap">− {money(o.discount_cents)}</span>
+                </li>
               )}
-              <p className="flex justify-between text-lg font-extrabold">
-                <span>Total</span>
-                <span className="tabular">{money(o.total_cents)}</span>
-              </p>
-            </div>
+            </ul>
+            <ExtrasList order={o} />
             {open && (
-              <Button variant="ghost" className="mt-2" onClick={() => setSheet('discount')} icon={<Percent className="size-4" />}>
-                {o.discount_cents ? 'Mudar desconto' : 'Dar desconto'}
-              </Button>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <SuggestExtra order={o} className={clsx(ACTION, 'bg-brand-50 text-brand-700 ring-brand-100')} />
+                <button type="button" onClick={() => setSheet('discount')} className={clsx(ACTION, 'bg-white text-slate-700 ring-line')}>
+                  <Percent className="size-4 shrink-0" /> {o.discount_cents ? 'Mudar desconto' : 'Dar desconto'}
+                </button>
+              </div>
             )}
             {open && <ReferralReward order={o} />}
+            <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
+              <p className="flex items-center justify-between gap-3">
+                <span className="font-semibold text-slate-700">Valor total</span>
+                <span className="tabular text-2xl font-extrabold">{money(o.total_cents)}</span>
+              </p>
+              {(o.payment || o.status === 'delivered') && (
+                <p className="flex items-center justify-between gap-3">
+                  <span className="font-semibold text-slate-700">Pagamento</span>
+                  <span className={clsx('flex items-center gap-2 font-bold', pay.color)}>
+                    <pay.icon className="size-5 shrink-0" /> {pay.label}
+                  </span>
+                </p>
+              )}
+            </div>
           </Section>
 
-          <ExtrasCard order={o} />
-
-          <Section id="os.fotos" icon={Camera} tone="bg-brand-50 text-brand-700" title="Fotos e vídeos" divider={false}>
+          <Section id="os.fotos" icon={Camera} title="Fotos e vídeos">
             <div className="flex flex-col gap-3">
-              {open && (
-                <div className="flex gap-2">
-                  <CaptureButton
-                    compact
-                    label="Foto"
-                    className="h-14 flex-1 gap-2 px-2 text-base"
-                    onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Outra', actor: null, preview: c.preview }])}
-                  />
-                  <CaptureButton
-                    compact
-                    video
-                    label="Vídeo"
-                    className="h-14 flex-1 gap-2 px-2 text-base"
-                    onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Vídeo', actor: null, preview: c.preview }])}
-                  />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => sharePdf(o).catch(() => toast.error('Não foi possível gerar o relatório.'))}
-                className="flex h-14 w-full items-center gap-3 rounded-2xl px-4 text-left font-semibold text-brand-700 ring-1 ring-line transition active:scale-[0.99]"
-              >
-                <FileText className="size-6 shrink-0" />
-                <span className="flex-1">Relatório PDF</span>
-                <Download className="size-5 shrink-0" />
-              </button>
+              <div className="flex gap-2">
+                {open && (
+                  <>
+                    <CaptureButton
+                      compact
+                      label="Foto"
+                      icon={<Camera className="size-5 shrink-0" />}
+                      className={CAPTURE}
+                      onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Outra', actor: null, preview: c.preview }])}
+                    />
+                    <CaptureButton
+                      compact
+                      video
+                      label="Vídeo"
+                      icon={<Video className="size-5 shrink-0" />}
+                      className={CAPTURE}
+                      onCaptured={(c) => uploads.enqueue(o.id, [{ blob: c.blob, fileName: c.fileName, angle: 'Vídeo', actor: null, preview: c.preview }])}
+                    />
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => sharePdf(o).catch(() => toast.error('Não foi possível gerar o relatório.'))}
+                  className={clsx(ACTION, 'bg-brand-50 text-brand-700 ring-brand-100')}
+                >
+                  <FileDown className="size-5 shrink-0" /> Relatório PDF
+                </button>
+              </div>
               {hasMedia && (
                 <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                   {o.media.map((m) => (
@@ -441,37 +381,37 @@ export function OrderDetail({ backTo }: { backTo: string }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <Section id="os.danos" icon={ShieldAlert} tone="bg-orange-50 text-orange-600" title="Danos registrados">
-            <div className="flex items-center gap-4">
-              <div className="w-[45%] max-w-[220px] shrink-0">
-                <CarDiagram marks={o.damage_points} onTap={open ? (x, y) => setDamageAt({ x, y }) : undefined} />
-              </div>
-              <div className="min-w-0 flex-1">
-                {o.damage_points.length === 0 ? (
-                  <p className="flex items-start gap-2 font-semibold text-done">
-                    <CircleCheck className="mt-0.5 size-5 shrink-0" /> Nenhum dano marcado
-                  </p>
-                ) : (
-                  <ol className="flex flex-col gap-2">
-                    {o.damage_points.map((d, i) => (
-                      <li key={d.id} className="flex items-start gap-2">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-red-600 text-xs font-bold text-white">{i + 1}</span>
-                        <span className="min-w-0 flex-1">
-                          {d.description}
-                          {open && (
-                            <button onClick={() => actions.deleteDamage.mutate({ pointId: d.id, orderId: o.id }, { onError: fail })} className="block text-sm font-semibold text-red-600">
-                              Remover
-                            </button>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                {open && <p className="mt-3 text-sm text-muted">Toque no desenho para marcar um dano.</p>}
-              </div>
+          <Section id="os.danos" icon={ShieldAlert} tone="bg-orange-50 text-orange-600" title="Danos do veículo">
+            {open && <p className="mb-3 text-[15px] text-muted">Toque no carro para marcar o local do dano.</p>}
+            <div className="rounded-2xl bg-surface p-2 ring-1 ring-line">
+              <CarTopView marks={o.damage_points} onTap={open ? (x, y) => setDamageAt({ x, y }) : undefined} />
             </div>
+            {o.damage_points.length === 0 ? (
+              <p className="mt-4 flex items-center gap-2.5 font-semibold text-green-700">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-green-100">
+                  <Check className="size-4" />
+                </span>
+                Nenhum dano registrado
+              </p>
+            ) : (
+              <ol className="mt-2 divide-y divide-line">
+                {o.damage_points.map((d, i) => (
+                  <li key={d.id} className="flex min-h-14 items-center gap-2.5">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-red-600 text-sm font-bold text-white">{i + 1}</span>
+                    <span className="min-w-0 flex-1 py-2 break-words">{d.description}</span>
+                    {open && (
+                      <button type="button" onClick={() => actions.deleteDamage.mutate({ pointId: d.id, orderId: o.id }, { onError: fail })} className="h-14 px-2 font-semibold text-red-600">
+                        Remover
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
           </Section>
+
+          <TimesCard order={o} />
+
           {(o.belongings || o.key_tag || o.notes) && (
             <Card className="flex flex-col gap-2 p-4 sm:p-6">
               {o.key_tag && (
@@ -544,25 +484,20 @@ function StepBack({ order: o, staff }: { order: Order; staff: boolean }) {
     const timer = setInterval(() => setNow(Date.now()), 5000)
     return () => clearInterval(timer)
   }, [timed])
+  const back = (action: 'undoPay' | 'undoStart' | 'undoReady', done: string) =>
+    actions[action].mutate({ id: o.id, version: o.version }, { onSuccess: () => toast.success(done, undefined, undefined, `order:${o.id}`), onError: (e) => toast.error(e.message) })
+  const cls = 'flex min-h-14 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold whitespace-nowrap text-slate-700 disabled:opacity-45'
+  if (staff && o.status === 'delivered' && o.payment_status !== 'receivable' && !o.deleted_at)
+    return (
+      <button type="button" disabled={actions.undoPay.isPending} className={cls} onClick={() => back('undoPay', 'Pagamento desfeito. A OS voltou para Pronta.')}>
+        <Undo2 className="size-5 shrink-0" /> Corrigir pagamento
+      </button>
+    )
   if (!step) return null
   return (
-    <div className="p-4">
-      <Button
-        size="lg"
-        variant="secondary"
-        block
-        loading={actions[step.action].isPending}
-        onClick={() =>
-          actions[step.action].mutate(
-            { id: o.id, version: o.version },
-            { onSuccess: () => toast.success(`OS ${o.number} voltou para ${step.to}.`, undefined, undefined, `order:${o.id}`), onError: (e) => toast.error(e.message) },
-          )
-        }
-        icon={<RotateCcw className="size-5" />}
-      >
-        Voltar para {step.to}
-      </Button>
-    </div>
+    <button type="button" disabled={actions[step.action].isPending} className={cls} onClick={() => back(step.action, `OS ${o.number} voltou para ${step.to}.`)}>
+      <Undo2 className="size-5 shrink-0" /> Voltar para {step.to}
+    </button>
   )
 }
 

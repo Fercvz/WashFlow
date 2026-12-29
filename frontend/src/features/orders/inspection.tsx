@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Check, Camera, Film, Plus } from 'lucide-react'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { compressImage, MAX_VIDEO_SECONDS, videoDuration } from '@/lib/media'
 import { Button } from '@/shared/ui/Button'
 import { Sheet } from '@/shared/ui/Sheet'
@@ -20,6 +20,7 @@ export function CaptureButton({
   compact,
   multiple,
   className,
+  icon,
 }: {
   label: string
   video?: boolean
@@ -29,6 +30,7 @@ export function CaptureButton({
   /** Fotos: aceita várias de uma vez (galeria). */
   multiple?: boolean
   className?: string
+  icon?: ReactNode
 }) {
   const input = useRef<HTMLInputElement>(null)
   const toast = useToast()
@@ -83,7 +85,7 @@ export function CaptureButton({
           done ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-white text-slate-700 shadow-sm ring-1 ring-line',
         )}
       >
-        {video ? <Film className="size-6" /> : done ? <Plus className="size-6" /> : <Camera className="size-6" />}
+        {icon ? icon : video ? <Film className="size-6" /> : done ? <Plus className="size-6" /> : <Camera className="size-6" />}
         {label}
       </button>
     </>

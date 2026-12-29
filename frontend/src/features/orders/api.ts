@@ -113,6 +113,9 @@ export function useOrderActions() {
     items: useOrderMutation(({ id, version, items }: { id: string; version: number; items: ItemIn[] }) =>
       unwrap(api.PUT('/api/orders/{order_id}/items', { ...path(id), body: { version, items } })),
     ),
+    pickup: useOrderMutation(({ id, ...body }: { id: string; version: number; pickup_at: string | null }) =>
+      unwrap(api.PUT('/api/orders/{order_id}/pickup', { ...path(id), body })),
+    ),
     details: useOrderMutation(
       ({ id, ...body }: { id: string; version: number; notes: string | null; belongings: string | null; key_tag: string | null }) =>
         unwrap(api.PUT('/api/orders/{order_id}/details', { ...path(id), body })),

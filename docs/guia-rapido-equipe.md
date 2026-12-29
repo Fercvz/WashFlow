@@ -8,9 +8,14 @@
 3. Escolha os **serviços**. Carro ou caminhonete com muito barro? Toque **Taxa de barro**.
    Serviço que não está na lista? Toque **Outros**, escreva o serviço e o valor.
 4. **Fotos**: tire as 4 fotos (frente, trás, lados) e marque riscos no desenho, se tiver.
-5. Toque **no seu nome**. Pronto: a OS está aberta.
+5. Toque na **hora que o cliente vem buscar** (outro dia ou hora: **Outro**). Sem hora combinada, pule.
+6. Toque **no seu nome**. Pronto: a OS está aberta.
 
 Veio de agendamento? Na tela inicial, toque **Chegou** no agendamento: tudo já vem preenchido.
+
+## Qual carro lavar primeiro?
+Na fila, cada carro mostra a **retirada** e quanto falta. Quem vem antes pode passar na frente.
+Faltando meia hora ou menos, a hora fica destacada. O cliente mudou a hora? Abra a OS e toque **Mudar**.
 
 ## Terminou a lavagem
 Toque **Pronto** no carro. O WhatsApp abre com a mensagem: toque em enviar. Não abriu?

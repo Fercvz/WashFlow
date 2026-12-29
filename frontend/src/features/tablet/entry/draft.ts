@@ -33,6 +33,7 @@ export type Draft = {
   key_tag: string
   notes: string
   referral: string
+  pickupAt: string | null // quando o cliente vem retirar (opcional)
 }
 
 export const emptyDraft = (): Draft => ({
@@ -51,6 +52,7 @@ export const emptyDraft = (): Draft => ({
   key_tag: '',
   notes: '',
   referral: '',
+  pickupAt: null,
 })
 
 const digits = (s: string) => s.replace(/\D/g, '')

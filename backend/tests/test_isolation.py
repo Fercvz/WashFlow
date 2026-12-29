@@ -24,6 +24,8 @@ def test_api_never_crosses_tenants(shop: Shop, other_shop: Shop) -> None:
     assert other.post(f"/api/orders/{order['id']}/start", json={"version": 1}).status_code == 404
     undo = other.post(f"/api/orders/{order['id']}/start/undo", json={"version": 1})
     assert undo.status_code == 404
+    pickup = other.put(f"/api/orders/{order['id']}/pickup", json={"version": 1, "pickup_at": None})
+    assert pickup.status_code == 404
     # Usar um funcionário ou serviço do outro lava-rápido também falha.
     foreign = new_order_payload(other_shop, plate="QWE4R56")
     foreign["employee_id"] = str(shop.employee_id)

@@ -124,6 +124,8 @@ class ServiceOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     key_tag: Mapped[str | None] = mapped_column(String(20))
     retain_media: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # Hora combinada para o cliente retirar (opcional): ajuda a decidir qual carro lavar antes.
+    pickup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

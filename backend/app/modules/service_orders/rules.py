@@ -1,7 +1,7 @@
 """Regras puras da OS: totais, desconto e mudanças de situação permitidas."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.core.errors import Conflict, DomainError
 from app.modules.service_orders.models import ExtraStatus, OrderStatus, PaymentMethod, PaymentStatus
@@ -12,6 +12,10 @@ ZERO_METHODS = (PaymentMethod.SUBSCRIPTION, PaymentMethod.LOYALTY, PaymentMethod
 
 # OS ainda no pátio: na fila, em andamento ou pronta.
 OPEN_STATUSES = (OrderStatus.QUEUED, OrderStatus.IN_PROGRESS, OrderStatus.READY)
+
+# Retirada: a tela pode ter ficado aberta um pouco (folga) e ninguém combina para daqui a meses.
+PICKUP_GRACE = timedelta(minutes=15)
+PICKUP_MAX_AHEAD = timedelta(days=60)
 
 UNDO_WINDOW_SECONDS = 120  # tempo em que o tablet pode desfazer pronto/pago
 
@@ -54,6 +58,15 @@ def check_discount(discount_cents: int, subtotal_cents: int) -> None:
 def check_editable(status: OrderStatus) -> None:
     if status not in OPEN_STATUSES:
         raise Conflict("not_editable", "Esta OS já foi encerrada e não pode ser alterada.")
+
+
+def check_pickup(pickup_at: datetime | None, now: datetime) -> None:
+    if pickup_at is None:
+        return
+    if pickup_at < now - PICKUP_GRACE:
+        raise DomainError("pickup_past", "O horário de retirada já passou. Escolha outro.")
+    if pickup_at > now + PICKUP_MAX_AHEAD:
+        raise DomainError("pickup_too_far", "Data de retirada muito longe. Confira o dia.")
 
 
 def check_can_start(status: OrderStatus) -> None:

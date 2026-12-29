@@ -23,6 +23,8 @@ export interface Column<T> extends FilterColumn<T> {
   filterIcon?: ReactNode
   filterTitle?: string
   filterOrder?: number
+  /** Só existe na tela de filtros: não vira coluna da tabela nem ordenação. */
+  filterOnly?: boolean
 }
 
 /** Tabela com título, ordenação e filtro em cada coluna. Os filtros ficam com a página
@@ -61,6 +63,8 @@ export function DataTable<T>({
   const [showFilters, setShowFilters] = useState(false)
   const visible = useMemo(() => applySort(applyFilters(rows, columns, filters), columns, sort), [rows, columns, filters, sort])
   const align = (c: Column<T>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')
+
+  const shown = columns.filter((c) => !c.filterOnly)
 
   const activeChips = hideFilters
     ? []
@@ -117,7 +121,7 @@ export function DataTable<T>({
         <table className="w-full border-collapse text-[15px]">
           <thead className="border-b border-line bg-slate-50 align-top">
             <tr>
-              {columns.map((c) => {
+              {shown.map((c) => {
                 const dir = sort?.key === c.key ? sort.dir : null
                 return (
                   <th key={c.key} scope="col" className={clsx('px-1.5 py-3', align(c))} style={{ minWidth: c.minWidth }}>
@@ -141,7 +145,7 @@ export function DataTable<T>({
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={clsx(onRowClick && 'cursor-pointer hover:bg-slate-50')}
               >
-                {columns.map((c) => (
+                {shown.map((c) => (
                   <td key={c.key} className={clsx('px-1.5 py-3 align-middle', align(c))}>
                     {c.render ? c.render(row) : (c.value(row) ?? '—')}
                   </td>

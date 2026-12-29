@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Car, ChevronRight, CircleDollarSign, ClipboardList, Droplets, ListChecks, User, UserCheck } from 'lucide-react'
+import { CalendarDays, Car, ChevronRight, ClipboardList, Droplets, RectangleEllipsis, User } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, unwrap, type OrderCard } from '@/api/client'
@@ -44,9 +44,6 @@ const baseColumns: Column<OrderCard>[] = [
     key: 'vehicle',
     title: 'Placa e carro',
     value: (o) => `${o.plate ?? ''} ${o.vehicle_model} ${o.vehicle_color}`,
-    filter: { kind: 'text', placeholder: 'Placa ou modelo' },
-    filterIcon: <Car />,
-    filterOrder: 3,
     minWidth: 150,
     render: (o) => (
       <span className="flex items-center gap-2 whitespace-nowrap">
@@ -55,27 +52,13 @@ const baseColumns: Column<OrderCard>[] = [
       </span>
     ),
   },
-  { key: 'customer', title: 'Cliente', value: (o) => o.customer_name, filter: { kind: 'text', placeholder: 'Nome do cliente' }, filterIcon: <User />, filterOrder: 2, minWidth: 130, render: (o) => <span className="font-semibold">{o.customer_name}</span> },
+  { key: 'customer', title: 'Cliente', value: (o) => o.customer_name, filter: { kind: 'text', placeholder: 'Digite o nome do cliente' }, filterIcon: <User />, filterOrder: 2, minWidth: 130, render: (o) => <span className="font-semibold">{o.customer_name}</span> },
   { key: 'services', title: 'Serviços', value: (o) => o.services.join(' + '), list: (o) => o.services, filter: { kind: 'multi', options: [], all: 'Todos os serviços' }, filterIcon: <Droplets />, filterOrder: 1, minWidth: 140, render: (o) => <span className="text-slate-700">{o.services.join(' + ')}</span> },
-  { key: 'employee', title: 'Atendido por', value: (o) => o.employee_name, filter: { kind: 'text', placeholder: 'Nome do funcionário' }, filterIcon: <UserCheck />, filterOrder: 5, minWidth: 100 },
+  { key: 'employee', title: 'Atendido por', value: (o) => o.employee_name, minWidth: 100 },
   {
     key: 'situation',
     title: 'Situação',
     value: situation,
-    filter: {
-      kind: 'select',
-      all: 'Todas as situações',
-      options: [
-        { value: 'queued', label: 'Na fila' },
-        { value: 'in_progress', label: 'Em andamento' },
-        { value: 'ready', label: 'Pronta' },
-        { value: 'receivable', label: 'Pagamento pendente' },
-        { value: 'done', label: 'Finalizada' },
-        { value: 'cancelled', label: 'Cancelada' },
-      ],
-    },
-    filterIcon: <ListChecks />,
-    filterOrder: 4,
     minWidth: 120,
     render: (o) => <StatusBadge order={o} />,
   },
@@ -83,13 +66,13 @@ const baseColumns: Column<OrderCard>[] = [
     key: 'total',
     title: 'Total',
     value: (o) => o.total_cents / 100,
-    filter: { kind: 'numberRange' },
-    filterIcon: <CircleDollarSign />,
-    filterOrder: 6,
     align: 'right',
     minWidth: 96,
     render: (o) => <span className="tabular font-bold whitespace-nowrap">{money(o.total_cents)}</span>,
   },
+  // Só na tela de filtros: na tabela, placa e carro ficam juntos numa coluna.
+  { key: 'plate', title: 'Placa', value: (o) => o.plate, filter: { kind: 'text', placeholder: 'Digite a placa' }, filterIcon: <RectangleEllipsis />, filterOrder: 3, filterOnly: true },
+  { key: 'model', title: 'Carro', value: (o) => `${o.vehicle_model} ${o.vehicle_color}`, filter: { kind: 'text', placeholder: 'Digite o modelo ou a cor' }, filterIcon: <Car />, filterOrder: 4, filterOnly: true },
 ]
 
 /** Serviços da lista do filtro: os do cadastro e os que aparecem nas OS (ex.: "Outros", desativados). */

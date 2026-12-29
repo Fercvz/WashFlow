@@ -105,3 +105,14 @@ def test_portal_and_export_without_data(shop: Shop) -> None:
     )
     assert saved.status_code == 200, saved.text
     assert owner.get(f"/api/customers/{order['customer_id']}/export").status_code == 200
+
+
+@pytest.mark.parametrize("profile", ["tablet_email", "attendant_email", "owner_email"])
+def test_yard_card_shows_phone_only_when_informed(shop: Shop, profile: str) -> None:
+    client = login(getattr(shop, profile))
+    _enter(client, shop, "ABC1234", BASIC)
+    walk_in = new_order_payload(shop, plate="BRA2E19", customer=None, walk_in=True)
+    assert client.post("/api/orders", json=walk_in).status_code == 201
+    first, second = client.get("/api/orders/board").json()["queued"]
+    assert first["customer_whatsapp"] == "5543991234501"
+    assert second["customer_whatsapp"] == ""

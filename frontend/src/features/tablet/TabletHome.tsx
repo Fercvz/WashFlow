@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Play, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Phone, Play, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ComponentType, type SVGProps } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
@@ -9,7 +9,7 @@ import { PickupLine } from '@/features/orders/PickupPicker'
 import { TabletAppointments, useAppointmentBeep } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
 import { useReadyLinks } from '@/features/orders/useReadyLinks'
-import { money } from '@/lib/format'
+import { money, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { CarWashIcon } from '@/shared/ui/icons'
 import { PageLoader, PlateBadge } from '@/shared/ui/primitives'
@@ -225,6 +225,12 @@ function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { orde
             <User className="size-4 shrink-0 text-brand-500" />
             <span className="truncate">{o.customer_name}</span>
           </span>
+          {o.customer_whatsapp && (
+            <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
+              <Phone className="size-4 shrink-0 text-brand-500" />
+              <span className="tabular truncate">{phoneBR(o.customer_whatsapp)}</span>
+            </span>
+          )}
           {services && (
             <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
               <Droplets className="size-4 shrink-0 text-brand-500" />

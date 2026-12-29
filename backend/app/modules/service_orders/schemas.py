@@ -241,6 +241,7 @@ class OrderCard(Schema):
     vehicle_model: str
     vehicle_color: str
     customer_name: str
+    customer_whatsapp: str  # vazio quando não foi informado
     employee_name: str
     status: OrderStatus
     payment_status: PaymentStatus
@@ -261,7 +262,6 @@ class OrderOut(OrderCard):
     customer_id: uuid.UUID
     vehicle_id: uuid.UUID
     vehicle_type_id: uuid.UUID
-    customer_whatsapp: str
     subtotal_cents: int
     discount_by: str | None
     notes: str | None

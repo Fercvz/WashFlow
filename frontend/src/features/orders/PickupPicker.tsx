@@ -34,7 +34,7 @@ export function PickupPicker({ value, onChange }: { value: string | null; onChan
             <Pill
               key={iso}
               on={on}
-              className="tabular min-h-14 text-lg"
+              className="tabular min-h-14 !gap-0.5 !px-0.5 text-base sm:text-lg"
               onClick={() => {
                 setOther(false)
                 onChange(on ? null : iso)
@@ -46,7 +46,7 @@ export function PickupPicker({ value, onChange }: { value: string | null; onChan
         })}
         <Pill
           on={other}
-          className="min-h-14"
+          className="min-h-14 !gap-0.5 !px-0.5 sm:text-lg"
           onClick={() => {
             setOther(!other)
             onChange(other ? null : fromInputs(day, time))

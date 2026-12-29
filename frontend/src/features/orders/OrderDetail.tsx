@@ -234,7 +234,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                 <User className="mt-0.5 size-5 shrink-0 text-slate-400" />
                 <span className="min-w-0">
                   {o.customer_name}
-                  {staff && o.customer_whatsapp && <span className="block text-sm text-muted">{phoneBR(o.customer_whatsapp)}</span>}
+                  {o.customer_whatsapp && <span className="block text-sm text-muted">{phoneBR(o.customer_whatsapp)}</span>}
                 </span>
               </p>
               <p className="flex items-center gap-3">

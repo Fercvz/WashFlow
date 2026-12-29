@@ -3426,6 +3426,8 @@ export interface components {
             vehicle_color: string;
             /** Customer Name */
             customer_name: string;
+            /** Customer Whatsapp */
+            customer_whatsapp: string;
             /** Employee Name */
             employee_name: string;
             status: components["schemas"]["OrderStatus"];
@@ -3515,6 +3517,8 @@ export interface components {
             vehicle_color: string;
             /** Customer Name */
             customer_name: string;
+            /** Customer Whatsapp */
+            customer_whatsapp: string;
             /** Employee Name */
             employee_name: string;
             status: components["schemas"]["OrderStatus"];
@@ -3558,8 +3562,6 @@ export interface components {
              * Format: uuid
              */
             vehicle_type_id: string;
-            /** Customer Whatsapp */
-            customer_whatsapp: string;
             /** Subtotal Cents */
             subtotal_cents: number;
             /** Discount By */

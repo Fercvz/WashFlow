@@ -5,7 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { S } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
 import { isoDate } from '@/features/insights/api'
-import { openWhatsApp, useCatalog } from '@/features/orders/api'
+import { useCatalog } from '@/features/orders/api'
+import { useWhatsApp } from '@/features/orders/useWhatsApp'
 import { WEEKDAYS } from '@/features/scheduling/api'
 import { centsToInput, money, parseMoney } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -68,10 +69,11 @@ function SubscriptionsTab({ canEdit }: { canEdit: boolean }) {
   const overdue = useOverdue(canEdit)
   const actions = useRecurringActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const [plan, setPlan] = useState<Plan | 'new' | null>(null)
   const charge = async (id: string) => {
     try {
-      openWhatsApp((await actions.chargeMessage(id)).whatsapp_url)
+      sendWhatsApp((await actions.chargeMessage(id)).whatsapp_url)
     } catch (e) {
       toast.error((e as Error).message)
     }

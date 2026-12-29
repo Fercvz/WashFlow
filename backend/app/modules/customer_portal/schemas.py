@@ -1,9 +1,10 @@
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
 from pydantic import EmailStr, Field
 
-from app.core.schemas import Schema
+from app.core.schemas import BlankAsNone, Schema
 from app.modules.recurring.schemas import LoyaltyCard
 from app.modules.service_orders.models import ExtraStatus, OrderStatus, PaymentStatus
 from app.modules.service_orders.schemas import DamageOut
@@ -26,7 +27,7 @@ class PortalProfile(Schema):
     name: str
     whatsapp: str
     email: str
-    birth_date: date
+    birth_date: date | None
     accepts_marketing: bool
     cpf_masked: str
 
@@ -34,8 +35,8 @@ class PortalProfile(Schema):
 class PortalProfileIn(Schema):
     name: str = Field(min_length=2, max_length=120)
     whatsapp: str = Field(min_length=10, max_length=20)
-    email: EmailStr
-    birth_date: date
+    email: Annotated[EmailStr | None, BlankAsNone] = None
+    birth_date: Annotated[date | None, BlankAsNone] = None
     accepts_marketing: bool
 
 

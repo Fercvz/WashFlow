@@ -168,7 +168,7 @@ def update_profile(db: Session, customer: Customer, data: PortalProfileIn) -> No
     """O cliente corrige os próprios dados (o CPF só o lava-rápido muda)."""
     customer.name = customer_rules.normalize_name(data.name)
     customer.whatsapp = customer_rules.normalize_whatsapp(data.whatsapp)
-    customer.email = str(data.email).lower()
+    customer.email = (data.email or "").lower()
     customer.birth_date = data.birth_date
     customer.accepts_marketing = data.accepts_marketing
     record(

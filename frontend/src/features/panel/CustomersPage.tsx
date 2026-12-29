@@ -13,7 +13,7 @@ import { CLUB_MESSAGE_KEYS, SendMessagesSheet } from '@/features/recurring/SendM
 import { SpendingSheet } from '@/features/recurring/SpendingSheet'
 import { PrivacyCard } from '@/features/privacy/PrivacyCard'
 import { isOwner, useMe } from '@/features/auth/useMe'
-import { maskCpf, maskPhone } from '@/features/tablet/entry/draft'
+import { cpfIssue, emailIssue, maskCpf, maskPhone } from '@/features/tablet/entry/draft'
 import { StatusBadge } from '@/features/orders/OrderDetail'
 import { cpfBR, dateBR, dateTime, money, phoneBR } from '@/lib/format'
 import { SearchField } from '@/shared/ui/Filters'
@@ -233,9 +233,9 @@ export function CustomerPage() {
             <>
               <ul className="flex flex-col gap-1.5 text-[15px]">
                 <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-slate-400" /> {phoneBR(c.whatsapp)}</li>
-                <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email}</span></li>
-                <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {dateBR(c.birth_date)}{genderLabel(c.gender) ? ` · ${genderLabel(c.gender)}` : ''}</li>
-                <li className="flex items-center gap-2.5 text-muted"><IdCard className="size-4 shrink-0 text-slate-400" /> CPF {cpfBR(c.cpf)} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
+                <li className="flex min-w-0 items-center gap-2.5"><Mail className="size-4 shrink-0 text-slate-400" /> <span className="truncate">{c.email || 'E-mail não informado'}</span></li>
+                <li className="flex items-center gap-2.5"><CalendarDays className="size-4 shrink-0 text-slate-400" /> Aniversário {c.birth_date ? dateBR(c.birth_date) : 'não informado'}{genderLabel(c.gender) ? ` · ${genderLabel(c.gender)}` : ''}</li>
+                <li className="flex items-center gap-2.5 text-muted"><IdCard className="size-4 shrink-0 text-slate-400" /> CPF {c.cpf ? cpfBR(c.cpf) : 'não informado'} · {c.accepts_marketing ? 'aceita promoções' : 'não aceita promoções'}</li>
               </ul>
             </>
           )}
@@ -331,7 +331,7 @@ function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () =
     whatsapp: maskPhone(c.whatsapp.replace(/^55/, '')),
     email: c.email,
     cpf: maskCpf(c.cpf),
-    birth_date: c.birth_date,
+    birth_date: c.birth_date ?? '',
     accepts_marketing: c.accepts_marketing,
     gender: genderOf(c.gender),
   })
@@ -350,9 +350,9 @@ function EditCustomer({ detail, onDone }: { detail: CustomerDetail; onDone: () =
     <div className="mt-5 flex flex-col gap-3">
       <Field label="Nome" value={form.name} onChange={(e) => set({ name: e.target.value })} />
       <Field label="WhatsApp" value={form.whatsapp} onChange={(e) => set({ whatsapp: maskPhone(e.target.value) })} />
-      <Field label="E-mail" value={form.email} onChange={(e) => set({ email: e.target.value })} />
-      <Field label="CPF" value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
-      <Field label="Aniversário" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
+      <Field label="E-mail (opcional)" error={emailIssue(form.email)} value={form.email} onChange={(e) => set({ email: e.target.value })} />
+      <Field label="CPF (opcional)" error={cpfIssue(form.cpf)} value={form.cpf} onChange={(e) => set({ cpf: maskCpf(e.target.value) })} />
+      <Field label="Aniversário (opcional)" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
       <GenderPicker value={form.gender} onChange={(gender) => set({ gender })} />
       <SwitchRow label="Aceita receber promoções" hint="Pelo WhatsApp" checked={form.accepts_marketing} onChange={(accepts_marketing) => set({ accepts_marketing })} />
       <div className="flex gap-2">

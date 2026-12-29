@@ -28,12 +28,15 @@ export function useQuickActions() {
     }
   }
 
-  const markReady = async (o: Target) => {
+  /** `link`: mensagem já carregada (`useReadyLinks`). Com ela o WhatsApp abre no próprio toque. */
+  const markReady = async (o: Target, link?: string) => {
     try {
-      const res = await actions.ready.mutateAsync({ id: o.id, version: o.version })
-      openWhatsApp(res.whatsapp_url)
-      // No iPhone ou com internet lenta, o navegador bloqueia a abertura acima sem avisar (já passou tempo demais
-      // desde o toque). O botão do aviso abre direto no toque, então sempre funciona.
+      const saving = actions.ready.mutateAsync({ id: o.id, version: o.version })
+      // Antes de qualquer espera: depois dela, o iPhone (e a internet lenta) bloqueia sem avisar.
+      if (link) openWhatsApp(link)
+      const res = await saving
+      // A mensagem ainda não tinha carregado: tenta agora. Se bloquear, fica o botão do aviso.
+      if (link === undefined) openWhatsApp(res.whatsapp_url)
       toast.success(
         `OS ${o.number} pronta.`,
         () =>

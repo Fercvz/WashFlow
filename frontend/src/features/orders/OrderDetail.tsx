@@ -45,7 +45,8 @@ import { Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
 import { Sheet } from '@/shared/ui/Sheet'
 import { StatusPill, type StatusKind } from '@/shared/ui/StatusPill'
 import { useToast } from '@/shared/ui/Toast'
-import { useCatalog, useEmployees, useOrder, useOrderActions } from './api'
+import { useCatalog, useEmployees, useOrder, useOrderActions, messages } from './api'
+import { useReadyLinks } from './useReadyLinks'
 import { useWhatsApp } from './useWhatsApp'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
 import { CarDiagram } from './CarDiagram'
@@ -173,6 +174,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
   const actions = useOrderActions()
   const uploads = useUploads()
   const quick = useQuickActions()
+  const readyLink = useReadyLinks(order.data && (order.data.status === 'in_progress' || order.data.status === 'ready') ? [order.data] : []).get(id)
   const toast = useToast()
   const sendWhatsApp = useWhatsApp()
   const [sheet, setSheet] = useState<null | 'services' | 'discount' | 'cancel' | 'settle' | 'delete'>(null)
@@ -201,7 +203,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
               Iniciar lavagem
             </Button>
           ) : (
-            <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o)} icon={<Sparkles className="size-6" />}>
+            <Button size="lg" variant="ready" block className="mx-auto max-w-3xl" loading={quick.readyBusy} onClick={() => quick.markReady(o, readyLink)} icon={<Sparkles className="size-6" />}>
               Pronto
             </Button>
           )}
@@ -287,9 +289,7 @@ export function OrderDetail({ backTo }: { backTo: string }) {
                     size="lg"
                     variant="secondary"
                     onClick={() =>
-                      unwrap(api.GET('/api/orders/{order_id}/ready-message', { params: { path: { order_id: o.id } } }))
-                        .then((res) => sendWhatsApp(res.whatsapp_url))
-                        .catch(fail)
+                      readyLink ? sendWhatsApp(readyLink) : messages.ready(o.id).then((res) => sendWhatsApp(res.whatsapp_url)).catch(fail)
                     }
                     icon={<MessageCircle className="size-6 text-emerald-600" />}
                   >

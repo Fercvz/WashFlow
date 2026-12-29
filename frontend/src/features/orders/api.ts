@@ -70,7 +70,8 @@ export function useOrderActions() {
     create: useOrderMutation((body: S['OrderCreate']) => unwrap(api.POST('/api/orders', { body }))),
     ready: useMutation({
       mutationFn: ({ id, version }: { id: string; version: number }) =>
-        unwrap(api.POST('/api/orders/{order_id}/ready', { ...path(id), body: { version } })),
+        // keepalive: o WhatsApp abre por cima na mesma hora, e o pedido precisa chegar ao servidor mesmo assim.
+        unwrap(api.POST('/api/orders/{order_id}/ready', { ...path(id), body: { version }, keepalive: true })),
       onSuccess: (res) => {
         qc.setQueryData(keys.order(res.order.id), res.order)
         qc.invalidateQueries({ queryKey: keys.board })
@@ -194,6 +195,8 @@ export function openWhatsApp(url: string): boolean {
 
 /** Mensagens prontas que abrem no WhatsApp. */
 export const messages = {
+  ready: (orderId: string) =>
+    unwrap(api.GET('/api/orders/{order_id}/ready-message', { params: { path: { order_id: orderId } } })),
   thanks: (orderId: string) =>
     unwrap(api.GET('/api/orders/{order_id}/thanks-message', { params: { path: { order_id: orderId } } })),
   extra: (extraId: string) => unwrap(api.GET('/api/extras/{extra_id}/message', { params: { path: { extra_id: extraId } } })),

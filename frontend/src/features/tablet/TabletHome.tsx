@@ -8,6 +8,7 @@ import { PaymentSheet } from '@/features/orders/PaymentSheet'
 import { PickupLine } from '@/features/orders/PickupPicker'
 import { TabletAppointments, useAppointmentBeep } from '@/features/scheduling/AppointmentCards'
 import { useQuickActions } from '@/features/orders/useQuickActions'
+import { useReadyLinks } from '@/features/orders/useReadyLinks'
 import { money } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { CarWashIcon } from '@/shared/ui/icons'
@@ -57,6 +58,7 @@ export function TabletHome() {
   const navigate = useNavigate()
   const location = useLocation()
   const quick = useQuickActions()
+  const readyLinks = useReadyLinks(board.data?.in_progress ?? [])
   const [query, setQuery] = useState('')
   const [lane, setLaneState] = useState<Lane>(() => readLane((location.state as { lane?: unknown } | null)?.lane))
   // O tempo que falta para a retirada anda mesmo sem carro novo na lista.
@@ -156,7 +158,7 @@ export function TabletHome() {
               onOpen={() => navigate(`/patio/os/${o.id}`)}
               busy={quick.startBusy || quick.readyBusy || quick.payBusy}
               onStart={() => quick.start(o)}
-              onReady={() => quick.markReady(o)}
+              onReady={() => quick.markReady(o, readyLinks.get(o.id))}
               onPay={() => quick.openPay(o)}
             />
           ))}

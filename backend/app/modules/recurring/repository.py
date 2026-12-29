@@ -3,9 +3,10 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.orm import Session
 
+from app.modules.customers.models import Customer
 from app.modules.recurring.models import (
     CustomerPackage,
     LoyaltyEntry,
@@ -22,7 +23,12 @@ from app.modules.recurring.models import (
     SubscriptionPlanService,
 )
 from app.modules.recurring.rules import SubscriptionStatus
-from app.modules.service_orders.models import Payment
+from app.modules.service_orders.models import (
+    Payment,
+    PaymentMethod,
+    PaymentStatus,
+    ServiceOrder,
+)
 
 # ---- Planos e assinaturas --------------------------------------------------------------
 
@@ -268,6 +274,39 @@ def other_revenue_by_method(
 
 def loyalty_settings(db: Session) -> LoyaltySettings | None:
     return db.scalar(select(LoyaltySettings))
+
+
+def lock_loyalty_settings(db: Session) -> None:
+    """Dois "Salvar" ao mesmo tempo não podem lançar o mesmo carimbo duas vezes."""
+    db.execute(select(LoyaltySettings.tenant_id).with_for_update())
+
+
+def paid_without_stamp(
+    db: Session, since: datetime | None
+) -> list[tuple[ServiceOrder, PaymentMethod]]:
+    """OS pagas que não mexeram na cartela, com a forma de pagamento, da mais antiga à mais nova.
+    Ficam de fora as excluídas, as de cliente avulso e as de quem teve os dados apagados."""
+    q = (
+        select(ServiceOrder, Payment.method)
+        .join(Payment, Payment.order_id == ServiceOrder.id)
+        .join(Customer, Customer.id == ServiceOrder.customer_id)
+        .where(
+            Payment.voided_at.is_(None),
+            ServiceOrder.payment_status == PaymentStatus.PAID,
+            ServiceOrder.paid_at.is_not(None),
+            ServiceOrder.deleted_at.is_(None),
+            Customer.is_walk_in.is_(False),
+            Customer.is_deleted_bucket.is_(False),
+            Customer.erased_at.is_(None),
+            ~exists().where(
+                LoyaltyEntry.order_id == ServiceOrder.id, LoyaltyEntry.voided_at.is_(None)
+            ),
+        )
+        .order_by(ServiceOrder.paid_at)
+    )
+    if since is not None:
+        q = q.where(ServiceOrder.paid_at >= since)
+    return [(r[0], r[1]) for r in db.execute(q).all()]
 
 
 def loyalty_services(db: Session) -> list[uuid.UUID]:

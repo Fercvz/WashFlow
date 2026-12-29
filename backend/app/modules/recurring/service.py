@@ -560,7 +560,8 @@ def loyalty_settings_out(db: Session) -> LoyaltySettingsIO:
     )
 
 
-def update_loyalty(db: Session, data: LoyaltySettingsIO, actor: str, user_id: uuid.UUID) -> None:
+def update_loyalty(db: Session, data: LoyaltySettingsIO, actor: str, user_id: uuid.UUID) -> int:
+    """Salva a fidelidade e devolve quantas lavagens já pagas entraram nas cartelas."""
     if data.enabled and (data.reward_service_id is None or not data.counted_service_ids):
         raise DomainError(
             "invalid_loyalty", "Escolha o serviço prêmio e os serviços que contam carimbo."
@@ -572,6 +573,9 @@ def update_loyalty(db: Session, data: LoyaltySettingsIO, actor: str, user_id: uu
         if catalog.get_service(db, sid) is None:
             raise DomainError("invalid_service", "Serviço inválido.")
     s = loyalty_of(db)
+    repo.lock_loyalty_settings(db)
+    if data.enabled and not s.enabled:
+        s.enabled_at = _now()  # ligar não dá carimbo pelas lavagens de antes
     s.enabled = data.enabled
     s.washes_required = data.washes_required
     s.reward_service_id = data.reward_service_id
@@ -592,6 +596,51 @@ def update_loyalty(db: Session, data: LoyaltySettingsIO, actor: str, user_id: uu
         **data.model_dump(mode="json"),
     )
     db.flush()
+    added = recount_stamps(db, s)
+    if added:
+        record(
+            db,
+            actor=actor,
+            user_id=user_id,
+            action="loyalty.recount",
+            entity="loyalty_settings",
+            stamps_added=added,
+        )
+        db.flush()
+    return added
+
+
+def recount_stamps(db: Session, s: LoyaltySettings) -> int:
+    """Serviço que passou a contar: as lavagens dele já pagas também viram carimbo.
+
+    Só acrescenta o que falta. Tirar um serviço não tira carimbo já ganho."""
+    if not s.enabled:
+        return 0
+    rows = repo.paid_without_stamp(db, s.enabled_at)
+    services: dict[uuid.UUID, set[str]] = {}
+    for i in orders_repo.items_of(db, [order.id for order, _ in rows]):
+        if i.kind == ItemKind.SERVICE and i.service_id is not None:
+            services.setdefault(i.order_id, set()).add(str(i.service_id))
+    counted = {str(x) for x in repo.loyalty_services(db)}
+    added = 0
+    for order, method in rows:
+        assert order.paid_at is not None
+        expires_at = rules.stamp_expiry(order.paid_at, s.valid_days)
+        if expires_at is not None and expires_at <= _now():
+            continue
+        if rules.earns_stamp(s.enabled, method.value, services.get(order.id, set()), counted):
+            db.add(
+                LoyaltyEntry(
+                    customer_id=order.customer_id,
+                    kind="stamp",
+                    order_id=order.id,
+                    created_at=order.paid_at,  # os mais antigos são trocados primeiro
+                    expires_at=expires_at,
+                )
+            )
+            added += 1
+    db.flush()
+    return added
 
 
 def loyalty_card(db: Session, customer_id: uuid.UUID) -> LoyaltyCard:
@@ -629,7 +678,7 @@ def on_paid(db: Session, order: ServiceOrder, zero_method: str | None) -> None:
             customer_id=order.customer_id,
             kind="stamp",
             order_id=order.id,
-            expires_at=_now() + timedelta(days=s.valid_days) if s.valid_days else None,
+            expires_at=rules.stamp_expiry(_now(), s.valid_days),
         )
     )
     db.flush()

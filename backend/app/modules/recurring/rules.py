@@ -7,7 +7,7 @@ valor zero."""
 import enum
 import secrets
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from app.core.errors import Conflict, DomainError
 
@@ -117,6 +117,11 @@ def earns_stamp(
     if not enabled or zero_method in ("loyalty", "subscription"):
         return False
     return bool(service_ids & counted)
+
+
+def stamp_expiry(paid_at: datetime, valid_days: int | None) -> datetime | None:
+    """O prazo do carimbo corre do pagamento, também quando ele é lançado depois."""
+    return paid_at + timedelta(days=valid_days) if valid_days else None
 
 
 def check_can_redeem(available: int, required: int, enabled: bool) -> None:

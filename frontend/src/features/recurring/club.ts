@@ -171,3 +171,9 @@ export function matchesCustomer(c: Pick<ClubRow, 'name' | 'whatsapp' | 'vehicles
   const q = search.trim().toLowerCase()
   return !q || [c.name, c.whatsapp, ...c.vehicles].some((t) => t.toLowerCase().includes(q))
 }
+
+/** Aviso ao salvar a fidelidade: diz quando lavagens já pagas entraram nas cartelas. */
+export function loyaltySaved(added = 0): string {
+  if (added === 0) return 'Fidelidade salva.'
+  return added === 1 ? 'Fidelidade salva. 1 lavagem já paga entrou na cartela.' : `Fidelidade salva. ${added} lavagens já pagas entraram nas cartelas.`
+}

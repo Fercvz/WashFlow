@@ -3269,6 +3269,37 @@ export interface components {
             /** Rewards Available */
             rewards_available: number;
         };
+        /** LoyaltySavedOut */
+        LoyaltySavedOut: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * Washes Required
+             * @default 10
+             */
+            washes_required: number;
+            /** Reward Service Id */
+            reward_service_id?: string | null;
+            /** Valid Days */
+            valid_days?: number | null;
+            /**
+             * Referral Discount Cents
+             * @default 0
+             */
+            referral_discount_cents: number;
+            /** Referral Enabled */
+            referral_enabled?: boolean | null;
+            /** Counted Service Ids */
+            counted_service_ids?: string[];
+            /**
+             * Stamps Added
+             * @default 0
+             */
+            stamps_added: number;
+        };
         /** LoyaltySettingsIO */
         LoyaltySettingsIO: {
             /**
@@ -8566,7 +8597,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoyaltySettingsIO"];
+                    "application/json": components["schemas"]["LoyaltySavedOut"];
                 };
             };
             /** @description Validation Error */

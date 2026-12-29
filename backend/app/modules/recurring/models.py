@@ -178,6 +178,8 @@ class LoyaltySettings(TenantMixin, Base):
         server_default=text("current_setting('app.tenant_id')::uuid"),
     )
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Desde quando as lavagens valem (a recontagem não volta antes disso). Vazio = desde o início.
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     washes_required: Mapped[int] = mapped_column(Integer, default=10)
     reward_service_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     valid_days: Mapped[int | None] = mapped_column(Integer)  # carimbo vence depois de N dias

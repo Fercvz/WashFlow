@@ -40,6 +40,23 @@ describe('filtros das tabelas', () => {
   })
 })
 
+describe('filtro de várias opções', () => {
+  const orders = [{ s: ['Lavagem + cera'] }, { s: ['Lavagem'] }, { s: ['Polimento', 'Lavagem'] }]
+  const col: FilterColumn<(typeof orders)[number]>[] = [
+    { key: 's', value: (r) => r.s.join(' + '), list: (r) => r.s, filter: { kind: 'multi', options: [], all: 'Todos' } },
+  ]
+  it('mostra quem tem qualquer um dos escolhidos, pelo nome exato', () => {
+    expect(applyFilters(orders, col, { s: ['Lavagem'] })).toEqual([orders[1], orders[2]])
+    expect(applyFilters(orders, col, { s: ['Lavagem + cera', 'Polimento'] })).toEqual([orders[0], orders[2]])
+  })
+  it('sem escolha não filtra; a faixa resume quando são muitos', () => {
+    expect(applyFilters(orders, col, { s: [] })).toHaveLength(3)
+    expect(filterLabel('Serviços', col[0]!.filter!, [])).toBeNull()
+    expect(filterLabel('Serviços', col[0]!.filter!, ['A'])).toBe('Serviços: A')
+    expect(filterLabel('Serviços', col[0]!.filter!, ['A', 'B', 'C'])).toBe('Serviços: 3 escolhidos')
+  })
+})
+
 describe('ordenação das tabelas', () => {
   it('clique no título: crescente, decrescente e volta ao normal', () => {
     expect(nextSort(null, 'total')).toEqual({ key: 'total', dir: 'asc' })

@@ -55,6 +55,7 @@ import { CaptureButton, DamageSheet } from './inspection'
 import { pickupLabel } from './pickup'
 import { PickupSheet } from './PickupPicker'
 import { PaymentSheet } from './PaymentSheet'
+import { TimesCard } from './TimesCard'
 import { stepBack } from './stepBack'
 import { useUploads } from './uploads'
 import { useQuickActions } from './useQuickActions'
@@ -336,6 +337,8 @@ export function OrderDetail({ backTo }: { backTo: string }) {
             {o.status === 'cancelled' && !o.deleted_at && <p className="p-4 font-medium text-red-700">Cancelada: {o.cancel_reason}</p>}
             {o.deleted_at && <p className="p-4 font-medium text-red-700">Excluída em {dayBR(o.deleted_at)}</p>}
           </Card>
+
+          <TimesCard order={o} />
 
           <Section
             id="os.servicos"

@@ -170,6 +170,7 @@ def last_use_per_service(
             ServiceOrderItem.kind == ItemKind.SERVICE,
             _COUNTED,
             Service.active.is_(True),
+            Service.is_fee.is_(False),
         )
         .group_by(Service.id, Service.name)
     ).all()

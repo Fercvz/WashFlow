@@ -40,6 +40,7 @@ class ServiceIn(Schema):
     description: str | None = Field(default=None, max_length=500)
     category: str = Field(default="Lavagem", min_length=1, max_length=60)
     estimated_minutes: int = Field(default=30, ge=5, le=600)
+    is_fee: bool = False  # taxa opcional que a equipe marca na entrada
     sort_order: int = 0
     active: bool = True
     prices: list[PriceIn] = Field(default_factory=list)
@@ -51,6 +52,7 @@ class ServiceOut(Schema):
     description: str | None
     category: str
     estimated_minutes: int
+    is_fee: bool
     sort_order: int
     active: bool
     prices: dict[str, int]  # vehicle_type_id -> centavos
@@ -79,6 +81,7 @@ def _service_out(service: Service, prices: list[ServicePrice]) -> ServiceOut:
         description=service.description,
         category=service.category,
         estimated_minutes=service.estimated_minutes,
+        is_fee=service.is_fee,
         sort_order=service.sort_order,
         active=service.active,
         prices={

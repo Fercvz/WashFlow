@@ -38,7 +38,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, unwrap, type Order } from '@/api/client'
 import { isOwner, isStaff, useMe } from '@/features/auth/useMe'
 import { StepServices } from '@/features/tablet/entry/StepServices'
-import { toggleService } from '@/features/tablet/entry/draft'
+import { hasRealService, toggleService } from '@/features/tablet/entry/draft'
 import { centsToInput, dayBR, money, PAYMENT_LABELS, parseMoney, phoneBR } from '@/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Card, PageLoader, PlateBadge, TextArea } from '@/shared/ui/primitives'
@@ -534,7 +534,7 @@ function ServicesSheet({ order, open, onClose }: { order: Order; open: boolean; 
       { onSuccess: () => (onClose(), toast.success('Serviços atualizados.')), onError: (e) => toast.error(e.message) },
     )
   return (
-    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.items.isPending} disabled={!services.length}>Salvar</Button>}>
+    <Sheet open={open} onClose={onClose} title="Alterar serviços" wide footer={<Button icon={<Check className="size-5" />} size="lg" block onClick={save} loading={actions.items.isPending} disabled={!hasRealService(services, catalog.data.services)}>Salvar</Button>}>
       <StepServices
         catalog={catalog.data}
         vehicleTypeId={order.vehicle_type_id}

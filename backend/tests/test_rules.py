@@ -667,3 +667,11 @@ def test_queue_start_and_ready_transitions() -> None:
     # Na fila ainda é OS aberta: dá para editar e cancelar.
     o.check_editable(OrderStatus.QUEUED)
     o.check_can_cancel(OrderStatus.QUEUED)
+
+
+def test_fee_needs_a_service() -> None:
+    o.check_fee_has_service([False, True])
+    o.check_fee_has_service([False])
+    o.check_fee_has_service([])  # OS só com produtos segue como antes
+    with pytest.raises(DomainError):
+        o.check_fee_has_service([True])

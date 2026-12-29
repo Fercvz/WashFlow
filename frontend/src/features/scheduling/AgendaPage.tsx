@@ -242,7 +242,7 @@ function NewAppointmentSheet({ open, day: initialDay, onClose }: { open: boolean
     enabled: open && !!typeId && services.length > 0,
   })
   const types = catalog.data?.vehicle_types.filter((t) => t.active) ?? []
-  const offered = catalog.data?.services.filter((s) => s.active && typeId && s.prices[typeId] != null) ?? []
+  const offered = catalog.data?.services.filter((s) => s.active && !s.is_fee && typeId && s.prices[typeId] != null) ?? []
   const ok = !!slot && form.name.trim().length >= 2 && form.whatsapp.replace(/\D/g, '').length >= 10
 
   const save = async () => {

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useState } from 'react'
-import { Check, ChevronDown, Gift, Lightbulb, Minus, Package, Plus, Repeat } from 'lucide-react'
+import { Check, ChevronDown, CirclePlus, Gift, Lightbulb, Minus, Package, Plus, Repeat } from 'lucide-react'
 import type { Catalog, VehicleCard } from '@/api/client'
 import { useEntryBenefits } from '@/features/recurring/api'
 import { money } from '@/lib/format'
@@ -24,9 +24,11 @@ export function StepServices({
   onToggle: (id: string) => void
   onProduct: (id: string, qty: number) => void
 }) {
-  const offered = catalog.services
+  const available = catalog.services
     .filter((s) => s.active && s.prices[vehicleTypeId] != null)
     .sort((a, b) => a.sort_order - b.sort_order)
+  const offered = available.filter((s) => !s.is_fee)
+  const fees = available.filter((s) => s.is_fee)
   const categories = [...new Set(offered.map((s) => s.category))]
   const suggested = new Map(card?.suggestions.map((s) => [s.service_id, s.days_since]) ?? [])
   // Assinatura e pacote já na escolha dos serviços, para não descobrir só na hora de pagar.
@@ -150,6 +152,30 @@ export function StepServices({
           </div>
           )}
         </section>
+        )
+      })}
+
+      {/* Taxas opcionais (ex.: barro): sempre à vista, um toque marca e outro desmarca. */}
+      {fees.map((s) => {
+        const on = selected.includes(s.id)
+        return (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onToggle(s.id)}
+            aria-pressed={on}
+            className={clsx(
+              'flex min-h-16 items-center gap-3 rounded-2xl px-4 py-2 text-left transition active:scale-[0.98]',
+              on ? 'bg-brand-600 text-white shadow-[0_8px_20px_-10px_rgb(27_89_237/0.7)]' : 'bg-white shadow-sm ring-1 ring-slate-900/[0.06]',
+            )}
+          >
+            {on ? <Check className="size-6 shrink-0" strokeWidth={3} /> : <CirclePlus className="size-6 shrink-0 text-slate-400" />}
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg leading-tight font-bold">{s.name}</span>
+              <span className={clsx('block text-sm font-semibold', on ? 'text-white/90' : 'text-muted')}>{on ? 'Somada ao total' : 'Opcional · toque para somar'}</span>
+            </span>
+            <span className="tabular shrink-0 text-lg font-extrabold">+ {money(s.prices[vehicleTypeId] ?? 0)}</span>
+          </button>
         )
       })}
 

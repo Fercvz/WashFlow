@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromInputs, pickupLabel, pickupLeft, pickupSlots } from './pickup'
+import { fromInputs, pickupLabel, pickupLeft, pickupSlots, showsPickup } from './pickup'
 
 const at = (h: number, m = 0, day = 29) => new Date(2026, 11, day, h, m)
 const times = (list: Date[]) => list.map((d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`)
@@ -31,5 +31,15 @@ describe('horário de retirada', () => {
   it('só vira horário com dia e hora preenchidos', () => {
     expect(fromInputs('2026-12-30', '')).toBeNull()
     expect(fromInputs('2026-12-29', '15:30')).toBe(at(15, 30).toISOString())
+  })
+})
+
+describe('hora de retirada no cartão', () => {
+  it('aparece só com hora marcada e com o carro ainda no pátio', () => {
+    const pickup_at = '2026-12-29T18:00:00Z'
+    expect(showsPickup({ pickup_at, status: 'queued' })).toBe(true)
+    expect(showsPickup({ pickup_at, status: 'ready' })).toBe(true)
+    expect(showsPickup({ pickup_at, status: 'delivered' })).toBe(false)
+    expect(showsPickup({ pickup_at: null, status: 'queued' })).toBe(false)
   })
 })

@@ -8,7 +8,7 @@ import { Sheet } from '@/shared/ui/Sheet'
 import { useToast } from '@/shared/ui/Toast'
 import type { Order } from '@/api/client'
 import { useOrderActions } from './api'
-import { dayInput, fromInputs, pickupLabel, pickupLeft, pickupSlots, timeInput } from './pickup'
+import { dayInput, fromInputs, pickupLabel, pickupLeft, pickupSlots, showsPickup, timeInput } from './pickup'
 
 /** Hora que o cliente vem buscar: um toque escolhe, outro toque desmarca. */
 export function PickupPicker({ value, onChange }: { value: string | null; onChange: (iso: string | null) => void }) {
@@ -66,22 +66,19 @@ export function PickupPicker({ value, onChange }: { value: string | null; onChan
   )
 }
 
-/** "Retirada 15:30 · em 40 min" no cartão do pátio; na última meia hora ganha destaque. */
+/** "Retirada 15:30 · em 40 min" no cartão do pátio; na última meia hora fica laranja. */
 export function PickupLine({ order: o, now }: { order: Pick<Order, 'pickup_at' | 'status'>; now: Date }) {
-  if (!o.pickup_at || o.status === 'delivered' || o.status === 'cancelled') return null
+  if (!o.pickup_at || !showsPickup(o)) return null
   const left = pickupLeft(o.pickup_at, now)
   const washing = o.status !== 'ready' // pronto: já não há pressa, basta a hora
+  const soon = washing && left.soon
   return (
-    <span
-      className={clsx(
-        'flex items-center gap-1.5 text-sm font-bold',
-        washing && left.soon ? 'w-fit rounded-lg bg-amber-100 px-2 py-0.5 text-amber-900' : 'text-ink',
-      )}
-    >
-      <Clock className={clsx('size-4 shrink-0', !(washing && left.soon) && 'text-brand-500')} />
-      <span className="tabular">
-        Retirada {pickupLabel(o.pickup_at, now)}
-        {washing && left.text && ` · ${left.text}`}
+    <span className={clsx('flex min-w-0 items-center gap-1.5 text-sm', soon ? 'font-bold text-amber-700' : 'text-ink')}>
+      <Clock className={clsx('size-4 shrink-0', !soon && 'text-brand-500')} />
+      {/* No celular estreito o tempo que falta desce para a linha de baixo, sem cortar. */}
+      <span className="tabular flex min-w-0 flex-wrap gap-x-1.5">
+        <span className="font-bold">Retirada {pickupLabel(o.pickup_at, now)}</span>
+        {washing && left.text && <span className={clsx('whitespace-nowrap', !soon && 'text-muted')}>{left.text}</span>}
       </span>
     </span>
   )

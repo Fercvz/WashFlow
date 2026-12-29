@@ -13,12 +13,12 @@ export function useQuickActions() {
   const sendWhatsApp = useWhatsApp()
   const [paying, setPaying] = useState<Target | null>(null)
 
-  // Iniciar: o carro sai da fila e vai para em andamento, com "Desfazer" no aviso.
+  // Iniciar: o carro sai da fila e vai para Lavando, com "Desfazer" no aviso.
   const start = async (o: Target) => {
     try {
       const res = await actions.start.mutateAsync({ id: o.id, version: o.version })
       toast.success(
-        `OS ${o.number} em andamento.`,
+        `OS ${o.number} lavando.`,
         () => actions.undoStart.mutate({ id: o.id, version: res.version }, { onError: (e) => toast.error(e.message) }),
         undefined,
         `order:${o.id}`,

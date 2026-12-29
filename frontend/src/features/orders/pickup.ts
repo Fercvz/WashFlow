@@ -39,6 +39,9 @@ export function pickupLeft(iso: string, now = new Date()): { text: string; soon:
   return { text: minutes < 24 * 60 ? `em ${span}` : '', soon: minutes <= 30 }
 }
 
+/** A hora de retirada só interessa enquanto o carro está no pátio. */
+export const showsPickup = (o: { pickup_at: string | null; status: string }) => !!o.pickup_at && o.status !== 'delivered' && o.status !== 'cancelled'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 export const dayInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 export const timeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`

@@ -3,7 +3,8 @@ import { CalendarPlus, Check, ChevronLeft, ChevronRight, Copy, MessageCircle, Pl
 import { useEffect, useRef, useState } from 'react'
 import { newKey } from '@/api/client'
 import { isOwner, useMe } from '@/features/auth/useMe'
-import { openWhatsApp, useCatalog } from '@/features/orders/api'
+import { useCatalog } from '@/features/orders/api'
+import { useWhatsApp } from '@/features/orders/useWhatsApp'
 import { maskPhone } from '@/features/tablet/entry/draft'
 import { clock, dateBR, money } from '@/lib/format'
 import { cleanPlate, formatPlate } from '@/lib/plate'
@@ -65,11 +66,12 @@ function AgendaTab() {
   const monthList = useAppointments(month, monthDays)
   const actions = useAppointmentActions()
   const toast = useToast()
+  const sendWhatsApp = useWhatsApp()
   const listTop = useRef<HTMLDivElement>(null)
 
   const reminder = async (a: Appointment) => {
     try {
-      openWhatsApp((await actions.message(a.id, 'reminder')).whatsapp_url)
+      sendWhatsApp((await actions.message(a.id, 'reminder')).whatsapp_url)
     } catch (e) {
       toast.error((e as Error).message)
     }

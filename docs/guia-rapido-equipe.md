@@ -12,7 +12,8 @@
 Veio de agendamento? Na tela inicial, toque **Chegou** no agendamento: tudo já vem preenchido.
 
 ## Terminou a lavagem
-Toque **Pronto** no carro. O cliente recebe a mensagem pelo WhatsApp. Errou? Toque **Desfazer**.
+Toque **Pronto** no carro. O WhatsApp abre com a mensagem: toque em enviar. Não abriu?
+Toque **Avisar no WhatsApp**. Errou? Toque **Desfazer**.
 
 ## Cliente pagou
 Toque **Pago** e escolha a forma (Pix, Débito, Crédito, Dinheiro).

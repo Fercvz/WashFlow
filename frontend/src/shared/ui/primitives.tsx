@@ -120,7 +120,7 @@ export function PlateBadge({ plate, size = 'md' }: { plate: string | null | unde
   const noPlate = !plate || plate.startsWith('Sem placa')
   const sizes = {
     sm: 'text-sm px-2 pt-2.5 pb-0.5 min-w-[84px]',
-    card: 'text-sm px-1.5 pt-2.5 pb-0.5 min-w-[84px] min-[390px]:min-w-[104px] min-[390px]:px-2 min-[390px]:text-base',
+    card: 'text-base px-2 pt-2.5 pb-0.5 min-w-[104px]',
     md: 'text-lg px-3 pt-3 pb-1 min-w-[112px]',
     lg: 'text-3xl px-5 pt-5 pb-2 min-w-[190px]',
   }

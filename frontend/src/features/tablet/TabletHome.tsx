@@ -31,7 +31,7 @@ const LANES: {
   empty: [string, string]
 }[] = [
   { key: 'queue', label: 'Na fila', icon: Hourglass, on: 'bg-slate-600 text-white', iconTone: 'text-waiting', countTone: 'bg-slate-100 text-slate-700', empty: ['Nenhum carro na fila', 'Os carros que entram e os agendados de hoje aparecem aqui.'] },
-  { key: 'in_progress', label: 'Em andamento', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', countTone: 'bg-brand-50 text-brand-700', empty: ['Nenhum carro sendo lavado', 'Toque em Iniciar num carro da fila.'] },
+  { key: 'in_progress', label: 'Lavando', icon: CarWashIcon, on: 'bg-progress text-white', iconTone: 'text-progress', countTone: 'bg-brand-50 text-brand-700', empty: ['Nenhum carro sendo lavado', 'Toque em Iniciar num carro da fila.'] },
   { key: 'ready', label: 'Pronto', icon: Sparkles, on: 'bg-ready text-white', iconTone: 'text-ready', countTone: 'bg-cyan-50 text-cyan-700', empty: ['Nenhum carro pronto', 'Os carros lavados esperam a retirada aqui.'] },
   { key: 'delivered', label: 'Finalizado', icon: CircleCheckBig, on: 'bg-done text-white', iconTone: 'text-done', countTone: 'bg-green-50 text-green-700', empty: ['Nenhum carro finalizado hoje', 'Os carros retirados hoje aparecem aqui.'] },
 ]
@@ -96,8 +96,7 @@ export function TabletHome() {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-32 sm:px-5 lg:px-8">
-      {/* No celular "Em andamento" ganha um pouco mais de largura, para os quatro nomes ficarem numa linha só. */}
-      <div className="mb-3 grid grid-cols-[1fr_auto_1fr_1fr] gap-1.5 min-[390px]:gap-2 sm:grid-cols-4" role="tablist" aria-label="Situação dos carros">
+      <div className="mb-3 grid grid-cols-4 gap-1.5 min-[390px]:gap-2" role="tablist" aria-label="Situação dos carros">
         {LANES.map((l) => {
           const on = l.key === lane
           const Icon = l.icon
@@ -212,18 +211,17 @@ function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { orde
   const services = o.services.join(' + ')
   const pickup = showsPickup(o)
   const servicesLine = services && (
-    <span className="flex min-w-0 items-center gap-1.5 text-sm text-slate-600">
-      <Droplets className="size-4 shrink-0 text-brand-500" />
-      {/* Ao lado do botão sobra menos espaço: o nome do serviço usa até duas linhas. */}
-      <span className={pickup ? 'truncate' : 'line-clamp-2'}>{services}</span>
+    <span className={clsx('flex min-w-0 items-start gap-1.5 text-slate-600', services.length > 60 ? 'text-xs/5' : 'text-sm')}>
+      <Droplets className="mt-0.5 size-4 shrink-0 text-brand-500" />
+      {/* Todos os serviços por inteiro: quebra em quantas linhas precisar, com letra menor quando são muitos. */}
+      <span className="min-w-0 break-words">{services}</span>
     </span>
   )
   return (
     <div className="relative flex flex-col gap-1.5 rounded-2xl bg-white p-3.5 shadow-card ring-1 ring-slate-900/[0.04]">
       <div className={COLUMNS}>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 min-[390px]:gap-x-2">
+        <span className="flex min-w-0">
           <PlateBadge plate={o.plate} size="card" />
-          <span className="tabular text-sm whitespace-nowrap font-semibold text-muted">OS {o.number}</span>
         </span>
         <span className="tabular text-right text-lg font-extrabold whitespace-nowrap">{money(o.total_cents)}</span>
       </div>
@@ -254,7 +252,7 @@ function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { orde
           <TriangleAlert className="size-4 shrink-0" /> Cancelamento pedido
         </span>
       )}
-      <div className={clsx(COLUMNS, 'mt-1 border-t border-line pt-2.5')}>
+      <div className={clsx(COLUMNS, 'mt-auto border-t border-line pt-2.5')}>
         {pickup ? <PickupLine order={o} now={now} /> : <span className="min-w-0">{servicesLine}</span>}
         <NextAction order={o} onStart={onStart} onReady={onReady} onPay={onPay} busy={busy} />
       </div>

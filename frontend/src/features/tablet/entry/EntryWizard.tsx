@@ -125,11 +125,11 @@ export function EntryWizard() {
 
   return (
     <div className="flex min-h-[calc(100vh-68px)] flex-col">
-      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-4 py-1.5 backdrop-blur sm:px-5 sm:py-2 lg:px-8">
+      <div className="sticky top-[68px] z-20 border-b border-line bg-surface/95 px-4 py-1 backdrop-blur sm:px-5 sm:py-2 lg:px-8">
         <div className="mx-auto flex max-w-[1400px] items-center gap-3 sm:gap-4">
           <button
             onClick={() => navigate('/patio')}
-            className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-500 ring-1 ring-line"
+            className="grid h-8 w-11 shrink-0 place-items-center rounded-lg bg-white text-slate-500 ring-1 ring-line sm:size-11 sm:rounded-xl"
             aria-label="Cancelar entrada"
           >
             <X className="size-5" />
@@ -139,7 +139,7 @@ export function EntryWizard() {
               <li key={label} className="flex flex-1 items-center gap-1.5 last:flex-none sm:gap-2">
                 <span
                   className={clsx(
-                    'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold transition',
+                    'grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold transition sm:size-7 sm:text-sm',
                     i < step ? 'bg-done text-white' : i === step ? 'bg-brand-600 text-white ring-[3px] ring-brand-100' : 'bg-slate-200 text-slate-500',
                   )}
                 >
@@ -153,7 +153,7 @@ export function EntryWizard() {
         </div>
       </div>
 
-      <div className={clsx('mx-auto w-full max-w-[1400px] flex-1 px-4 sm:px-5 sm:py-6 lg:px-8', step === 2 ? 'py-3' : 'py-5')}>
+      <div className={clsx('mx-auto w-full max-w-[1400px] flex-1 px-4 sm:px-5 sm:py-6 lg:px-8', step === 2 ? 'flex flex-col py-3' : 'py-5')}>
         {appointment.data && (
           <p className="mb-5 flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-lg font-semibold text-brand-800">
             <CalendarCheck className="size-6" /> Agendamento de {appointment.data.customer_name} às {clock(appointment.data.starts_at)}

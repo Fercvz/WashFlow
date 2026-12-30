@@ -18,7 +18,7 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
   const removeDamage = (index: number) => set((d) => ({ ...d, damages: d.damages.filter((_, j) => j !== index) }))
 
   return (
-    <div className="grid gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
+    <div className="flex flex-1 flex-col gap-3 sm:gap-6 lg:grid lg:flex-none lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-3 sm:gap-6">
         <section>
           <h3 className="mb-1.5 text-sm font-bold tracking-wide text-slate-500 uppercase">Fotos do carro</h3>
@@ -90,16 +90,16 @@ export function StepPhotos({ draft, set }: { draft: Draft; set: (fn: (d: Draft) 
               value={draft.notes}
               onChange={(e) => set((d) => ({ ...d, notes: e.target.value }))}
               placeholder="Ex.: atenção ao banco traseiro"
-              rows={1}
-              className="field-sizing-content min-h-12 w-full resize-none rounded-xl bg-white px-4 py-3 text-base shadow-sm sm:min-h-24 ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
+              rows={3}
+              className="field-sizing-content min-h-24 w-full resize-none rounded-xl bg-white px-4 py-3 text-base shadow-sm ring-1 ring-line placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500"
             />
           </label>
         </section>
       </div>
 
-      <section className="rounded-2xl bg-white p-3 shadow-card sm:p-5">
-        <h3 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Danos que o carro já tem</h3>
-        <p className="mb-2 text-sm text-muted">Toque no desenho onde está o dano.</p>
+      {/* No celular fica encostado embaixo, perto do polegar. */}
+      <section className="mt-auto rounded-2xl bg-white p-3 shadow-card sm:mt-0 sm:p-5">
+        <h3 className="mb-1.5 text-sm font-bold tracking-wide text-slate-500 uppercase">Danos que o carro já tem</h3>
         {/* O mesmo carro deitado da OS: cabe na tela sem rolar. */}
         <div className="mx-auto max-w-2xl rounded-2xl bg-surface p-1.5 ring-1 ring-line">
           <CarTopView

@@ -114,6 +114,7 @@ def cards(db: Session, orders: list[ServiceOrder]) -> list[OrderCard]:
                 for i in items.get(o.id, [])
             ],
             discount_cents=o.discount_cents,
+            notes=o.notes,
             created_at=o.created_at,
             pickup_at=o.pickup_at,
             started_at=o.started_at,
@@ -136,7 +137,6 @@ def to_out(db: Session, order: ServiceOrder) -> OrderOut:
         vehicle_type_id=order.vehicle_type_id,
         subtotal_cents=order.subtotal_cents,
         discount_by=order.discount_by,
-        notes=order.notes,
         belongings=order.belongings,
         key_tag=order.key_tag,
         retain_media=order.retain_media,

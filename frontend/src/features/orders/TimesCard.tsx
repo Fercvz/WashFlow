@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Clock, LogIn } from 'lucide-react'
+import { Clock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Order } from '@/api/client'
 import { clock, dateTime, dayBR } from '@/lib/format'
@@ -7,7 +7,7 @@ import { STATUS_STYLE } from '@/shared/ui/StatusPill'
 import { Section } from './Section'
 import { durationLabel, stageTimes, type StageTime } from './stageTimes'
 
-/** Bloco da OS com a entrada e o tempo em cada etapa, que se preenche conforme o carro avança. */
+/** Bloco da OS com o tempo em cada etapa (a entrada já está no topo da tela), que se preenche conforme o carro avança. */
 export function TimesCard({ order: o }: { order: Order }) {
   const [now, setNow] = useState(() => Date.now())
   const stages = stageTimes(o, now)
@@ -29,16 +29,6 @@ export function TimesCard({ order: o }: { order: Order }) {
   return (
     <Section id="os.tempos" icon={Clock} title="Tempos">
       <ul className="-mt-2 divide-y divide-line">
-        <li className="flex items-center gap-3 py-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
-            <LogIn className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1 font-semibold">
-            Entrada
-            <span className="tabular block text-sm font-normal text-muted">{dayBR(o.created_at)}</span>
-          </span>
-          <span className="tabular shrink-0 text-lg font-bold">{clock(o.created_at)}</span>
-        </li>
         {stages.map((s) => {
           const { className: tone, icon: Icon } = STATUS_STYLE[s.kind]
           const text = detail(s)

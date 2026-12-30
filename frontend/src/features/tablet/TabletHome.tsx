@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, Phone, Play, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleCheckBig, Droplets, HandCoins, Hourglass, MessageSquareText, Phone, Play, Plus, Search, Sparkles, TriangleAlert, User, Wallet, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ComponentType, type SVGProps } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { OrderCard } from '@/api/client'
@@ -207,9 +207,10 @@ function Empty({ title, text }: { title: string; text: string }) {
  * Um carro no pátio. À direita, uma coluna de largura fixa: valor, telefone e o botão da próxima ação
  * terminam na mesma borda. O cartão todo abre a OS; só o botão da ação fica por cima.
  */
-function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; now: Date; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
+export function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { order: OrderCard; now: Date; onOpen: () => void; onStart: () => void; onReady: () => void; onPay: () => void; busy: boolean }) {
   const services = o.services.join(' + ')
   const pickup = showsPickup(o)
+  const notes = o.notes?.trim()
   const servicesLine = services && (
     <span className={clsx('flex min-w-0 items-start gap-1.5 text-slate-600', services.length > 60 ? 'text-xs/5' : 'text-sm')}>
       <Droplets className="mt-0.5 size-4 shrink-0 text-brand-500" />
@@ -242,6 +243,13 @@ function CarRow({ order: o, now, onOpen, onStart, onReady, onPay, busy }: { orde
         )}
       </div>
       {pickup && servicesLine}
+      {notes && (
+        <p className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2 text-[15px]/5 font-semibold text-ink">
+          <MessageSquareText className="size-5 shrink-0 text-slate-500" aria-label="Observação" />
+          {/* Até 4 linhas, para um texto enorme não empurrar os outros carros; o resto está na OS. */}
+          <span className="line-clamp-4 min-w-0 break-words whitespace-pre-line">{notes}</span>
+        </p>
+      )}
       {o.extra_status === 'pending' && (
         <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
           <Sparkles className="size-4 shrink-0" /> Extra aguardando o cliente

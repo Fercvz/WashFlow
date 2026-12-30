@@ -3567,6 +3567,8 @@ export interface components {
             lines: components["schemas"]["CardLine"][];
             /** Discount Cents */
             discount_cents: number;
+            /** Notes */
+            notes: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3658,6 +3660,8 @@ export interface components {
             lines: components["schemas"]["CardLine"][];
             /** Discount Cents */
             discount_cents: number;
+            /** Notes */
+            notes: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3693,8 +3697,6 @@ export interface components {
             subtotal_cents: number;
             /** Discount By */
             discount_by: string | null;
-            /** Notes */
-            notes: string | null;
             /** Belongings */
             belongings: string | null;
             /** Key Tag */

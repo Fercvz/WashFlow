@@ -249,6 +249,7 @@ class OrderCard(Schema):
     services: list[str]
     lines: list[CardLine]  # serviços e produtos com o valor cobrado (card do pátio)
     discount_cents: int
+    notes: str | None  # observação da entrada, lida direto no card do pátio
     created_at: datetime
     pickup_at: datetime | None  # hora combinada para a retirada
     started_at: datetime | None
@@ -264,7 +265,6 @@ class OrderOut(OrderCard):
     vehicle_type_id: uuid.UUID
     subtotal_cents: int
     discount_by: str | None
-    notes: str | None
     belongings: str | None
     key_tag: str | None
     retain_media: bool

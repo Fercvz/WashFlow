@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange } from './api'
+import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange, shortTime } from './api'
 
 describe('indicadores', () => {
   it('monta os períodos rápidos', () => {
@@ -15,6 +15,11 @@ describe('indicadores', () => {
     expect(delta(150, 100)).toBe(50)
     expect(delta(0, 100)).toBe(-100)
     expect(delta(10, 0)).toBeNull()
+  })
+
+  it('escreve os tempos da matriz', () => {
+    expect([0, 45, 60, 65, 80, 600].map(shortTime)).toEqual(['0m', '45m', '1h', '1h05m', '1h20m', '10h'])
+    expect(shortTime(null)).toBe('—')
   })
 
   it('pinta o mapa de calor do claro ao escuro', () => {

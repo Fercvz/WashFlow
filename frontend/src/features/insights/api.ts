@@ -8,6 +8,8 @@ export type CampaignFilter = S['CampaignFilterIO']
 export type Campaign = S['CampaignOut']
 export type CampaignDetail = S['CampaignDetail']
 
+export type StageRow = S['StageRow']
+
 export const ikeys = {
   insights: (start: string, end: string) => ['insights', start, end] as const,
   actions: ['insights', 'actions'] as const,
@@ -82,6 +84,14 @@ export function presetRange(p: Preset, today = new Date()): [string, string] {
 export function delta(cur: number, prev: number): number | null {
   if (!prev) return null
   return Math.round(((cur - prev) * 100) / prev)
+}
+
+/** Tempo curto para tabela: "45m", "1h", "1h20m". Sem carros = "—". */
+export function shortTime(minutes: number | null): string {
+  if (minutes === null) return '—'
+  if (minutes < 60) return `${minutes}m`
+  const rest = minutes % 60
+  return `${Math.floor(minutes / 60)}h${rest ? `${String(rest).padStart(2, '0')}m` : ''}`
 }
 
 /** Fundo do mapa de calor: um tom só (azul), do claro ao escuro. */

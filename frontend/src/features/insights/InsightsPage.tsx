@@ -31,7 +31,7 @@ import { INSIGHTS_TABS } from '@/features/panel/nav'
 import { usePageTab } from '@/features/panel/PageTabs'
 import { WagesReport } from '@/features/wages/WagesReport'
 import { CLUB_ICONS } from '@/features/recurring/ClubIcons'
-import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange, useInsights, type Insights, type Preset } from './api'
+import { busiestSlot, delta, HEAT_STEPS, heatStep, presetRange, shortTime, useInsights, type Insights, type Preset, type StageRow } from './api'
 
 /** Indicadores do dono: faturamento, clube, clientes e operação do período. */
 export function InsightsPage() {
@@ -266,7 +266,7 @@ function Report({ data }: { data: Insights }) {
       <div>
         <SectionTitle>Operação</SectionTitle>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat icon={Timer} tone="brand" label="Tempo de lavagem" value={num(c.average_service_minutes, ' min')} note={`Anterior: ${num(p.average_service_minutes, ' min')}`} />
+          <Stat icon={Timer} tone="brand" label="Lavagem" value={shortTime(c.average_service_minutes)} note={`Anterior: ${shortTime(p.average_service_minutes)}`} />
           <Stat
             icon={CalendarCheck}
             tone="subscription"
@@ -277,6 +277,7 @@ function Report({ data }: { data: Insights }) {
           <Stat icon={CirclePlus} tone="done" label="Extras aprovados" value={money(c.extras_cents)} note={`${c.extras_count} ${c.extras_count === 1 ? 'serviço' : 'serviços'}`} />
           <Stat icon={Percent} tone="money" label="Descontos dados" value={money(c.discounts_cents)} note={`Anterior: ${money(p.discounts_cents)}`} />
         </div>
+        <StageMatrix times={data.stage_times} />
       </div>
 
       <div>
@@ -414,6 +415,79 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
+const STAGES = [
+  { key: 'queue', label: 'Na fila', dot: 'bg-slate-400' },
+  { key: 'washing', label: 'Lavando', dot: 'bg-brand-500' },
+  { key: 'waiting', label: 'Pronto', dot: 'bg-ready' },
+] as const
+
+/** Tempo médio por tipo de veículo (linhas) em cada etapa (colunas), da entrada até a retirada. */
+function StageMatrix({ times }: { times: Insights['stage_times'] }) {
+  const cells = (r: StageRow, strong?: boolean) => (
+    <>
+      {STAGES.map((s) => (
+        <td key={s.key} className={clsx('tabular px-0.5 py-3 text-center whitespace-nowrap', r[s.key] === null ? 'text-slate-300' : strong ? 'font-bold' : 'text-slate-700')}>
+          {shortTime(r[s.key])}
+        </td>
+      ))}
+      <td className={clsx('tabular rounded-r-lg py-3 pr-1 pl-0.5 text-right whitespace-nowrap', r.total === null ? 'text-slate-300' : 'font-extrabold')}>{shortTime(r.total)}</td>
+    </>
+  )
+  const name = (r: StageRow) => (
+    <th scope="row" className="py-3 pr-1 text-left leading-tight font-semibold break-words">
+      {r.name}
+      <span className="block text-xs font-normal text-muted">
+        {r.cars} {r.cars === 1 ? 'veículo' : 'veículos'}
+      </span>
+    </th>
+  )
+  return (
+    <Card className="mt-3 p-4">
+      <p className="flex items-center gap-2 text-lg font-bold">
+        <Timer className="size-5 shrink-0 text-brand-600" />
+        Tempo médio por veículo
+      </p>
+      <table className="mt-2 w-full table-fixed text-sm sm:text-base">
+        <thead>
+          <tr className="text-xs text-slate-500 sm:text-sm">
+            <th className="w-[32%]">
+              <span className="sr-only">Veículo</span>
+            </th>
+            {STAGES.map((s) => (
+              <th key={s.key} scope="col" className="px-0.5 pb-1 font-semibold">
+                <span className={clsx('mx-auto mb-1 block size-2 rounded-full', s.dot)} />
+                {s.label}
+              </th>
+            ))}
+            <th scope="col" className="pr-1 pb-1 text-right align-bottom font-semibold">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line border-t border-line">
+          {times.rows.map((r) => (
+            <tr key={r.name}>
+              {name(r)}
+              {cells(r)}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="border-t-2 border-slate-300">
+          <tr>
+            {name(times.overall)}
+            {cells(times.overall, true)}
+          </tr>
+        </tfoot>
+      </table>
+      <p className="mt-2 text-sm text-muted">
+        Só veículos já retirados.
+        {times.left_out > 0 &&
+          ` ${times.left_out} ${times.left_out === 1 ? 'ficou' : 'ficaram'} fora da média: sem passar por fila e lavagem, ou com mais de 10h no total.`}
+      </p>
+    </Card>
+  )
+}
+
 type RankRow = { key: string; label: string; sub?: string; value: number; text: string; to?: string }
 
 function RankList({ icon: Icon, iconClass, title, rows, empty, numbered }: { icon: LucideIcon; iconClass?: string; title: string; rows: RankRow[]; empty: string; numbered?: boolean }) {
@@ -431,7 +505,7 @@ function RankList({ icon: Icon, iconClass, title, rows, empty, numbered }: { ico
             {r.label}
           </Link>
         ) : (
-          <span className="min-w-0 truncate font-semibold">{r.label}</span>
+          <span className="min-w-0 leading-snug font-semibold break-words">{r.label}</span>
         )
         return (
           <div key={r.key} title={`${r.label}: ${r.text}`}>

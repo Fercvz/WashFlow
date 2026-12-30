@@ -22,6 +22,8 @@ from app.modules.insights.schemas import (
     InsightsOut,
     Numbers,
     ServiceRank,
+    StageRow,
+    StageTimes,
     TypeTotal,
 )
 from app.modules.messaging import rules as msg
@@ -29,6 +31,7 @@ from app.modules.messaging import service as messaging
 from app.modules.recurring import repository as recurring
 from app.modules.scheduling import repository as scheduling
 from app.modules.scheduling.rules import AppointmentStatus, shop_url
+from app.modules.service_orders.models import ServiceOrder
 from app.modules.tenants.models import Tenant
 
 Visits = dict[uuid.UUID, list[datetime]]
@@ -49,6 +52,39 @@ def _visits(db: Session) -> Visits:
     return by
 
 
+def _stay(o: ServiceOrder) -> rules.Stay | None:
+    return rules.stay(o.created_at, o.started_at, o.ready_at, o.delivered_at)
+
+
+def _stage_row(name: str, stays: list[rules.Stay]) -> StageRow:
+    avg = rules.average_stay(stays)
+    return StageRow(
+        name=name,
+        cars=len(stays),
+        queue=avg.queue if avg else None,
+        washing=avg.washing if avg else None,
+        waiting=avg.waiting if avg else None,
+        total=avg.total if avg else None,
+    )
+
+
+def _stage_times(db: Session, orders: list[ServiceOrder]) -> StageTimes:
+    by_type: dict[uuid.UUID, list[rules.Stay]] = defaultdict(list)
+    for o in orders:
+        if s := _stay(o):
+            by_type[o.vehicle_type_id].append(s)
+    counted = [s for stays in by_type.values() for s in stays]
+    return StageTimes(
+        rows=[
+            _stage_row(t.name, by_type.get(t.id, []))
+            for t in repo.vehicle_types(db)
+            if t.id in by_type or (t.active and t.deleted_at is None)
+        ],
+        overall=_stage_row("Todos", counted),
+        left_out=sum(1 for o in orders if o.delivered_at) - len(counted),
+    )
+
+
 def _numbers(db: Session, p: rules.Period, tz: ZoneInfo, visits: Visits, now: datetime) -> Numbers:
     start, end = _bounds(p, tz)
     paid, paid_count = repo.paid_revenue(db, start, end)
@@ -56,11 +92,7 @@ def _numbers(db: Session, p: rules.Period, tz: ZoneInfo, visits: Visits, now: da
     orders = repo.orders_between(db, start, end)
     people = {o.customer_id for o in orders if o.customer_id in visits}  # sem os avulsos
     new = sum(1 for c in people if visits[c] and visits[c][0] >= start)
-    minutes = [
-        (o.ready_at - (o.started_at or o.created_at)).total_seconds() / 60
-        for o in orders
-        if o.ready_at
-    ]
+    stay = rules.average_stay([s for o in orders if (s := _stay(o))])
     extras_count, extras_cents = repo.approved_extras(db, start, end)
     appts = repo.appointments_by_status(db, start, end)
     zero = repo.zero_payments(db, start, end)
@@ -78,7 +110,7 @@ def _numbers(db: Session, p: rules.Period, tz: ZoneInfo, visits: Visits, now: da
         average_interval_days=rules.average_interval_days(
             [[v for v in visits[c] if v < end] for c in people]
         ),
-        average_service_minutes=round(sum(minutes) / len(minutes)) if minutes else None,
+        average_service_minutes=stay.washing if stay else None,
         discounts_cents=sum(o.discount_cents for o in orders),
         extras_count=extras_count,
         extras_cents=extras_cents,
@@ -134,6 +166,7 @@ def indicators(db: Session, shop: Tenant, period: rules.Period, now: datetime) -
             for n, a, c in repo.revenue_by_vehicle_type(db, start, end)
         ],
         heatmap=rules.heatmap((o.created_at for o in orders), tz),
+        stage_times=_stage_times(db, orders),
         top_customers=[
             CustomerRank(
                 customer_id=c,

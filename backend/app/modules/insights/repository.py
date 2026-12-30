@@ -89,6 +89,11 @@ def service_ranking(
     return [(r[0], r[1], int(r[2] or 0), int(r[3] or 0)) for r in rows]
 
 
+def vehicle_types(db: Session) -> list[VehicleType]:
+    """Todos, também os inativos e excluídos: as OS antigas continuam apontando para eles."""
+    return list(db.scalars(select(VehicleType).order_by(VehicleType.sort_order, VehicleType.name)))
+
+
 def revenue_by_vehicle_type(
     db: Session, start: datetime, end: datetime
 ) -> list[tuple[str, int, int]]:

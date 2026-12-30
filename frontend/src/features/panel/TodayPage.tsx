@@ -205,7 +205,7 @@ export function TodayPage() {
           {[...d.services_today].sort((a, b) => b.amount_cents - a.amount_cents).map((s) => (
             <div key={s.name} className="px-4 py-3 sm:px-5">
               <div className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate font-semibold whitespace-nowrap">{s.name}</span>
+                <span className="min-w-0 flex-1 leading-snug font-semibold break-words">{s.name}</span>
                 <span className="tabular shrink-0 text-sm font-semibold text-muted">{s.count}×</span>
                 <span className="tabular shrink-0 font-bold whitespace-nowrap">{money(s.amount_cents)}</span>
               </div>

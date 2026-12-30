@@ -268,3 +268,52 @@ def test_insights_and_campaigns_never_cross_tenants(shop: Shop, other_shop: Shop
         json={"customer_id": order["customer_id"], "kind": "return"},
     )
     assert res.status_code == 404
+
+
+def _set_times(shop: Shop, order_id: str, queue: int, washing: int, waiting: int) -> None:
+    """Entrou agora há pouco e passou estes minutos em cada etapa."""
+    engine = create_engine(TEST_OWNER_URL)
+    with engine.begin() as conn:
+        conn.execute(
+            text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(shop.tenant_id)}
+        )
+        conn.execute(
+            text(
+                "UPDATE service_orders SET started_at = created_at + :q,"
+                " ready_at = created_at + :w, delivered_at = created_at + :d WHERE id = :id"
+            ),
+            {
+                "id": order_id,
+                "q": timedelta(minutes=queue),
+                "w": timedelta(minutes=queue + washing),
+                "d": timedelta(minutes=queue + washing + waiting),
+            },
+        )
+    engine.dispose()
+
+
+def test_stage_times_by_vehicle_type(shop: Shop, other_shop: Shop) -> None:
+    tablet = login(shop.tablet_email)
+    owner = login(shop.owner_email)
+    plates = ["AAA1111", "BBB2222", "CCC3333", "DDD4444"]
+    orders = [_order(tablet, shop, p, _person(i)) for i, p in enumerate(plates)]
+    for o in orders[:3]:
+        _pay(tablet, o)
+    _set_times(shop, orders[0]["id"], 10, 60, 20)
+    _set_times(shop, orders[1]["id"], 20, 80, 40)
+    _set_times(shop, orders[2]["id"], 10, 60, 600)  # passou de 10 horas
+    # orders[3] continua na fila: não conta e não aparece como "fora".
+
+    data = owner.get("/api/insights").json()
+    times = data["stage_times"]
+    small = next(r for r in times["rows"] if r["name"] == "Pequeno (hatch)")
+    expected = {"cars": 2, "queue": 15, "washing": 70, "waiting": 30, "total": 115}
+    assert small == {"name": "Pequeno (hatch)", **expected}
+    assert times["overall"] == {"name": "Todos", **expected}
+    assert times["left_out"] == 1
+    moto = next(r for r in times["rows"] if r["name"] == "Moto")
+    assert moto["cars"] == 0 and moto["total"] is None
+    assert data["current"]["average_service_minutes"] == 70  # o mesmo número da matriz
+
+    other = login(other_shop.owner_email).get("/api/insights").json()["stage_times"]
+    assert other["overall"]["cars"] == 0 and other["left_out"] == 0

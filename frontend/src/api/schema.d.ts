@@ -3263,6 +3263,7 @@ export interface components {
             by_vehicle_type: components["schemas"]["TypeTotal"][];
             /** Heatmap */
             heatmap: number[][];
+            stage_times: components["schemas"]["StageTimes"];
             /** Top Customers */
             top_customers: components["schemas"]["CustomerRank"][];
             /** Inactive Customers */
@@ -4678,6 +4679,32 @@ export interface components {
             packages_cents: number;
             /** Items */
             items: components["schemas"]["SpendingItem"][];
+        };
+        /**
+         * StageRow
+         * @description Tempo médio em cada etapa, em minutos. Sem carros na conta = tudo vazio.
+         */
+        StageRow: {
+            /** Name */
+            name: string;
+            /** Cars */
+            cars: number;
+            /** Queue */
+            queue: number | null;
+            /** Washing */
+            washing: number | null;
+            /** Waiting */
+            waiting: number | null;
+            /** Total */
+            total: number | null;
+        };
+        /** StageTimes */
+        StageTimes: {
+            /** Rows */
+            rows: components["schemas"]["StageRow"][];
+            overall: components["schemas"]["StageRow"];
+            /** Left Out */
+            left_out: number;
         };
         /** SubscriptionIn */
         SubscriptionIn: {

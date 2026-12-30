@@ -48,6 +48,23 @@ class CustomerRank(Schema):
     spent_cents: int
 
 
+class StageRow(Schema):
+    """Tempo médio em cada etapa, em minutos. Sem carros na conta = tudo vazio."""
+
+    name: str
+    cars: int
+    queue: int | None
+    washing: int | None
+    waiting: int | None
+    total: int | None
+
+
+class StageTimes(Schema):
+    rows: list[StageRow]  # um por tipo de veículo
+    overall: StageRow
+    left_out: int  # carros já retirados que ficaram fora das médias
+
+
 class InsightsOut(Schema):
     start: date
     end: date
@@ -58,6 +75,7 @@ class InsightsOut(Schema):
     top_services: list[ServiceRank]
     by_vehicle_type: list[TypeTotal]
     heatmap: list[list[int]]  # 7 dias (0 = segunda) × 24 horas
+    stage_times: StageTimes
     top_customers: list[CustomerRank]
     inactive_customers: int
     active_subscriptions: int

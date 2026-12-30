@@ -719,3 +719,24 @@ def test_daily_wage_rules() -> None:
     assert dw.week_start(date(2026, 12, 28)) == date(2026, 12, 28)
     assert dw.week_start(date(2027, 1, 3)) == date(2026, 12, 28)  # domingo fecha a semana
     assert dw.month_start(today) == date(2026, 12, 1)
+
+
+def test_stay_minutes_and_what_is_left_out() -> None:
+    t0 = datetime(2026, 12, 29, 12, 0, 50, tzinfo=UTC)
+
+    def at(minutes: int) -> datetime:
+        return t0 + timedelta(minutes=minutes)
+
+    assert ins.stay(t0, at(10), at(70), at(80)) == ins.Stay(10, 60, 10)
+    # Minutos de relógio, como na OS: 12:00:50 até 12:01:05 já é 1 minuto.
+    seconds = ins.stay(t0, t0 + timedelta(seconds=15), at(5), at(6))
+    assert seconds is not None and seconds.queue == 1 and seconds.total == 6
+    assert ins.stay(t0, at(10), at(70), None) is None  # ainda no pátio
+    assert ins.stay(t0, at(70), at(70), at(80)) is None  # direto para pronto
+    assert ins.stay(t0, t0, at(70), at(80)) is None  # de antes de existir a fila
+    assert ins.stay(t0, at(10), at(70), at(600)) is not None  # 10h em ponto ainda conta
+    assert ins.stay(t0, at(10), at(70), at(601)) is None
+
+    avg = ins.average_stay([ins.Stay(10, 60, 10), ins.Stay(21, 81, 11)])
+    assert avg == ins.Stay(16, 70, 10) and avg.total == 96
+    assert ins.average_stay([]) is None

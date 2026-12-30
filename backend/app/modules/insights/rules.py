@@ -13,6 +13,7 @@ INACTIVE_DAYS = 60  # sem visita há mais que isso = inativo
 CAMPAIGN_RETURN_DAYS = 30  # visita até 30 dias depois da mensagem conta como retorno
 CONTACT_PAUSE_DAYS = 14  # depois de um contato, a sugestão some por 14 dias
 MAX_PERIOD_DAYS = 366
+MAX_STAY_MINUTES = 10 * 60  # carro que ficou mais que isso (dormiu no pátio) sai das médias
 
 
 # ---- Período --------------------------------------------------------------------------
@@ -91,6 +92,50 @@ def heatmap(moments: Iterable[datetime], tz: ZoneInfo) -> list[list[int]]:
         local = m.astimezone(tz)
         grid[local.weekday()][local.hour] += 1
     return grid
+
+
+# ---- Tempo em cada etapa --------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Stay:
+    """Minutos de um carro em cada etapa, da entrada até o dono retirar."""
+
+    queue: int
+    washing: int
+    waiting: int
+
+    @property
+    def total(self) -> int:
+        return self.queue + self.washing + self.waiting
+
+
+def stay(
+    created: datetime, started: datetime | None, ready: datetime | None, delivered: datetime | None
+) -> Stay | None:
+    """Tempos do carro, ou None se ele fica fora das médias: ainda não foi retirado, foi direto
+    para pronto (sem tocar em Iniciar), é de antes de existir a fila (início igual à entrada) ou
+    passou de 10 horas no total."""
+    if started is None or ready is None or delivered is None:
+        return None
+    if started in (ready, created):
+        return None
+    # Minutos de relógio, como na OS: 14:02 até 14:20 = 18.
+    a, b, c, d = (int(t.timestamp() // 60) for t in (created, started, ready, delivered))
+    found = Stay(max(0, b - a), max(0, c - b), max(0, d - c))
+    return found if found.total <= MAX_STAY_MINUTES else None
+
+
+def average_stay(stays: Sequence[Stay]) -> Stay | None:
+    """Média de cada etapa. O total é a soma das médias mostradas, para a conta sempre fechar."""
+    if not stays:
+        return None
+    n = len(stays)
+    return Stay(
+        round(sum(s.queue for s in stays) / n),
+        round(sum(s.washing for s in stays) / n),
+        round(sum(s.waiting for s in stays) / n),
+    )
 
 
 # ---- Campanhas ------------------------------------------------------------------------
